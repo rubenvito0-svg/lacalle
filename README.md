@@ -123,6 +123,18 @@ en la calle salen algo mejor y en los pisos suele haber alguien.
 
 El juego es abierto: ya no termina al llegar a 250 € y 3 encargos. El HUD muestra el día de partida.
 
+## Roces y peleas
+
+La gente de la calle se cruza y se dice cosas (`sim/brawl.js`, frases y ajustes en `data/brawl.js`):
+se saludan, se sueltan algún insulto con su bocadillo y, muy de vez en cuando, si los dos son de
+pegarse (chavales, camioneros, aguadores...), la cosa acaba a golpes. Los de alrededor gritan, y si
+pasa la patrulla los separa.
+
+**Espacio** para pegar a quien tengas delante. Los más tranquilos huyen; los de mecha corta te la
+devuelven. Consecuencias: calor (más cuantos más testigos), detención y multa si la patrulla lo ve,
+reputación (+1 o +2 si ganas una pelea justa, −1 o −2 si pegas a quien no se defiende), los contactos
+a los que pegas no te venden durante un buen rato, y si te dan una paliza pierdes parte del dinero.
+
 ## Estructura
 
 ```
