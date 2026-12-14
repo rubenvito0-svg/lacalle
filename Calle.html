@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Barri — prototipo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14120f; }
+  body { display: flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; }
+  /* El canvas se escala para caber en la ventana manteniendo la proporción */
+  canvas {
+    display: block;
+    width: min(100vw, calc(100vh * 960 / 720));
+    height: auto;
+    background: #000;
+    outline: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="720" tabindex="0"></canvas>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   CONFIGURACIÓN GENERAL
+   ===================================================================== */
+const T = 32;                 // tamaño de casilla en píxeles
+const COLS = 30, ROWS = 20;   // tamaño del mapa en casillas
+const W = COLS * T, H = ROWS * T;
+const HUD_H = 80;             // alto de la barra superior de interfaz
+
+const PLAYER_SPEED = 150;     // px/segundo
+const PH = 10;                // medio tamaño de la caja de colisión del jugador
+const NPC_HALF = 9;           // medio tamaño de la caja de colisión de un NPC
+const INTERACT_R = 44;        // distancia máxima para interactuar
+
+const GOAL_MONEY = 250;       // objetivo: dinero
+const GOAL_JOBS = 3;          // objetivo: encargos completados
+const RAMON_REP = 6;          // reputación necesaria para trabajar con Don Ramón
+
+const INV_CAP = 6;            // huecos de la mochila (1 unidad = 1 hueco)
+const HEAT_DECAY = 1.2;       // "calor" que se enfría por segundo
+const CACHEO_HEAT = 50;       // a partir de aquí la patrulla te para si te ve
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+/* =====================================================================
+   UTILIDADES
+   ===================================================================== */
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const tc = n => n * T + T / 2;                       // centro de una casilla
+const box = (cx, cy, h) => ({ x: cx - h, y: cy - h, w: h * 2, h: h * 2 });
+const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// Pseudo-aleatorio determinista por casilla (detalles del mapa que no cambian)
+function hash(i, j) {
+  let h = (i * 374761393 + j * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+// Aclara (amt > 0) u oscurece (amt < 0) un color hex
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const t = amt < 0 ? 0 : 255, p = Math.abs(amt);
+  r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b);
+  return `rgb(${r},${g},${b})`;
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function wrapText(text, maxW) {
+  const words = text.split(" ");
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/* =====================================================================
+   MAPA DEL BARRIO (inspirado en un barrio de València)
+   Capas: acera → calles → plaza/terraza/solar → edificios → objetos.
+   ===================================================================== */
+const ROAD = 0, WALK = 1, BUILD = 2, PLAZA = 3, TREE = 4, WATER = 5, PROP = 6, DIRT = 7;
+const SOLID = new Set([BUILD, TREE, WATER, PROP]);
+
+// Edificios. name = rótulo (null = finca sin rótulo). door = [x, y, lado]
+const BUILDINGS = [
+  { name: null,             x: 1,  y: 1,  w: 5, h: 6, color: "#c9944f", door: [3, 6, "S"],  finca: true },
+  { name: "Bar Casa Pepe",  x: 7,  y: 1,  w: 6, h: 3, color: "#d8cfc0", door: [10, 3, "S"], bar: true, sign: "#2f7d4f" },
+  { name: "Taller Moto",    x: 1,  y: 12, w: 6, h: 4, color: "#8a8780", door: [4, 15, "S"], sign: "#444" },
+  { name: null,             x: 8,  y: 12, w: 5, h: 7, color: "#b8644a", door: [8, 15, "W"], finca: true },
+  { name: "Compro Oro",     x: 17, y: 12, w: 5, h: 3, color: "#d9b56a", door: [19, 12, "N"], sign: "#1d1d1d" },
+  { name: "Joyería Amparo", x: 17, y: 16, w: 5, h: 3, color: "#c98a7a", door: [19, 16, "N"], sign: "#6a2c3a" },
+  { name: null,             x: 23, y: 12, w: 6, h: 7, color: "#d6a66e", door: [23, 13, "W"], finca: true },
+];
+
+const TREES = [[18, 6], [27, 2], [27, 6], [25, 1]];   // naranjos de la plaza
+const BENCHES = [[24, 6], [20, 6]];                    // bancos (decorativos)
+
+// Mobiliario sólido
+const PROPS = [
+  { type: "kiosk",    x: 18, y: 2,  w: 2, h: 1 },  // kiosco de Lola
+  { type: "table",    x: 8,  y: 5,  w: 1, h: 1 },  // mesas de la terraza
+  { type: "table",    x: 11, y: 6,  w: 1, h: 1 },
+  { type: "bin",      x: 12, y: 7,  w: 1, h: 1 },
+  { type: "dumpster", x: 5,  y: 18, w: 2, h: 1 },  // contenedor del solar
+];
+
+// Zonas con nombre y visibilidad. Se busca la primera que contiene la casilla.
+// La visibilidad afecta al riesgo de hurtos y a lo lejos que te ve la patrulla.
+const ZONES = [
+  { name: "Portal",            vis: "baja",  x: 3,  y: 7,  w: 1,  h: 1 },
+  { name: "Portal",            vis: "baja",  x: 22, y: 13, w: 1,  h: 1 },
+  { name: "Carreró dels Gats", vis: "baja",  x: 7,  y: 12, w: 1,  h: 7 },
+  { name: "Passatge",          vis: "baja",  x: 6,  y: 1,  w: 1,  h: 7 },
+  { name: "Solar",             vis: "baja",  x: 1,  y: 16, w: 6,  h: 3 },
+  { name: "Terraza Casa Pepe", vis: "alta",  x: 7,  y: 4,  w: 6,  h: 4 },
+  { name: "Plaça de la Llum",  vis: "alta",  x: 16, y: 0,  w: 14, h: 8 },
+  { name: "Carrer Gran",       vis: "alta",  x: 0,  y: 8,  w: 30, h: 4 },
+  { name: "Carrer del Forn",   vis: "media", x: 13, y: 0,  w: 4,  h: 20 },
+];
+const DEFAULT_ZONE = { name: "El barri", vis: "media" };
+
+// Efecto de cada nivel de visibilidad
+const VIS = {
+  alta:  { label: "alta",  color: "#ff8a6b", policeR: 170, theft: -0.20, heat: 22, undercover: 0.08 },
+  media: { label: "media", color: "#ffd34d", policeR: 120, theft:  0.00, heat: 14, undercover: 0.04 },
+  baja:  { label: "baja",  color: "#7fb8ff", policeR: 60,  theft: +0.12, heat: 7,  undercover: 0.00 },
+};
+
+function zoneAt(x, y) {
+  const i = Math.floor(x / T), j = Math.floor(y / T);
+  for (const z of ZONES) if (i >= z.x && i < z.x + z.w && j >= z.y && j < z.y + z.h) return z;
+  return DEFAULT_ZONE;
+}
+
+let grid = [];
+
+function fill(type, x, y, w, h) {
+  for (let j = y; j < y + h; j++)
+    for (let i = x; i < x + w; i++) grid[j][i] = type;
+}
+
+function buildGrid() {
+  grid = Array.from({ length: ROWS }, () => Array(COLS).fill(WALK));
+  fill(ROAD, 0, 9, COLS, 2);      // Carrer Gran (horizontal)
+  fill(ROAD, 14, 0, 2, ROWS);     // Carrer del Forn (vertical)
+  fill(PLAZA, 17, 1, 12, 7);      // Plaça de la Llum
+  fill(PLAZA, 7, 4, 6, 4);        // terraza del bar
+  fill(DIRT, 1, 16, 6, 3);        // solar
+  for (const [x, y] of TREES) grid[y][x] = TREE;
+  fill(WATER, 22, 3, 2, 2);       // fuente
+  for (const b of BUILDINGS) fill(BUILD, b.x, b.y, b.w, b.h);
+  for (const p of PROPS) fill(PROP, p.x, p.y, p.w, p.h);
+}
+
+const tileAt = (i, j) => (i < 0 || j < 0 || i >= COLS || j >= ROWS) ? BUILD : grid[j][i];
+
+// ¿Choca un rectángulo (centrado en cx,cy) con el mapa?
+function hitsMap(cx, cy, h) {
+  const l = cx - h, r = cx + h, t = cy - h, b = cy + h;
+  if (l < 0 || t < 0 || r > W || b > H) return true;
+  const x0 = Math.floor(l / T), x1 = Math.floor((r - 0.01) / T);
+  const y0 = Math.floor(t / T), y1 = Math.floor((b - 0.01) / T);
+  for (let j = y0; j <= y1; j++)
+    for (let i = x0; i <= x1; i++)
+      if (SOLID.has(grid[j][i])) return true;
+  return false;
+}
+
+/* ---------- Dibujo estático del mapa (se pinta una vez en un canvas aparte) ---------- */
+let mapLayer;
+
+function drawBuilding(g, b) {
+  const px = b.x * T, py = b.y * T, pw = b.w * T, ph = b.h * T;
+  const r0 = hash(b.x, b.y);
+
+  // sombra, fachada (borde) y azotea (terrat)
+  g.fillStyle = "rgba(0,0,0,.30)"; g.fillRect(px + 6, py + 6, pw, ph);
+  g.fillStyle = shade(b.color, -0.28); g.fillRect(px, py, pw, ph);
+  g.fillStyle = b.color; g.fillRect(px + 3, py + 3, pw - 6, ph - 6);
+  g.fillStyle = shade(b.color, 0.28); g.fillRect(px + 8, py + 8, pw - 16, ph - 16);
+
+  // manchas de humedad y desgaste
+  for (let k = 0; k < 5; k++) {
+    const r = hash(b.x * 7 + k, b.y * 13 + k);
+    g.fillStyle = `rgba(70,45,25,${0.06 + r * 0.08})`;
+    g.beginPath();
+    g.ellipse(px + 12 + r * (pw - 24), py + 12 + hash(k, b.x) * (ph - 24), 5 + r * 10, 3 + r * 6, r * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // persianas verdes en los bordes que dan a la calle
+  for (let i = b.x; i < b.x + b.w; i++) {
+    for (let j = b.y; j < b.y + b.h; j++) {
+      const x = i * T, y = j * T;
+      const isDoor = (i === b.door[0] && j === b.door[1]);
+      g.fillStyle = hash(i, j) < 0.25 ? "#7c8a5a" : "#4f6e45";
+      if (j === b.y + b.h - 1 && tileAt(i, j + 1) !== BUILD && !(isDoor && b.door[2] === "S")) g.fillRect(x + 8, y + T - 6, 16, 3);
+      if (j === b.y && tileAt(i, j - 1) !== BUILD && !(isDoor && b.door[2] === "N")) g.fillRect(x + 8, y + 3, 16, 3);
+      if (i === b.x && tileAt(i - 1, j) !== BUILD && !(isDoor && b.door[2] === "W")) g.fillRect(x + 3, y + 8, 3, 16);
+      if (i === b.x + b.w - 1 && tileAt(i + 1, j) !== BUILD && !(isDoor && b.door[2] === "E")) g.fillRect(x + T - 6, y + 8, 3, 16);
+    }
+  }
+
+  // depósito de agua, antena y tendederos en las fincas
+  g.fillStyle = "#e9e4da"; g.strokeStyle = "#777"; g.lineWidth = 1;
+  g.beginPath(); g.arc(px + pw - 20, py + 20, 7, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.strokeStyle = "#555"; g.beginPath();
+  g.moveTo(px + 18, py + 16); g.lineTo(px + 30, py + 16); g.moveTo(px + 24, py + 12); g.lineTo(px + 24, py + 22); g.stroke();
+  if (b.finca) {
+    const lines = Math.max(1, Math.floor(ph / 80));
+    for (let k = 0; k < lines; k++) {
+      const ly = py + 40 + k * 34 + r0 * 10;
+      g.strokeStyle = "rgba(60,60,60,.6)"; g.beginPath(); g.moveTo(px + 14, ly); g.lineTo(px + pw - 14, ly); g.stroke();
+      const colors = ["#e8e8e8", "#3c6fb6", "#d65a5a", "#f0c84a", "#7a5aa8", "#ffffff"];
+      for (let c = 0; c < 5; c++) {
+        const cx = px + 18 + c * ((pw - 40) / 5) + hash(c, k + b.x) * 6;
+        g.fillStyle = colors[Math.floor(hash(c + k, b.y + c) * colors.length)];
+        g.fillRect(cx, ly, 7, 9 + hash(c, k) * 5);
+      }
+    }
+  }
+
+  // puerta
+  const [dx, dy, side] = b.door;
+  g.fillStyle = "#3a2618";
+  if (side === "S") g.fillRect(dx * T + 8, (dy + 1) * T - 5, 16, 5);
+  if (side === "N") g.fillRect(dx * T + 8, dy * T, 16, 5);
+  if (side === "W") g.fillRect(dx * T, dy * T + 8, 5, 16);
+  if (side === "E") g.fillRect((dx + 1) * T - 5, dy * T + 8, 5, 16);
+
+  // bar: banda de azulejos y toldo a rayas sobre la terraza
+  if (b.bar) {
+    for (let k = 0; k < pw / 8; k++) {
+      g.fillStyle = k % 2 ? "#2f5ea8" : "#f2efe6";
+      g.fillRect(px + k * 8, py + ph - 14, 8, 6);
+    }
+    for (let k = 0; k < 12; k++) {
+      g.fillStyle = k % 2 ? "#f1ece0" : "#2f7d4f";
+      g.fillRect(px + 8 + k * ((pw - 16) / 12), py + ph - 8, (pw - 16) / 12 + 0.5, 14);
+    }
+  }
+
+  // rótulo discreto
+  if (b.name) {
+    g.font = "bold 11px system-ui, sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    const tw = g.measureText(b.name).width + 10;
+    const cx = px + pw / 2, cy = py + ph / 2 - (b.bar ? 6 : 0);
+    g.fillStyle = b.sign || "rgba(30,25,20,.75)";
+    roundRect(g, cx - tw / 2, cy - 9, tw, 18, 4); g.fill();
+    g.fillStyle = b.name === "Compro Oro" ? "#ffd34d" : "#fff";
+    g.fillText(b.name, cx, cy + 1);
+  }
+}
+
+function renderMapLayer() {
+  mapLayer = document.createElement("canvas");
+  mapLayer.width = W; mapLayer.height = H;
+  const g = mapLayer.getContext("2d");
+
+  // 1) Suelo de cada casilla
+  for (let j = 0; j < ROWS; j++) {
+    for (let i = 0; i < COLS; i++) {
+      const t = grid[j][i], x = i * T, y = j * T, r = hash(i, j);
+      if (t === ROAD) {
+        g.fillStyle = "#47454b"; g.fillRect(x, y, T, T);
+        if (r < 0.35) { g.fillStyle = "#3e3c42"; g.fillRect(x + (r * 60) % 26, y + (r * 90) % 26, 5, 3); }
+        if (r > 0.93) { g.fillStyle = "#38363b"; g.fillRect(x + 4, y + 10, 12, 8); } // bache parcheado
+      } else if (t === PLAZA || t === TREE || t === WATER) {
+        // losas de piedra clara
+        g.fillStyle = "#d9cdb2"; g.fillRect(x, y, T, T);
+        g.strokeStyle = "#c9bc9f"; g.lineWidth = 1;
+        g.strokeRect(x + 0.5, y + 0.5, 16, 16); g.strokeRect(x + 16.5, y + 16.5, 15, 15);
+        if (r < 0.15) { g.fillStyle = "rgba(90,70,40,.12)"; g.fillRect(x + r * 120 % 24, y + 6, 6, 5); }
+      } else if (t === DIRT) {
+        // solar: tierra, hierbajos y basura
+        g.fillStyle = "#a08762"; g.fillRect(x, y, T, T);
+        g.fillStyle = "#8f7752"; if (r < 0.6) g.fillRect(x + (r * 97) % 26, y + (r * 53) % 26, 4, 3);
+        g.fillStyle = "#6f8a3f"; if (r > 0.5) g.fillRect(x + (r * 31) % 26, y + (r * 71) % 26, 3, 5);
+        if (r > 0.82) { g.fillStyle = pick(["#e3e3e3", "#3f6fb0", "#c84"]); g.fillRect(x + 14, y + 18, 5, 3); }
+      } else {
+        // acera de baldosa gris, estrecha y gastada
+        g.fillStyle = "#b8b2a6"; g.fillRect(x, y, T, T);
+        g.strokeStyle = "#a7a094"; g.lineWidth = 1;
+        g.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+        g.fillStyle = "#aea89b";
+        for (let k = 0; k < 4; k++) g.fillRect(x + 6 + (k % 2) * 14, y + 6 + Math.floor(k / 2) * 14, 6, 6);
+        if (r < 0.08) { g.fillStyle = "rgba(40,30,20,.18)"; g.beginPath(); g.arc(x + 16, y + 16, 5, 0, Math.PI * 2); g.fill(); }
+      }
+    }
+  }
+
+  // 2) Bordillos y pilonas donde la acera toca la calzada
+  for (let j = 0; j < ROWS; j++) {
+    for (let i = 0; i < COLS; i++) {
+      if (grid[j][i] === ROAD) continue;
+      const x = i * T, y = j * T;
+      g.fillStyle = "#8a857a";
+      const up = tileAt(i, j - 1) === ROAD && j > 0, dn = tileAt(i, j + 1) === ROAD && j < ROWS - 1;
+      const lf = tileAt(i - 1, j) === ROAD && i > 0, rt = tileAt(i + 1, j) === ROAD && i < COLS - 1;
+      if (up) g.fillRect(x, y, T, 3);
+      if (dn) g.fillRect(x, y + T - 3, T, 3);
+      if (lf) g.fillRect(x, y, 3, T);
+      if (rt) g.fillRect(x + T - 3, y, 3, T);
+      if ((i + j) % 3 === 0 && (up || dn || lf || rt)) {
+        g.fillStyle = "#5a5650";
+        const bx = lf ? x + 7 : rt ? x + T - 7 : x + 16, by = up ? y + 7 : dn ? y + T - 7 : y + 16;
+        g.beginPath(); g.arc(bx, by, 2.5, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+
+  // 3) Marcas viales y nombres de calles
+  g.fillStyle = "#cfc9b6";
+  for (let x = 0; x < W; x += T) {
+    if (x >= 13 * T && x < 17 * T) continue;
+    g.fillRect(x + 7, 10 * T - 1, 18, 2);
+  }
+  for (let y = 0; y < H; y += T) {
+    if (y >= 8 * T && y < 12 * T) continue;
+    g.fillRect(15 * T - 1, y + 7, 2, 18);
+  }
+  g.fillStyle = "#e3ddcc";
+  for (const row of [8, 11]) for (let k = 0; k < 8; k++) g.fillRect(14 * T + k * 8 + 2, row * T + 4, 4, T - 8);
+  for (const col of [13, 16]) for (let k = 0; k < 8; k++) g.fillRect(col * T + 4, 9 * T + k * 8 + 2, T - 8, 4);
+
+  g.font = "italic 11px system-ui, sans-serif"; g.fillStyle = "rgba(255,255,255,.28)";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("Carrer Gran", 6 * T, 9.5 * T); g.fillText("Carrer Gran", 23 * T, 10.5 * T);
+  g.save(); g.translate(14.5 * T, 4 * T); g.rotate(-Math.PI / 2); g.fillText("C/ del Forn", 0, 0); g.restore();
+  g.save(); g.translate(15.5 * T, 16 * T); g.rotate(-Math.PI / 2); g.fillText("C/ del Forn", 0, 0); g.restore();
+
+  // 4) Plaza: fuente, bancos, naranjos
+  const fx = 23 * T, fy = 4 * T;
+  g.fillStyle = "rgba(0,0,0,.2)"; g.beginPath(); g.arc(fx + 3, fy + 4, 29, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#a59e92"; g.beginPath(); g.arc(fx, fy, 29, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#5a9fbf"; g.beginPath(); g.arc(fx, fy, 22, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#94cbe0"; g.beginPath(); g.arc(fx - 6, fy - 6, 6, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#c8c1b4"; g.beginPath(); g.arc(fx, fy, 5, 0, Math.PI * 2); g.fill();
+
+  for (const [i, j] of BENCHES) {
+    g.fillStyle = "#6b4a2e";
+    g.fillRect(i * T - 6, j * T + 22, 44, 4);
+    g.fillRect(i * T - 6, j * T + 28, 44, 4);
+  }
+
+  for (const [i, j] of TREES) {
+    const cx = tc(i), cy = tc(j);
+    g.fillStyle = "#6b5a44"; g.fillRect(i * T + 4, j * T + 4, T - 8, T - 8); // alcorque
+    g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.arc(cx + 4, cy + 5, 15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#2f5e2a"; g.beginPath(); g.arc(cx, cy, 15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#3e7a35"; g.beginPath(); g.arc(cx - 4, cy - 4, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#f08a24";
+    for (let k = 0; k < 6; k++) {
+      const a = hash(i + k, j) * Math.PI * 2, d = 5 + hash(k, i) * 8;
+      g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2.2, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  // 5) Edificios
+  for (const b of BUILDINGS) drawBuilding(g, b);
+
+  // escaparate de la joyería (fachada norte, casillas 20-21)
+  g.fillStyle = "#9ec9d6"; g.fillRect(20 * T + 2, 16 * T, 2 * T - 4, 6);
+  g.fillStyle = "#e9d27a"; for (let k = 0; k < 5; k++) g.fillRect(20 * T + 8 + k * 11, 16 * T + 1, 3, 3);
+
+  // grafitis en las paredes del carreró
+  const tags = ["#e0559b", "#3fc1c9", "#f2d14b", "#ffffff"];
+  for (let k = 0; k < 7; k++) {
+    g.strokeStyle = tags[k % tags.length]; g.globalAlpha = 0.7; g.lineWidth = 2;
+    const wx = k % 2 ? 8 * T + 2 : 7 * T - 4, wy = 12 * T + 10 + k * 28;
+    g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + (k % 2 ? 4 : -4), wy + 6, wx, wy + 14); g.stroke();
+  }
+  g.globalAlpha = 1;
+
+  // 6) Mobiliario
+  for (const p of PROPS) {
+    const px = p.x * T, py = p.y * T, pw = p.w * T, ph = p.h * T;
+    if (p.type === "kiosk") {
+      g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(px + 5, py + 5, pw, ph);
+      g.fillStyle = "#2f6b4a"; g.fillRect(px, py, pw, ph);
+      g.fillStyle = "#3f8a5f"; g.fillRect(px + 4, py + 4, pw - 8, ph - 8);
+      g.fillStyle = "#f2efe6"; g.font = "bold 10px system-ui, sans-serif";
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("KIOSCO", px + pw / 2, py + ph / 2 + 1);
+      g.fillStyle = "#e9e2cf"; g.fillRect(px + 6, py + ph - 5, pw - 12, 4); // periódicos
+    } else if (p.type === "table") {
+      const cx = px + 16, cy = py + 16;
+      g.fillStyle = "#8c8c8c";
+      for (const [ox, oy] of [[-12, 0], [12, 0], [0, 12]]) { g.beginPath(); g.arc(cx + ox, cy + oy, 5, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.arc(cx + 2, cy + 3, 10, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#e6e2d8"; g.beginPath(); g.arc(cx, cy, 10, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#999"; g.lineWidth = 1; g.stroke();
+      g.fillStyle = "#6b3f1f"; g.beginPath(); g.arc(cx - 4, cy - 2, 2.5, 0, Math.PI * 2); g.fill(); // café
+    } else if (p.type === "bin") {
+      g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.arc(px + 18, py + 19, 9, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#4a5a3a"; g.beginPath(); g.arc(px + 16, py + 16, 9, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#33402a"; g.beginPath(); g.arc(px + 16, py + 16, 5, 0, Math.PI * 2); g.fill();
+    } else if (p.type === "dumpster") {
+      g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(px + 6, py + 7, pw - 6, ph - 6);
+      g.fillStyle = "#5c6b4a"; g.fillRect(px + 2, py + 3, pw - 6, ph - 6);
+      g.fillStyle = "#4a573b"; g.fillRect(px + 2, py + 3, (pw - 6) / 2 - 1, ph - 6);
+      g.fillStyle = "#ddd"; g.fillRect(px - 4, py + 12, 7, 5); // bolsa tirada al lado
+    }
+  }
+
+  // 7) Sombra en las zonas de baja visibilidad y nombres discretos
+  for (const z of ZONES) {
+    if (z.vis !== "baja") continue;
+    g.fillStyle = "rgba(15,12,30,.30)";
+    g.fillRect(z.x * T, z.y * T, z.w * T, z.h * T);
+  }
+  g.font = "italic 11px system-ui, sans-serif"; g.fillStyle = "rgba(60,45,30,.55)";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("Plaça de la Llum", 23 * T, 1.6 * T);
+  g.fillStyle = "rgba(255,240,220,.45)";
+  g.fillText("Solar", 3 * T, 16.5 * T);
+  g.save(); g.translate(7.5 * T, 13.5 * T); g.rotate(-Math.PI / 2); g.fillText("Carreró", 0, 0); g.restore();
+}
+
+/* =====================================================================
+   PERSONAJES Y TEXTOS
+   ===================================================================== */
+// NPCs fijos. "place" se usa al describir encargos.
+const NPC_DEFS = [
+  { id: "lola",   name: "Lola",           place: "el kiosco de la plaza",     tx: 20, ty: 2,  color: "#f0a33a" },
+  { id: "ramon",  name: "Don Ramón",      place: "la esquina del cruce",      tx: 16, ty: 11, color: "#7a5cff" },
+  { id: "pepe",   name: "Pepe",           place: "la puerta de Casa Pepe",    tx: 10, ty: 4,  color: "#3fa7d6" },
+  { id: "carmen", name: "Tía Carmen",     place: "el banco de la plaza",      tx: 24, ty: 5,  color: "#e86f9a" },
+  { id: "kiko",   name: "Kiko",           place: "la esquina de la plaza",    tx: 28, ty: 8,  color: "#9bd14a" },
+  { id: "marta",  name: "Marta",          place: "el portal de la finca 12",  tx: 2,  ty: 7,  color: "#ff7b5c" },
+  { id: "gomez",  name: "Sr. Gómez",      place: "su portal, junto al Compro Oro", tx: 22, ty: 14, color: "#c9c9c9" },
+  { id: "nacho",  name: "Nacho",          place: "el Taller Moto",            tx: 4,  ty: 16, color: "#8d6e63" },
+  // Calle
+  { id: "rata",   name: "El Rata",        place: "el solar",                  tx: 1,  ty: 17, color: "#6c7a3a" },
+  { id: "rafa",   name: "Rafa (Compro Oro)", place: "el Compro Oro",          tx: 19, ty: 11, color: "#d9b13a" },
+  { id: "toni",   name: "Toni",           place: "el banco de la plaza",      tx: 20, ty: 6,  color: "#5aa0a0" },
+  { id: "sento",  name: "Sento",          place: "el carreró",                tx: 7,  ty: 17, color: "#9a7ab8" },
+  { id: "amparo", name: "Amparo",         place: "la joyería",                tx: 19, ty: 15, color: "#b04a6a" },
+];
+
+// Frases de ambiente (se van rotando)
+const LINES = {
+  lola:   ["Aquí se entera una de todo, entre el periódico y la lotería."],
+  ramon:  ["En esta esquina llevo cuarenta años. He visto pasar de todo."],
+  pepe:   ["Cortado y una barreja, ¿no? Ah, que no tomas nada. Pues no ocupes mesa.",
+           "Si ves a Kiko dile que me debe dos cañas y un bocata."],
+  carmen: ["Antes aquí nos conocíamos todos. Ahora ni los buenos días, hijo.",
+           "Cuidado con el bolso en la terraza, que el otro día le quitaron el móvil a una."],
+  kiko:   ["¿Un partidillo luego en la plaza? Cuando estés menos liado.",
+           "La Local pasa más ahora. Alguien se ha chivado, digo yo."],
+  marta:  ["Otra vez el ascensor roto. Y con la compra, ¿eh?",
+           "Por el carreró de noche no paso ni loca."],
+  gomez:  ["El barrio cambia, pero los de siempre seguimos aquí, aguantando.",
+           "Desde el balcón lo veo todo. Que lo sepas."],
+  nacho:  ["Si la moto suena raro, es que está viva.",
+           "Don Ramón me deja paquetes. Yo no pregunto, tú tampoco."],
+  rata:   ["Aquí no ha pasado nadie, ¿vale?"],
+  rafa:   ["Compro oro, plata y relojes. De dónde sale no es asunto mío."],
+  toni:   ["Habla bajito, que en la plaza hay mucha oreja."],
+  sento:  ["Rápido, que aquí huele a meado y a problemas."],
+  amparo: ["Buenos días. Mire sin tocar, por favor."],
+};
+
+// Respuesta de cada destinatario al recibir su encargo de Lola
+const THANKS = {
+  pepe:   "¡Mi décimo! Este año toca, ya verás.",
+  carmen: "Ay, gracias, hijo. Lo leo luego en el balcón.",
+  kiko:   "Grande. Es para mi madre, te lo agradece.",
+  marta:  "Gracias, déjalo ahí, que voy liadísima.",
+  gomez:  "Muy amable. Ya no quedan jóvenes así.",
+};
+const RECIPIENTS = Object.keys(THANKS);
+
+// Peatones con rutas fijas (loop = circuito; si no, van y vuelven)
+const WALKER_DEFS = [
+  { name: "Vecina con carro", color: "#d4c15a", loop: true,  path: [[0, 0], [13, 0], [13, 8], [0, 8]] },
+  { name: "Repartidor",       color: "#5ad4b0", loop: false, path: [[29, 11], [29, 19], [16, 19], [16, 12]] },
+  { name: "Chaval",           color: "#d47a5a", loop: false, path: [[11, 8], [25, 8]] },
+  { name: "Vecino del 3º",    color: "#a58ad4", loop: true,  path: [[13, 11], [13, 19], [0, 19], [0, 11]] },
+  { name: "Señora",           color: "#5a8ad4", loop: false, path: [[13, 5], [13, 14]] },
+  { name: "Turista",          color: "#e3e3e3", loop: false, path: [[21, 1], [21, 7]] },
+];
+const WALKER_LINES = [
+  "Bon dia.", "¡Qué bochorno hace hoy!", "¿Has visto la cola que hay en el kiosco de Lola?",
+  "Voy con prisa, perdona.", "Este barrio es un pañuelo: aquí se sabe todo.",
+  "Dicen que Don Ramón paga bien... si te ganas su confianza.",
+];
+
+// Coches. El de policía (police: true) patrulla y cambia de calle al salir del mapa.
+const CAR_DEFS = [
+  { axis: "h", dir: 1,  x: 80,     y: tc(10), speed: 95, color: "#c43b3b" },
+  { axis: "h", dir: 1,  x: 560,    y: tc(10), speed: 85, color: "#d9d6cf" },
+  { axis: "h", dir: -1, x: 700,    y: tc(9),  speed: 90, color: "#3d5f8f" },
+  { axis: "v", dir: 1,  x: tc(14), y: 60,     speed: 85, color: "#9a9a9a" },
+  { axis: "v", dir: -1, x: tc(15), y: 560,    speed: 95, color: "#5d7d4a" },
+  { axis: "h", dir: -1, x: 300,    y: tc(9),  speed: 65, color: "#f4f4f4", police: true },
+];
+const POLICE_LANES = [
+  { axis: "h", dir: 1,  y: tc(10) }, { axis: "h", dir: -1, y: tc(9) },
+  { axis: "v", dir: 1,  x: tc(14) }, { axis: "v", dir: -1, x: tc(15) },
+];
+
+// Mercancía de la mochila
+const ITEMS = {
+  material: { name: "Material", color: "#9fd6c0" },
+  joyas:    { name: "Joyas",    color: "#ffd34d" },
+  genero:   { name: "Género",   color: "#c3a9ff" },   // móviles, carteras...
+};
+
+// Precios base; el mercado los mueve un poco cada cierto tiempo
+const PRICES = {
+  matBuy:  { base: 15, label: "lo que cobra el Rata por el material" },
+  matSell: { base: 1,  label: "multiplicador de lo que pagan los clientes" },
+  joyas:   { base: 32, label: "lo que paga Rafa por joya" },
+  genero:  { base: 14, label: "lo que paga el Rata por género" },
+};
+const CLIENT_PAY = { toni: 34, sento: 26 };   // la plaza paga más, pero se ve más
+
+const NARRATOR = { name: "El barri", color: "#ffd34d" };
+const POLICE = { name: "Policía Local", color: "#4d8dff" };
+const NO_WITNESS = new Set(["rata", "toni", "sento"]); // gente que mira hacia otro lado
+
+/* =====================================================================
+   ESTADO DEL JUEGO
+   ===================================================================== */
+let player, npcs, walkers, cars, spots, floats;
+let job, money, rep, jobsDone, playTime, state, dialog, pendingWin, nearNPC, lastTarget;
+let inv, heat, cacheoCd, market, marketT;
+const keys = {};
+
+function resetGame() {
+  player = { x: tc(7), y: tc(7), fx: 0, fy: 1 };
+  npcs = NPC_DEFS.map(d => ({ ...d, x: tc(d.tx), y: tc(d.ty), lineIdx: 0, walker: false, present: true }));
+  const amparo = npcById("amparo");
+  amparo.timer = rand(4, 7);
+  for (const id of ["toni", "sento"]) { const c = npcById(id); c.stock = id === "toni" ? 2 : 3; c.restock = 0; }
+  walkers = WALKER_DEFS.map(d => ({
+    ...d, walker: true, idx: 1, step: 1,
+    x: tc(d.path[0][0]), y: tc(d.path[0][1]),
+    speed: rand(38, 52), wait: rand(0, 1.5), blockedT: 0, saidSorry: false, robbedCd: 0,
+  }));
+  cars = CAR_DEFS.map(d => ({ ...d, v: d.speed, stopT: 0, honkCd: 0, hidden: 0, hold: 0 }));
+  // Oportunidades de hurto fijas
+  spots = [
+    { spot: true, id: "mesa1", kind: "table",  name: "Mesa de la terraza", x: tc(8),  y: tc(5),  cd: 0 },
+    { spot: true, id: "mesa2", kind: "table",  name: "Mesa de la terraza", x: tc(11), y: tc(6),  cd: 8 },
+    { spot: true, id: "escap", kind: "window", name: "Escaparate de la joyería", x: tc(21), y: tc(15), cd: 0 },
+  ];
+  floats = [];
+  inv = { material: 0, joyas: 0, genero: 0 };
+  market = { matBuy: 1, matSell: 1, joyas: 1, genero: 1 }; marketT = 15;
+  job = null; money = 20; rep = 0; jobsDone = 0; playTime = 0; heat = 0; cacheoCd = 0;
+  state = "playing"; pendingWin = false; nearNPC = null; lastTarget = null;
+  openDialog(NARRATOR,
+    `Barrio de toda la vida en València: persianas bajadas, olor a café y a contenedor. ` +
+    `Llevas 20 € en el bolsillo. Haz recados para los vecinos o búscate la vida en la calle, ` +
+    `pero ojo con la Policía Local y con quién te mira. Objetivo: ${GOAL_MONEY} € y ${GOAL_JOBS} encargos.`);
+}
+
+const npcById = id => npcs.find(n => n.id === id);
+const repTitle = () => rep >= 12 ? "Del barrio" : rep >= RAMON_REP ? "Conocido" : "Nuevo";
+const invTotal = () => inv.material + inv.joyas + inv.genero;
+const price = key => Math.round(PRICES[key].base * market[key]);
+const clientPrice = n => Math.round(CLIENT_PAY[n.id] * market.matSell);
+const playerZone = () => zoneAt(player.x, player.y);
+
+function invList() {
+  const parts = Object.keys(ITEMS).filter(k => inv[k] > 0).map(k => `${inv[k]} de ${ITEMS[k].name.toLowerCase()}`);
+  return parts.length ? parts.join(", ") : "nada";
+}
+
+function addFloat(x, y, text, color = "#fff") {
+  floats.push({ x, y, text, color, t: 0, life: 1.8 });
+}
+
+function addHeat(mult = 1) {
+  heat = Math.min(100, heat + VIS[playerZone().vis].heat * mult);
+}
+
+/* =====================================================================
+   DIÁLOGOS
+   ===================================================================== */
+function openDialog(speaker, text, options = null) {
+  dialog = { speaker, text, options, optRects: [] };
+}
+const say = (n, text) => openDialog({ name: n.name, color: n.color }, text);
+
+function closeDialog() { dialog = null; afterDialog(); }
+
+function chooseOption(i) {
+  const o = dialog && dialog.options && dialog.options[i];
+  if (!o) return;
+  dialog = null;
+  o.fn();            // la opción puede abrir otro diálogo
+  afterDialog();
+}
+
+// Si el objetivo se cumplió, la pantalla de victoria espera a que se cierre el diálogo
+function afterDialog() {
+  if (pendingWin && !dialog) { pendingWin = false; state = "won"; }
+}
+
+function checkGoal() {
+  if (money >= GOAL_MONEY && jobsDone >= GOAL_JOBS) pendingWin = true;
+}
+
+/* =====================================================================
+   ENCARGOS (recados legales para los vecinos)
+   ===================================================================== */
+function pickRecipient() {
+  const pool = RECIPIENTS.filter(id => id !== lastTarget);
+  lastTarget = pick(pool);
+  return lastTarget;
+}
+
+function startJob(def) {
+  job = { ...def, step: 0, time: 0 };
+  addFloat(player.x, player.y - 24, "Encargo aceptado", "#ffd34d");
+}
+
+function talkLola() {
+  const lola = npcById("lola");
+  if (job) {
+    if (job.giver === "lola") say(lola, `¿Todavía aquí? ${npcById(job.steps[0].npc).name} está esperando el periódico.`);
+    else say(lola, "Vas cargado, nene. Termina lo de Don Ramón y luego hablamos.");
+    return;
+  }
+  const t = npcById(pickRecipient());
+  const reward = randInt(4, 6) * 5; // 20–30 €
+  openDialog({ name: lola.name, color: lola.color },
+    `Llévale el periódico y su décimo de lotería a ${t.name}, en ${t.place}. Te doy ${reward} € (y 5 más si tardas menos de 40 s).`,
+    [
+      { label: "Aceptar", fn: () => {
+          startJob({ giver: "lola", reward, rep: 3, limit: 40,
+            steps: [{ npc: t.id, text: `Lleva el periódico a ${t.name} (${t.place})`, say: THANKS[t.id] }] });
+          say(lola, "Venga, que luego dicen que no llega.");
+      } },
+      { label: "Ahora no", fn: () => {} },
+    ]);
+}
+
+function talkRamon() {
+  const ramon = npcById("ramon");
+  if (job) {
+    if (job.giver === "ramon") say(ramon, "No te entretengas. Lo que te pedí no se entrega solo.");
+    else say(ramon, "Primero cumple con Lola. Aquí se valora a quien termina lo que empieza.");
+    return;
+  }
+  if (rep < RAMON_REP) {
+    say(ramon, `Mis recados son para gente de confianza, chaval. Gánate a los vecinos primero (reputación ${rep}/${RAMON_REP}). Lola siempre necesita una mano.`);
+    return;
+  }
+  const t = npcById(pickRecipient());
+  const reward = randInt(9, 11) * 5; // 45–55 €
+  openDialog({ name: ramon.name, color: ramon.color },
+    `Recoge un paquete de Nacho en el taller y llévaselo a ${t.name}, en ${t.place}. Sin preguntas. ${reward} € (propina si tardas menos de 70 s).`,
+    [
+      { label: "Aceptar", fn: () => {
+          startJob({ giver: "ramon", reward, rep: 5, limit: 70, steps: [
+            { npc: "nacho", text: "Recoge el paquete de Nacho (Taller Moto)", say: "Aquí tienes. Ni se te ocurra abrirlo." },
+            { npc: t.id, text: `Entrega el paquete a ${t.name} (${t.place})`, say: "Ah, lo de Ramón. Dile que todo en orden." },
+          ] });
+          say(ramon, "Bien. Y tú no has visto nada.");
+      } },
+      { label: "Ahora no", fn: () => {} },
+    ]);
+}
+
+// Se llama al hablar con el NPC del paso actual
+function advanceJob(n) {
+  const step = job.steps[job.step];
+  job.step++;
+  if (job.step < job.steps.length) {
+    addFloat(n.x, n.y - 26, "Paquete recogido", "#ffd34d");
+    say(n, step.say);
+    return;
+  }
+  const tip = job.time <= job.limit ? 5 : 0;
+  const total = job.reward + tip;
+  money += total; rep += job.rep; jobsDone++;
+  addFloat(n.x, n.y - 26, `+${total} €`, "#ffd34d");
+  addFloat(n.x, n.y - 44, `+${job.rep} reputación`, "#c3a9ff");
+  say(n, step.say + (tip ? " Y toma 5 € más, qué rápido." : ""));
+  job = null;
+  checkGoal();
+}
+
+/* =====================================================================
+   POLICÍA Y RIESGO
+   ===================================================================== */
+const activeCars = () => cars.filter(c => !(c.hidden > 0));
+
+// Devuelve el coche patrulla si te ve. Su alcance depende de la visibilidad de tu zona.
+function policeSees() {
+  const R = VIS[playerZone().vis].policeR;
+  for (const c of cars) if (c.police && !(c.hidden > 0) && dist(c, player) <= R) return c;
+  return null;
+}
+
+// Te quitan todo lo de la mochila y te multan
+function confiscate(fine) {
+  const lost = invList();
+  const had = invTotal() > 0;
+  inv = { material: 0, joyas: 0, genero: 0 };
+  const paid = Math.min(money, fine);
+  money -= paid;
+  return { lost, had, paid };
+}
+
+// Pillado en plena faena (por la patrulla o por un secreta)
+function caught(byUndercover = false) {
+  const { lost, had, paid } = confiscate(60);
+  rep = Math.max(0, rep - 3);
+  heat = 30; cacheoCd = 20;
+  addFloat(player.x, player.y - 26, "¡Pillado!", "#ff6b6b");
+  const cop = policeSees();
+  if (cop) cop.hold = 2.5;
+  openDialog(POLICE,
+    (byUndercover ? "Un agente de paisano lo ha visto todo. " : "Te han visto desde la patrulla. ") +
+    (had ? `Te requisan ${lost}` : "No llevabas nada encima") +
+    ` y te cae una multa de ${paid} €. En el barrio se comenta (−3 reputación).`);
+}
+
+// Antes de cualquier delito: si la patrulla te ve, se acabó
+function crimeCheck() {
+  if (policeSees()) { caught(false); return false; }
+  return true;
+}
+
+// Cacheo: si vas "caliente" y la patrulla te ve, te paran
+function startCacheo(cop) {
+  cop.hold = 3; cacheoCd = 25;
+  if (invTotal() > 0) {
+    const { lost, paid } = confiscate(40);
+    rep = Math.max(0, rep - 2);
+    heat = 25;
+    addFloat(player.x, player.y - 26, "Cacheo", "#ff6b6b");
+    openDialog(POLICE, `¡Eh, tú! Control. Vacía los bolsillos... Te requisan ${lost} y te multan con ${paid} €. Circula.`);
+  } else {
+    heat = Math.max(0, heat - 20);
+    openDialog(POLICE, "¡Eh, tú! Documentación... Vale, vas limpio. Circula, y no te queremos ver mucho por aquí.");
+  }
+}
+
+// Gente que puede verte hacer algo (vecinos y peatones cercanos)
+function witnesses(victim) {
+  let n = 0;
+  for (const p of npcs) if (p.present && p !== victim && !NO_WITNESS.has(p.id) && dist(p, player) < 110) n++;
+  for (const w of walkers) if (w !== victim && dist(w, player) < 110) n++;
+  return n;
+}
+
+function theftChance(base, victim, mod = 0) {
+  const c = base + VIS[playerZone().vis].theft + mod - 0.08 * Math.min(4, witnesses(victim));
+  return clamp(c, 0.05, 0.95);
+}
+const riskLabel = ch => ch >= 0.65 ? "riesgo bajo" : ch >= 0.4 ? "riesgo medio" : "riesgo alto";
+
+// Añade botín respetando el espacio; devuelve texto con lo conseguido
+function addLoot(kind, qty) {
+  const q = Math.min(qty, INV_CAP - invTotal());
+  inv[kind] += q;
+  return `+${q} ${ITEMS[kind].name.toLowerCase()}`;
+}
+
+// Hurto genérico: comprueba patrulla, tira el dado y aplica consecuencias
+function attemptTheft({ base, victim = null, mod = 0, loot, failText, onDone }) {
+  if (invTotal() >= INV_CAP) { addFloat(player.x, player.y - 24, "Mochila llena", "#ddd"); return; }
+  if (!crimeCheck()) return;
+  const ch = theftChance(base, victim, mod);
+  if (onDone) onDone();
+  if (Math.random() < ch) {
+    const got = loot();
+    addHeat(1);
+    addFloat(player.x, player.y - 26, got, "#7fe08a");
+  } else {
+    heat = Math.min(100, heat + 35);
+    rep = Math.max(0, rep - 2);
+    addFloat(player.x, player.y - 26, "¡Al ladrón!", "#ff6b6b");
+    let dropped = "";
+    if (invTotal() > 0 && Math.random() < 0.35) {          // al salir corriendo se te cae algo
+      const k = pick(Object.keys(ITEMS).filter(k => inv[k] > 0));
+      inv[k]--; dropped = ` Al salir por patas se te cae 1 de ${ITEMS[k].name.toLowerCase()}.`;
+    }
+    openDialog(NARRATOR, failText + " Te has calentado y los vecinos hablan (−2 reputación)." + dropped);
+  }
+}
+
+/* =====================================================================
+   TRAPICHEO Y COMPRAVENTA
+   ===================================================================== */
+function talkRata(r) {
+  const cost = price("matBuy"), gp = price("genero");
+  const opts = [{ label: `Pillar material (${cost} €)`, fn: () => buyMaterial(r, cost) }];
+  if (inv.genero > 0) opts.push({ label: `Colocarle el género (${gp} €/u × ${inv.genero})`, fn: () => sellGenero(r, gp) });
+  opts.push({ label: "Nada", fn: () => {} });
+  const mood = market.matBuy > 1.12 ? "La cosa está cara esta semana." : market.matBuy < 0.9 ? "Hoy te lo dejo bien." : "Lo de siempre.";
+  openDialog({ name: r.name, color: r.color },
+    `Aquí no ha pasado nadie, ¿vale? ${mood} Material a ${cost} €. Móviles y carteras te los pago a ${gp} €.`, opts);
+}
+
+function buyMaterial(r, cost) {
+  if (money < cost) { say(r, "Sin pasta no hay nada. Aquí no se fía."); return; }
+  if (invTotal() >= INV_CAP) { say(r, "No te cabe ni un chicle en esa mochila."); return; }
+  if (!crimeCheck()) return;
+  money -= cost;
+  addHeat(0.5);
+  if (Math.random() < 0.08) {               // el Rata a veces se la juega
+    addFloat(player.x, player.y - 26, `−${cost} €`, "#ff6b6b");
+    say(r, "Uy... se me ha acabado justo ahora. Mañana te lo doy, palabra. (Te la ha colado.)");
+    return;
+  }
+  inv.material++;
+  addFloat(player.x, player.y - 26, "+1 material", "#9fd6c0");
+  say(r, "Ahí tienes. Y no me conoces.");
+}
+
+function sellGenero(r, gp) {
+  if (!crimeCheck()) return;
+  const n = inv.genero;
+  money += gp * n; inv.genero = 0;
+  addHeat(0.5);
+  addFloat(player.x, player.y - 26, `+${gp * n} €`, "#ffd34d");
+  say(r, "Hecho. Si alguien pregunta, me los he encontrado.");
+  checkGoal();
+}
+
+function talkRafa(r) {
+  if (inv.joyas > 0) {
+    const p = price("joyas");
+    openDialog({ name: r.name, color: r.color },
+      `A ver eso... Oro bajo, pero algo es. Te doy ${p} € por pieza. Ni factura ni preguntas.`,
+      [
+        { label: `Vender joyas (${p} €/u × ${inv.joyas})`, fn: () => {
+            const n = inv.joyas; money += p * n; inv.joyas = 0;
+            addFloat(player.x, player.y - 26, `+${p * n} €`, "#ffd34d");
+            say(r, "Un placer. Si traes más, ya sabes dónde estoy.");
+            checkGoal();
+        } },
+        { label: "Nada", fn: () => {} },
+      ]);
+  } else if (inv.genero > 0) {
+    say(r, "Móviles y carteras no, chaval. Eso llévaselo al del solar.");
+  } else {
+    say(r, LINES.rafa[0] + " Si traes algo, hablamos.");
+  }
+}
+
+function talkClient(n) {
+  if (inv.material === 0) { say(n, "¿Traes algo? ¿No? Pues no me hagas perder el tiempo."); return; }
+  if (n.stock <= 0) { say(n, "Ya voy servido. Vuelve luego."); return; }
+  const p = clientPrice(n);
+  const z = playerZone();
+  openDialog({ name: n.name, color: n.color },
+    `${LINES[n.id][0]} Te doy ${p} € por una. (Estás en ${z.name}: visibilidad ${VIS[z.vis].label}.)`,
+    [
+      { label: `Venderle una (${p} €)`, fn: () => {
+          if (!crimeCheck()) return;
+          if (Math.random() < VIS[playerZone().vis].undercover) { caught(true); return; }
+          money += p; inv.material--; n.stock--; n.restock = 45;
+          addHeat(0.6);
+          addFloat(player.x, player.y - 26, `+${p} €`, "#ffd34d");
+          say(n, "Vale. Ahora piérdete un rato.");
+          checkGoal();
+      } },
+      { label: "Ahora no", fn: () => {} },
+    ]);
+}
+
+/* =====================================================================
+   HURTOS
+   ===================================================================== */
+function talkWalker(w) {
+  if (w.robbedCd > 0) { say(w, "¡Tú otra vez! Ni te acerques."); return; }
+  const ch = theftChance(0.62, w);
+  openDialog({ name: w.name, color: w.color }, pick(WALKER_LINES), [
+    { label: "Saludar", fn: () => {} },
+    { label: `Quitarle algo (${riskLabel(ch)})`, fn: () => attemptTheft({
+        base: 0.62, victim: w,
+        loot: () => Math.random() < 0.3 ? addLoot("joyas", 1) : addLoot("genero", 1),
+        failText: `${w.name} se da cuenta y grita "¡Al ladrón!". Media calle se gira a mirarte.`,
+        onDone: () => { w.robbedCd = 60; },
+    }) },
+    { label: "Dejarlo", fn: () => {} },
+  ]);
+}
+
+function interactSpot(s) {
+  if (s.kind === "table") {
+    if (s.cd > 0) { openDialog({ name: s.name, color: "#bbb" }, "Solo quedan un par de tazas y un servilletero."); return; }
+    const ch = theftChance(0.8, null);
+    openDialog({ name: s.name, color: "#bbb" },
+      "Alguien se ha dejado el móvil encima de la mesa mientras fuma en la puerta. Pepe anda por ahí.",
+      [
+        { label: `Llevártelo (${riskLabel(ch)})`, fn: () => attemptTheft({
+            base: 0.8, loot: () => addLoot("genero", 1),
+            failText: "Pepe te ve desde la barra: \"¡Eh! ¡Deja eso!\". La terraza entera se queda mirando.",
+            onDone: () => { s.cd = rand(35, 50); },
+        }) },
+        { label: "Dejarlo", fn: () => {} },
+      ]);
+  } else {
+    if (s.cd > 0) { openDialog({ name: s.name, color: "#bbb" }, "Han vaciado medio escaparate desde el último susto."); return; }
+    const amparo = npcById("amparo");
+    const mod = amparo.present ? -0.35 : 0;
+    const ch = theftChance(0.65, amparo, mod);
+    openDialog({ name: s.name, color: "#bbb" },
+      `Pulseras y cadenas de oro fino detrás de un cristal con la cerradura floja. ` +
+      (amparo.present ? "Amparo está en la puerta, mirando la calle." : "Amparo está dentro atendiendo."),
+      [
+        { label: `Intentar coger algo (${riskLabel(ch)})`, fn: () => attemptTheft({
+            base: 0.65, victim: amparo, mod,
+            loot: () => addLoot("joyas", randInt(1, 2)),
+            failText: "Salta la alarma de la joyería y Amparo sale gritando. Todo el mundo se asoma a los balcones.",
+            onDone: () => { s.cd = rand(50, 70); },
+        }) },
+        { label: "Dejarlo", fn: () => {} },
+      ]);
+  }
+}
+
+/* =====================================================================
+   INTERACCIÓN GENERAL
+   ===================================================================== */
+function interact(n) {
+  if (n.spot) return interactSpot(n);
+  if (n.walker) return talkWalker(n);
+  if (job && job.steps[job.step].npc === n.id) { advanceJob(n); return; }
+  switch (n.id) {
+    case "lola":  return talkLola();
+    case "ramon": return talkRamon();
+    case "rata":  return talkRata(n);
+    case "rafa":  return talkRafa(n);
+    case "toni":
+    case "sento": return talkClient(n);
+  }
+  const lines = LINES[n.id];
+  say(n, lines[n.lineIdx % lines.length]);
+  n.lineIdx++;
+}
+
+// Todo lo que se puede usar con E/clic
+const interactables = () => [...npcs.filter(n => n.present), ...walkers, ...spots];
+
+/* =====================================================================
+   ENTRADA (teclado y ratón)
+   ===================================================================== */
+window.addEventListener("keydown", e => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.repeat) return;
+
+  if (e.code === "KeyR") { resetGame(); return; }
+  if (state !== "playing") return;
+
+  if (dialog) {
+    if (dialog.options) {
+      const num = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code);
+      if (num >= 0) chooseOption(num);
+      else if (e.code === "KeyE" || e.code === "Enter") chooseOption(0);
+      else if (e.code === "Escape" || e.code === "KeyQ") chooseOption(dialog.options.length - 1);
+    } else if (["KeyE", "Space", "Enter", "Escape"].includes(e.code)) {
+      closeDialog();
+    }
+    return;
+  }
+  if (e.code === "KeyE" && nearNPC) interact(nearNPC);
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+
+canvas.addEventListener("mousedown", e => {
+  canvas.focus();
+  const r = canvas.getBoundingClientRect();
+  const sx = (e.clientX - r.left) * canvas.width / r.width;
+  const sy = (e.clientY - r.top) * canvas.height / r.height;
+  if (state !== "playing") return;
+
+  if (dialog) {
+    if (dialog.options) {
+      const i = dialog.optRects.findIndex(o => sx >= o.x && sx <= o.x + o.w && sy >= o.y && sy <= o.y + o.h);
+      if (i >= 0) chooseOption(i);
+    } else closeDialog();
+    return;
+  }
+
+  const wp = { x: sx, y: sy - HUD_H };
+  const target = interactables().find(n => dist(n, wp) < 16);
+  if (!target) return;
+  if (dist(target, player) <= INTERACT_R + 12) interact(target);
+  else addFloat(player.x, player.y - 24, "Acércate más", "#ddd");
+});
+
+/* =====================================================================
+   ACTUALIZACIÓN
+   ===================================================================== */
+const carRect = c => c.axis === "h"
+  ? { x: c.x - 23, y: c.y - 11, w: 46, h: 22 }
+  : { x: c.x - 11, y: c.y - 23, w: 22, h: 46 };
+
+// Zona que el coche "mira" delante para frenar
+function lookRect(c) {
+  const L = 34;
+  if (c.axis === "h") return c.dir > 0 ? { x: c.x + 23, y: c.y - 11, w: L, h: 22 } : { x: c.x - 23 - L, y: c.y - 11, w: L, h: 22 };
+  return c.dir > 0 ? { x: c.x - 11, y: c.y + 23, w: 22, h: L } : { x: c.x - 11, y: c.y - 23 - L, w: 22, h: L };
+}
+const INTERSECTION = { x: 14 * T, y: 9 * T, w: 2 * T, h: 2 * T };
+
+// Bloqueo del jugador: mapa, NPCs y coches.
+// Con NPCs/coches solo bloquea si "entra" en ellos (así nunca se queda atascado).
+function blocked(nx, ny, ox, oy) {
+  if (hitsMap(nx, ny, PH)) return true;
+  const nr = box(nx, ny, PH), or = box(ox, oy, PH);
+  for (const n of npcs) {
+    if (!n.present) continue;
+    const r = box(n.x, n.y, NPC_HALF);
+    if (overlap(nr, r) && !overlap(or, r)) return true;
+  }
+  for (const c of activeCars()) {
+    const r = carRect(c);
+    if (overlap(nr, r) && !overlap(or, r)) return true;
+  }
+  return false;
+}
+
+function updatePlayer(dt) {
+  let dx = 0, dy = 0;
+  if (keys.KeyA || keys.ArrowLeft) dx -= 1;
+  if (keys.KeyD || keys.ArrowRight) dx += 1;
+  if (keys.KeyW || keys.ArrowUp) dy -= 1;
+  if (keys.KeyS || keys.ArrowDown) dy += 1;
+  if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+  if (dx || dy) { player.fx = dx; player.fy = dy; }
+
+  const sp = PLAYER_SPEED * dt;
+  const nx = player.x + dx * sp;
+  if (!blocked(nx, player.y, player.x, player.y)) player.x = nx;
+  const ny = player.y + dy * sp;
+  if (!blocked(player.x, ny, player.x, player.y)) player.y = ny;
+}
+
+function updateWalker(w, dt) {
+  if (w.robbedCd > 0) w.robbedCd -= dt;
+  if (w.wait > 0) { w.wait -= dt; return; }
+  const [tx, ty] = w.path[w.idx];
+  const gx = tc(tx), gy = tc(ty);
+  const dx = gx - w.x, dy = gy - w.y, d = Math.hypot(dx, dy);
+
+  if (d < 1) {
+    w.x = gx; w.y = gy;
+    if (w.loop) w.idx = (w.idx + 1) % w.path.length;
+    else {
+      w.idx += w.step;
+      if (w.idx >= w.path.length || w.idx < 0) { w.step *= -1; w.idx += 2 * w.step; }
+    }
+    if (Math.random() < 0.3) w.wait = rand(0.8, 2.2);
+    return;
+  }
+
+  const vx = dx / d, vy = dy / d;
+  const ahead = { x: w.x + vx * 14 - 9, y: w.y + vy * 14 - 9, w: 18, h: 18 };
+
+  if (overlap(ahead, box(player.x, player.y, PH))) {
+    w.blockedT += dt;
+    if (w.blockedT > 1.5 && !w.saidSorry) { addFloat(w.x, w.y - 20, "Con permiso...", "#eee"); w.saidSorry = true; }
+    return;
+  }
+  for (const c of activeCars()) if (overlap(ahead, carRect(c))) return;
+  w.blockedT = 0; w.saidSorry = false;
+
+  const speed = w.robbedCd > 50 ? w.speed * 2 : w.speed; // tras un intento de robo, se aleja rápido
+  const step = Math.min(d, speed * dt);
+  w.x += vx * step; w.y += vy * step;
+}
+
+function respawnPolice(c) {
+  const lane = pick(POLICE_LANES);
+  Object.assign(c, lane);
+  if (c.axis === "h") c.x = c.dir > 0 ? -40 : W + 40;
+  else c.y = c.dir > 0 ? -40 : H + 40;
+  c.v = c.speed;
+}
+
+function updateCar(c, dt) {
+  if (c.hidden > 0) { c.hidden -= dt; if (c.hidden <= 0) respawnPolice(c); return; }
+  if (c.hold > 0) { c.hold -= dt; c.v = 0; return; }   // patrulla parada tras un control
+
+  const ahead = lookRect(c);
+  let reason = null;
+
+  if (overlap(ahead, box(player.x, player.y, PH))) reason = "player";
+  if (!reason) for (const w of walkers) if (overlap(ahead, box(w.x, w.y, 8))) { reason = "ped"; break; }
+  const others = activeCars();
+  if (!reason) for (const o of others) {
+    if (o !== c && o.axis === c.axis && o.dir === c.dir && overlap(ahead, carRect(o))) { reason = "car"; break; }
+  }
+  // Cruce: no entrar si hay un coche del otro eje dentro (los verticales además ceden el paso)
+  if (!reason && !overlap(carRect(c), INTERSECTION) && overlap(ahead, INTERSECTION)) {
+    for (const o of others) {
+      if (o.axis === c.axis) continue;
+      if (overlap(carRect(o), INTERSECTION)) { reason = "car"; break; }
+      if (c.axis === "v" && o.v > 5 && overlap(lookRect(o), INTERSECTION)) { reason = "car"; break; }
+    }
+  }
+
+  if (reason) c.v = Math.max(0, c.v - 320 * dt);
+  else c.v = Math.min(c.speed, c.v + 120 * dt);
+
+  c.honkCd -= dt;
+  c.stopT = reason === "player" ? c.stopT + dt : 0;
+  if (c.stopT > 0.9 && c.honkCd <= 0 && !c.police) { addFloat(c.x, c.y - 22, "¡Piii!", "#ffef9a"); c.honkCd = 3; }
+
+  if (c.axis === "h") {
+    c.x += c.v * c.dir * dt;
+    const out = (c.dir > 0 && c.x > W + 40) || (c.dir < 0 && c.x < -40);
+    if (out) { if (c.police) c.hidden = rand(5, 12); else c.x = c.dir > 0 ? -40 : W + 40; }
+  } else {
+    c.y += c.v * c.dir * dt;
+    const out = (c.dir > 0 && c.y > H + 40) || (c.dir < 0 && c.y < -40);
+    if (out) { if (c.police) c.hidden = rand(5, 12); else c.y = c.dir > 0 ? -40 : H + 40; }
+  }
+}
+
+function update(dt) {
+  for (const f of floats) { f.t += dt; f.y -= 22 * dt; }
+  floats = floats.filter(f => f.t < f.life);
+
+  // El mundo se pausa durante los diálogos y en la pantalla final
+  if (state !== "playing" || dialog) return;
+
+  playTime += dt;
+  if (job) job.time += dt;
+  heat = Math.max(0, heat - HEAT_DECAY * dt);
+  if (cacheoCd > 0) cacheoCd -= dt;
+
+  // El mercado se mueve un poco cada 15 s
+  marketT -= dt;
+  if (marketT <= 0) {
+    marketT = 15;
+    for (const k in market) market[k] = clamp(market[k] + rand(-0.1, 0.1), 0.75, 1.3);
+  }
+
+  // Amparo entra y sale de la joyería
+  const amparo = npcById("amparo");
+  amparo.timer -= dt;
+  if (amparo.timer <= 0) {
+    amparo.present = !amparo.present;
+    amparo.timer = amparo.present ? rand(4, 8) : rand(6, 12);
+  }
+  // Los clientes vuelven a tener ganas pasado un rato; las oportunidades se reponen
+  for (const id of ["toni", "sento"]) {
+    const c = npcById(id);
+    if (c.restock > 0) { c.restock -= dt; if (c.restock <= 0) c.stock = id === "toni" ? 2 : 3; }
+  }
+  for (const s of spots) if (s.cd > 0) s.cd -= dt;
+
+  updatePlayer(dt);
+  for (const w of walkers) updateWalker(w, dt);
+  for (const c of cars) updateCar(c, dt);
+
+  // Cacheo si vas caliente y la patrulla te ve
+  if (heat >= CACHEO_HEAT && cacheoCd <= 0) {
+    const cop = policeSees();
+    if (cop) { startCacheo(cop); return; }
+  }
+
+  // Lo más cercano con lo que se puede interactuar
+  nearNPC = null;
+  let best = INTERACT_R;
+  for (const n of interactables()) {
+    const d = dist(n, player);
+    if (d < best) { best = d; nearNPC = n; }
+  }
+}
+
+/* =====================================================================
+   DIBUJO
+   ===================================================================== */
+let time = 0;
+
+function drawPerson(x, y, color, r = 9, outline = "#1b1b1b") {
+  ctx.fillStyle = "rgba(0,0,0,.25)";
+  ctx.beginPath(); ctx.ellipse(x + 2, y + 5, r, r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = color; ctx.strokeStyle = outline; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#3a2a20";
+  ctx.beginPath(); ctx.arc(x, y, r * 0.48, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawCar(c) {
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  if (c.axis === "h") { if (c.dir < 0) ctx.rotate(Math.PI); }
+  else ctx.rotate(c.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+  ctx.fillStyle = "rgba(0,0,0,.3)"; roundRect(ctx, -21, -8, 46, 22, 5); ctx.fill();
+  ctx.fillStyle = c.color; roundRect(ctx, -23, -11, 46, 22, 5); ctx.fill();
+  if (c.police) {
+    // franja azul y puente de luces
+    ctx.fillStyle = "#2a5bd7"; ctx.fillRect(-23, -2, 46, 4);
+    const blink = Math.floor(time * 4) % 2;
+    ctx.fillStyle = blink ? "#4d8dff" : "#ffffff"; ctx.fillRect(-3, -8, 5, 7);
+    ctx.fillStyle = blink ? "#ffffff" : "#4d8dff"; ctx.fillRect(-3, 1, 5, 7);
+  } else {
+    ctx.fillStyle = shade(c.color, -0.25); ctx.fillRect(-10, -9, 16, 18);
+  }
+  ctx.fillStyle = "#2b3a4a"; ctx.fillRect(6, -8, 7, 16); ctx.fillRect(-16, -8, 5, 16);
+  ctx.fillStyle = "#fff6b0"; ctx.fillRect(20, -9, 3, 4); ctx.fillRect(20, 5, 3, 4);
+  ctx.fillStyle = "#b52a2a"; ctx.fillRect(-23, -9, 2, 4); ctx.fillRect(-23, 5, 2, 4);
+  ctx.restore();
+}
+
+function drawBubble(x, y, text, bg, fg) {
+  ctx.font = "bold 12px system-ui, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const w = Math.max(18, ctx.measureText(text).width + 10);
+  ctx.fillStyle = bg; roundRect(ctx, x - w / 2, y - 9, w, 18, 5); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = fg; ctx.fillText(text, x, y + 1);
+}
+
+// ¿Qué icono lleva cada NPC encima? ($ = encargo, € = compraventa)
+function npcIcon(n, target) {
+  if (target === n) return ["!", "#ffd34d"];
+  if (!job && (n.id === "lola" || (n.id === "ramon" && rep >= RAMON_REP))) return ["$", "#ffd34d"];
+  if (n.id === "rata") return ["€", "#7fe08a"];
+  if (n.id === "rafa" && inv.joyas > 0) return ["€", "#7fe08a"];
+  if ((n.id === "toni" || n.id === "sento") && inv.material > 0 && n.stock > 0) return ["€", "#7fe08a"];
+  return null;
+}
+
+function drawWorld() {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, HUD_H, W, H); ctx.clip();
+  ctx.translate(0, HUD_H);
+
+  ctx.drawImage(mapLayer, 0, 0);
+
+  // Botín visible en las oportunidades de hurto
+  for (const s of spots) {
+    if (s.cd > 0) continue;
+    if (s.kind === "table") {
+      ctx.fillStyle = "#1d1d1d"; ctx.fillRect(s.x + 1, s.y - 1, 7, 10);
+      ctx.fillStyle = "#6fb4ff"; ctx.fillRect(s.x + 2, s.y, 5, 7);
+    } else {
+      const p = (Math.sin(time * 4) + 1) / 2;
+      ctx.fillStyle = `rgba(255,240,170,${0.4 + p * 0.5})`;
+      ctx.beginPath(); ctx.arc(20 * T + 20, 16 * T + 2, 2 + p, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(21 * T + 10, 16 * T + 2, 2 + (1 - p), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Alcance de la patrulla (según la visibilidad de la zona en la que estás)
+  const R = VIS[playerZone().vis].policeR;
+  for (const c of activeCars()) {
+    if (!c.police) continue;
+    ctx.fillStyle = "rgba(77,141,255,.07)"; ctx.strokeStyle = "rgba(77,141,255,.35)"; ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Marcador pulsante sobre el objetivo del encargo
+  const target = job ? npcById(job.steps[job.step].npc) : null;
+  if (target) {
+    const p = (Math.sin(time * 5) + 1) / 2;
+    ctx.strokeStyle = `rgba(255,211,77,${0.5 + p * 0.5})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(target.x, target.y, 16 + p * 6, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  for (const c of activeCars()) drawCar(c);
+
+  // Personajes ordenados por Y
+  const people = [...npcs.filter(n => n.present), ...walkers, { isPlayer: true, x: player.x, y: player.y }].sort((a, b) => a.y - b.y);
+  for (const p of people) {
+    if (p.isPlayer) {
+      drawPerson(p.x, p.y, "#1fd6c4", 11, "#ffffff");
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(p.x + player.fx * 8, p.y + player.fy * 8, 3, 0, Math.PI * 2); ctx.fill();
+    } else {
+      const bob = p.walker ? 0 : Math.sin(time * 2 + p.x) * 0.8;
+      drawPerson(p.x, p.y + bob, p.color);
+    }
+  }
+
+  // Iconos y nombres (solo cerca, para no saturar)
+  for (const n of npcs) {
+    if (!n.present) continue;
+    const icon = npcIcon(n, target);
+    if (icon) drawBubble(n.x, n.y - 24 + Math.sin(time * 3 + n.x) * 2, icon[0], icon[1], "#1a1a1a");
+    if (dist(n, player) < 100) {
+      ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillStyle = "rgba(0,0,0,.6)";
+      const w = ctx.measureText(n.name).width + 8;
+      roundRect(ctx, n.x - w / 2, n.y + 13, w, 15, 4); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(n.name, n.x, n.y + 15);
+    }
+  }
+
+  // Indicador "E" sobre lo que tienes a tu alcance
+  if (nearNPC && !dialog && state === "playing") {
+    const hasIcon = !nearNPC.walker && !nearNPC.spot && npcIcon(nearNPC, target);
+    drawBubble(nearNPC.x, nearNPC.y - (hasIcon ? 46 : 26), "E", "#ffffff", "#111");
+  }
+
+  // Flecha hacia el objetivo del encargo
+  if (target && dist(target, player) > 70) {
+    const a = Math.atan2(target.y - player.y, target.x - player.x);
+    ctx.save();
+    ctx.translate(player.x + Math.cos(a) * 26, player.y + Math.sin(a) * 26);
+    ctx.rotate(a);
+    ctx.fillStyle = "#ffd34d"; ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Textos flotantes
+  ctx.font = "bold 14px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const f of floats) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t / f.life);
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillText(f.text, f.x + 1, f.y + 1);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+function drawHUD() {
+  ctx.fillStyle = "#1e1b18"; ctx.fillRect(0, 0, canvas.width, HUD_H);
+  ctx.fillStyle = "#332e28"; ctx.fillRect(0, HUD_H - 2, canvas.width, 2);
+  ctx.textBaseline = "middle";
+
+  // --- Línea 1: estadísticas, calor y objetivo
+  let x = 14;
+  const stat = (label, value, color, y = 16) => {
+    ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e"; ctx.textAlign = "left";
+    ctx.fillText(label, x, y); x += ctx.measureText(label).width + 6;
+    ctx.font = "bold 15px system-ui, sans-serif"; ctx.fillStyle = color;
+    ctx.fillText(value, x, y); x += ctx.measureText(value).width + 20;
+  };
+  stat("Dinero", `${money} €`, "#ffd34d");
+  stat("Reputación", `${rep} · ${repTitle()}`, "#c3a9ff");
+  stat("Encargos", `${jobsDone}`, "#7fe08a");
+
+  ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e"; ctx.fillText("Calor", x, 16);
+  x += ctx.measureText("Calor").width + 6;
+  ctx.fillStyle = "#3a332c"; roundRect(ctx, x, 10, 90, 12, 4); ctx.fill();
+  ctx.fillStyle = heat >= CACHEO_HEAT ? "#ff6b6b" : heat > 25 ? "#ffb04d" : "#8fbf6a";
+  if (heat > 0.5) { roundRect(ctx, x, 10, 90 * heat / 100, 12, 4); ctx.fill(); }
+  ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.beginPath();
+  ctx.moveTo(x + 90 * CACHEO_HEAT / 100, 8); ctx.lineTo(x + 90 * CACHEO_HEAT / 100, 24); ctx.stroke();
+
+  const okM = money >= GOAL_MONEY, okJ = jobsDone >= GOAL_JOBS;
+  ctx.textAlign = "right";
+  let rx = canvas.width - 14;
+  const part = (text, color, font) => {
+    ctx.font = font; ctx.fillStyle = color; ctx.fillText(text, rx, 16);
+    rx -= ctx.measureText(text).width + 8;
+  };
+  part(`${Math.min(jobsDone, GOAL_JOBS)}/${GOAL_JOBS} encargos`, okJ ? "#7fe08a" : "#e6e6e6", "bold 13px system-ui, sans-serif");
+  part("·", "#6b6359", "13px system-ui, sans-serif");
+  part(`${Math.min(money, GOAL_MONEY)}/${GOAL_MONEY} €`, okM ? "#7fe08a" : "#e6e6e6", "bold 13px system-ui, sans-serif");
+  part("Objetivo:", "#958b7e", "13px system-ui, sans-serif");
+
+  // --- Línea 2: encargo actual y controles
+  ctx.textAlign = "left"; ctx.font = "13px system-ui, sans-serif";
+  if (job) {
+    const left = Math.ceil(job.limit - job.time);
+    const main = `▶ ${job.steps[job.step].text}`;
+    ctx.fillStyle = "#ffd34d"; ctx.fillText(main, 14, 40);
+    const w = ctx.measureText(main).width;
+    ctx.fillStyle = left > 0 ? "#b9b0a3" : "#d77";
+    ctx.fillText(left > 0 ? `  ·  propina si llegas en ${left} s` : "  ·  sin propina", 14 + w, 40);
+  } else {
+    ctx.fillStyle = "#958b7e";
+    ctx.fillText(rep >= RAMON_REP
+      ? "Sin encargo: Lola (kiosco) o Don Ramón (esquina del cruce). O búscate la vida."
+      : "Sin encargo: habla con Lola en el kiosco de la plaza. O búscate la vida.", 14, 40);
+  }
+  ctx.textAlign = "right"; ctx.fillStyle = "#6b6359"; ctx.font = "12px system-ui, sans-serif";
+  ctx.fillText("WASD/Flechas · E/clic: interactuar · R: reiniciar", canvas.width - 14, 40);
+
+  // --- Línea 3: mochila, zona y patrulla
+  x = 14;
+  ctx.textAlign = "left"; ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e";
+  ctx.fillText("Mochila", x, 64); x += ctx.measureText("Mochila").width + 6;
+  ctx.font = "bold 13px system-ui, sans-serif"; ctx.fillStyle = invTotal() >= INV_CAP ? "#ff8a6b" : "#e6e6e6";
+  const cap = `${invTotal()}/${INV_CAP}`; ctx.fillText(cap, x, 64); x += ctx.measureText(cap).width + 14;
+  for (const k of Object.keys(ITEMS)) {
+    ctx.fillStyle = ITEMS[k].color; ctx.beginPath(); ctx.arc(x + 4, 64, 4, 0, Math.PI * 2); ctx.fill();
+    x += 12;
+    ctx.font = "13px system-ui, sans-serif"; ctx.fillStyle = inv[k] ? "#e6e6e6" : "#6b6359";
+    const t = `${ITEMS[k].name} ${inv[k]}`; ctx.fillText(t, x, 64); x += ctx.measureText(t).width + 14;
+  }
+  const z = playerZone();
+  x += 10;
+  ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e"; ctx.fillText("Zona", x, 64);
+  x += ctx.measureText("Zona").width + 6;
+  ctx.font = "bold 13px system-ui, sans-serif"; ctx.fillStyle = "#e6e6e6"; ctx.fillText(z.name, x, 64);
+  x += ctx.measureText(z.name).width + 6;
+  ctx.font = "13px system-ui, sans-serif"; ctx.fillStyle = VIS[z.vis].color;
+  ctx.fillText(`· visibilidad ${VIS[z.vis].label}`, x, 64);
+
+  const cop = cars.find(c => c.police);
+  let pText = "Patrulla: lejos", pCol = "#958b7e";
+  if (cop.hidden > 0) { pText = "Patrulla: fuera del barrio"; pCol = "#7fe08a"; }
+  else if (policeSees()) { pText = "Patrulla: te puede ver"; pCol = "#ff6b6b"; }
+  else if (dist(cop, player) < 300) { pText = "Patrulla: cerca"; pCol = "#ffb04d"; }
+  ctx.textAlign = "right"; ctx.font = "bold 13px system-ui, sans-serif"; ctx.fillStyle = pCol;
+  ctx.fillText(pText, canvas.width - 14, 64);
+}
+
+function drawDialog() {
+  if (!dialog) return;
+  const bx = 40, bw = canvas.width - 80, bh = 150, by = canvas.height - bh - 16;
+  const col = dialog.speaker.color;
+
+  ctx.fillStyle = "rgba(22,19,16,.95)";
+  roundRect(ctx, bx, by, bw, bh, 10); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(bx + 26, by + 26, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.font = "bold 16px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillText(dialog.speaker.name, bx + 44, by + 26);
+
+  ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#7b7468"; ctx.textAlign = "right";
+  ctx.fillText(dialog.options ? "1-3 / clic: elegir · Esc: salir" : "E / Espacio / clic para continuar", bx + bw - 16, by + 26);
+
+  ctx.textAlign = "left"; ctx.font = "15px system-ui, sans-serif"; ctx.fillStyle = "#ece6dc"; ctx.textBaseline = "top";
+  wrapText(dialog.text, bw - 40).slice(0, 3).forEach((l, i) => ctx.fillText(l, bx + 20, by + 46 + i * 20));
+
+  dialog.optRects = [];
+  ctx.textBaseline = "middle";
+  if (dialog.options) {
+    let ox = bx + 20;
+    dialog.options.forEach((o, i) => {
+      const label = `[${i + 1}] ${o.label}`;
+      ctx.font = "bold 14px system-ui, sans-serif";
+      const w = ctx.measureText(label).width + 24, oy = by + bh - 38;
+      ctx.fillStyle = i === 0 ? col : "#3d3730";
+      roundRect(ctx, ox, oy, w, 26, 6); ctx.fill();
+      ctx.fillStyle = i === 0 ? "#141414" : "#eee";
+      ctx.fillText(label, ox + 12, oy + 13);
+      dialog.optRects.push({ x: ox, y: oy, w, h: 26 });
+      ox += w + 10;
+    });
+  }
+}
+
+function drawWin() {
+  if (state !== "won") return;
+  ctx.fillStyle = "rgba(10,8,6,.72)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const w = 540, h = 230, x = (canvas.width - w) / 2, y = (canvas.height - h) / 2;
+  ctx.fillStyle = "#1e1b18"; roundRect(ctx, x, y, w, h, 14); ctx.fill();
+  ctx.strokeStyle = "#ffd34d"; ctx.lineWidth = 2; ctx.stroke();
+
+  const mm = Math.floor(playTime / 60), ss = String(Math.floor(playTime % 60)).padStart(2, "0");
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffd34d"; ctx.font = "bold 28px system-ui, sans-serif";
+  ctx.fillText("Objetivo cumplido", canvas.width / 2, y + 50);
+  ctx.fillStyle = "#ddd"; ctx.font = "16px system-ui, sans-serif";
+  ctx.fillText("Has sacado tus euros del barrio. A ver cuánto te duran.", canvas.width / 2, y + 90);
+  ctx.fillStyle = "#b9b0a3"; ctx.font = "15px system-ui, sans-serif";
+  ctx.fillText(`${money} €  ·  Reputación ${rep}  ·  ${jobsDone} encargos  ·  ${mm}:${ss}`, canvas.width / 2, y + 130);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 15px system-ui, sans-serif";
+  ctx.fillText("Pulsa R para volver a empezar", canvas.width / 2, y + 180);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawWorld();
+  drawHUD();
+  drawDialog();
+  drawWin();
+}
+
+/* =====================================================================
+   BUCLE PRINCIPAL
+   ===================================================================== */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  time += dt;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+buildGrid();
+renderMapLayer();
+resetGame();
+canvas.focus();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

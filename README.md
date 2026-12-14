@@ -1,0 +1,149 @@
+# El Barri
+
+Juego de vida callejera en un barrio de València (prototipo, vista cenital 3D y 2D).
+
+## Arrancar
+
+Requiere [Node.js](https://nodejs.org) (LTS).
+
+```
+npm install
+npm run dev
+```
+
+y abre la dirección que muestra (normalmente http://localhost:5173).
+Al usar módulos JavaScript ya no funciona abriendo `index.html` con doble clic.
+
+`Calle.html` es el prototipo original en un solo archivo; se conserva como referencia.
+
+Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir opciones,
+**M** para el mapa completo del barrio, **V** para cambiar entre vista 3D (por defecto) y 2D,
+R para reiniciar.
+
+El barrio mide 160 × 120 casillas. El trazado (calles, avenidas, plazas, mercado, jardín,
+solares y el núcleo original) está escrito a mano en `src/data/district.js`; las manzanas
+normales las rellena `src/data/mapgen.js` siempre igual (sin azar), para que en el futuro el
+servidor y todos los jugadores tengan exactamente el mismo mapa.
+
+Three.js se carga de momento desde una CDN (import map en `index.html`), así que la vista 3D
+necesita conexión; sin ella el juego arranca en 2D. Con `npm install` ya queda instalado en local
+y se puede quitar el import map.
+
+## Economía
+
+Mercancías (en `src/data/economy.js`): maría, hachís, pastillas, coca, tabaco de contrabando,
+móviles, joyas, perfumes y portátiles. Cada una ocupa sitio en la mochila (el tabaco, el doble), tiene su precio de
+compra y venta, da más o menos calor al venderla y sube la multa si te la requisan.
+Proveedores (`SELLERS`), clientes de calle y peristas (`BUYERS`) están en el mismo archivo;
+algunos contactos solo aparecen en el mapa cuando otro te habla de ellos (`TIPS`).
+
+Más formas de conseguir y colocar género (datos en `economy.js`, lógica en `sim/hustle.js` y
+`sim/deals.js`):
+
+- **Mangar en tiendas** (`SHOPLIFT`): en estancos, súpers, locutorios, farmacias, peluquerías,
+  oficinas, apuestas y tiendas, habla con quien atiende y distráele. Cada tipo de local da una
+  mercancía (tabaco, perfumes, móviles, portátiles, bisutería); después el local te vigila un rato.
+- **Venta ambulante** (`STREET_DEMAND`, `WALKER_DEMAND`): ofrece género a la gente parada
+  (terrazas, fumadores, paradas, chavales, bares, casas de apuestas...) y a los peatones. Pagan
+  menos, pueden decir que no y alguno llama a la Local (sube el calor).
+- **Regatear**: pide más a un cliente o perista (o rebaja a un proveedor). Si sale mal, se mosquea
+  y no trata contigo durante un rato.
+- **Clientela fiel**: cada pocos tratos con alguien sube su confianza: paga mejor y es menos
+  probable que sea un secreta.
+- **Pedidos por mensaje**: los clientes de confianza te escriben pidiendo X unidades con plazo y
+  pagan un extra. Si no llegas, pierdes confianza.
+- **Fiado** (`DEALS.credit`): con reputación 4, un proveedor te adelanta género con recargo. Si
+  no pagas a tiempo, viene alguien a cobrar (dinero, mercancía y reputación).
+
+Por todo el mapa (`characters.js`, `DISTRICT_NPCS`): cada barrio tiene sus proveedores, clientes y
+peristas (Bruno y Carla en L'Eixample, Paqui y Yeray en Sant Vicent, Lucas y Chimo en el Solar del
+Teatre, Tomàs y Sergi en el Jardí de la Sèquia, el Gallego y los camioneros en El Port...). Se
+descubren porque unos contactos te hablan de otros (`TIPS`).
+
+Ambientación (`data/scenes.js`): alrededor de los sitios de trapicheo hay sofás viejos, bidones con
+fuego, colchones, carros, cajas, mantas con género y scooters, más **aguadores** (gritan "¡Agua!"
+cuando se acerca la patrulla) y **colgados** (te venden barato lo que se han "encontrado").
+
+Más formas de producir y vender:
+
+- **Cultivar maría** en el trastero de Nacho o en el piso de Marta: tarda unos minutos y huele
+  (sube la sospecha del escondite).
+- **Cortar la coca** en un escondite: de 2 gramos salen 3, pero algunos clientes se dan cuenta.
+- **Lotes al por mayor** (`BULK`): el Nano, el Gallego, Lucas y Paqui venden lotes con descuento.
+- **Puesto de manta** (`MANTA`): en varias plazas, monta la manta y la gente compra mientras sigas cerca.
+- **Reventar pisos**: en los portales hay puertas de pisos; de día hay menos gente en casa.
+- **Hora del día** (`DAY_LENGTH`, `TIME_DEMAND`): de noche la droga se paga más; de día, lo demás.
+
+## Día y noche
+
+Un día dura `DAY_LENGTH` segundos (10 minutos) y la partida empieza a las 17:00 (`START_HOUR`).
+La hora sale solo de `world.time` (ver `sim/clock.js`), así que es la misma en el servidor y en
+todos los clientes. Amanece de 6:30 a 8:30 y anochece de 19:30 a 21:30: el sol cambia de altura,
+dirección y color, y de noche se encienden las farolas (en 3D con luz real cerca de la cámara; en
+2D con un velo azul y halos). De noche (22:00-6:00) la patrulla te ve desde más cerca, los hurtos
+en la calle salen algo mejor y en los pisos suele haber alguien.
+
+El juego es abierto: ya no termina al llegar a 250 € y 3 encargos. El HUD muestra el día de partida.
+
+## Estructura
+
+```
+src/
+  config.js          constantes (tamaños, calor...)
+  util.js            utilidades puras
+  data/              SOLO datos: mapa, personajes, economía
+    district.js      trazado del barrio a mano (calles, manzanas especiales, núcleo)
+    mapgen.js        genera rejilla, edificios, zonas, cruces, carriles, coches y peatones
+    names.js         nombres de tiendas y callejones, colores, tipos de peatón
+    map.js           punto de acceso único a los datos del mapa
+    scenes.js        ambientación de los sitios de trapicheo (decoración y gente)
+  sim/               la lógica del juego (sin dibujo, sin teclado)
+    world.js         crea el estado "world" (todo serializable a JSON)
+    actions.js       dispatch(world, playerId, acción): única entrada desde fuera
+    update.js        tick(world, dt): avanza el mundo
+    dialog.js        diálogos como datos (opciones = nombre de acción + ctx)
+    jobs.js          encargos
+    trade.js         compraventa: proveedores, clientes de calle y peristas
+    deals.js         confianza, regateo, fiado y pedidos de clientes
+    hustle.js        venta ambulante, mangar, la manta, pisos, colgados y aguadores
+    street.js        hurtos (tirones, terraza, escaparate)
+    police.js        patrulla, cacheos, testigos y riesgo
+    stashes.js       escondites: acceso, alijo, sospecha, alquiler
+    random.js        azar con semilla guardada en world.rng
+    clock.js         hora del día, luz del sol y número de día (a partir de world.time)
+  render/            dibuja el mundo; solo lee "world"
+    overlay.js       HUD, diálogos y etiquetas (común a 2D y 3D)
+    canvas2d.js      vista 2D plana con cámara que sigue al jugador
+    three3d.js       vista 3D cenital inclinada (Three.js), montada por trozos
+    mapLayer.js      dibujo de una región del mapa (2D completo o solo suelo para el 3D)
+    groundChunks.js  trozos de 16×16 casillas: se crean al acercarse y se liberan al alejarse
+    minimap.js       minimapa de la esquina y mapa completo (M)
+  input/             teclado/ratón → acciones
+  main.js            bucle: entrada → acciones → tick → eventos → render
+```
+
+## Reglas de arquitectura
+
+1. `src/sim` no toca el DOM, el canvas ni `Math.random()`.
+2. El mundo solo cambia con `dispatch()` (acciones) y `tick()`.
+3. El render solo lee `world`; lo que la simulación quiere mostrar va en `world.events`.
+4. Las entidades se referencian por `id`; cada jugador está en `world.players[id]`.
+
+Así, el paso a 3D es cambiar `src/render`, y el online es ejecutar `src/sim` en un servidor.
+
+## Modo online
+
+Un servidor (`server/`) ejecuta la misma simulación (`src/sim`) para todos: es la única autoridad.
+Los navegadores solo mandan acciones y dibujan lo que reciben (`src/net/client.js`).
+
+- Jugar online: abre la página del servidor con `?online`, por ejemplo
+  `https://lacalle.onrender.com/?online&nombre=Pepe`. Sin `?online` el juego sigue siendo local.
+- Probar en tu PC (con Node instalado): `cd server`, `npm install`, `npm start` y abre
+  `http://localhost:8080/?online` en dos pestañas.
+- El servidor también sirve los ficheros del juego, así que no hace falta Vite ni compilar nada.
+- Cada jugador recibe solo lo que tiene cerca y solo lo que ha cambiado (`server/snapshot.js`).
+  Si un render empieza a leer un campo que está en `SERVER_ONLY`, hay que quitarlo de esa lista.
+- En online el mundo no se para con los diálogos (`world.online`). Si te desconectas, tu
+  personaje te espera 10 minutos (el navegador guarda una ficha en `localStorage`).
+- De momento la partida vive en memoria: si el servidor se reinicia o se duerme, el barrio empieza de cero.
+- Alojamiento: `render.yaml` define el servicio gratuito `lacalle` en Render.

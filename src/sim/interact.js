@@ -1,0 +1,40 @@
+/* =====================================================================
+   INTERACCIÓN GENERAL: qué pasa al usar (E/clic) una entidad
+   ===================================================================== */
+import { CACHEO_HEAT } from "../config.js";
+import { LINES } from "../data/characters.js";
+import { say } from "./dialog.js";
+import { talkLola, talkRamon, advanceJob, jobTargetId } from "./jobs.js";
+import { talkWalker, interactSpot } from "./street.js";
+import { talkStash } from "./stashes.js";
+import { talkTrader, isTrader } from "./trade.js";
+import { talkLocal, talkHustleSpot } from "./hustle.js";
+import { enterBuilding, leaveBuilding } from "./areas.js";
+import { policeSees, startCacheo } from "./police.js";
+
+export function interact(world, p, n) {
+  if (n.kind === "door") return useDoor(world, p, n);
+  if (n.kind === "exit") return leaveBuilding(world, p);
+  if (n.kind === "stash") return talkStash(world, p, n);
+  if (n.kind === "spot") return interactSpot(world, p, n);
+  if (n.kind === "walker") return talkWalker(world, p, n);
+  if (n.kind === "local") return talkLocal(world, p, n);
+  if (n.kind === "hspot") return talkHustleSpot(world, p, n);
+  if (jobTargetId(p) === n.id) { advanceJob(world, p, n); return; }
+  switch (n.id) {
+    case "lola":  return talkLola(world, p);
+    case "ramon": return talkRamon(world, p);
+  }
+  if (isTrader(n.id)) return talkTrader(world, p, n);
+  // Frases de ambiente. lineIdx es compartido: en online cada vecino irá rotando para todos.
+  const lines = LINES[n.id];
+  say(p, n, lines[n.lineIdx % lines.length]);
+  n.lineIdx++;
+}
+
+// Meterse en un portal con la patrulla mirando y yendo "caliente" no cuela
+function useDoor(world, p, door) {
+  const cop = policeSees(world, p);
+  if (cop && p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) { startCacheo(world, p, cop); return; }
+  enterBuilding(world, p, door.bid);
+}

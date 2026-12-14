@@ -1,0 +1,90 @@
+/* =====================================================================
+   INSTANTÁNEAS: qué parte del mundo se manda a cada jugador.
+   El mapa y las rutas son iguales en todos (mapgen determinista), así que
+   solo viaja lo que cambia y solo lo que el jugador tiene cerca.
+   Cada cliente guarda lo último que se le mandó (cache) y solo recibe las
+   entidades cuyo estado ha cambiado desde entonces (delta).
+   ===================================================================== */
+
+// Colecciones del mundo que dibuja el cliente, sincronizadas por id
+export const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints"];
+
+// Campos que el cliente no necesita: rutas fijas (ya las tiene por el mapa) y
+// temporizadores internos de la simulación que ningún render lee.
+// Si un render empieza a usar alguno de estos, quítalo de aquí.
+const SERVER_ONLY = new Set(["path", "street", "idx", "step", "speed", "wait", "blockedT", "saidSorry",
+  "robbedCd", "saleCd", "honkCd", "stopT", "v", "hold", "timer", "restock"]);
+const round = v => typeof v === "number" ? Math.round(v * 10) / 10 : v;
+
+// Radio de interés (px del mundo). La vista son 960×720, con margen.
+const VIEW_R = 900;
+
+const nearPlayer = (e, p) => {
+  const area = e.area || "street";
+  if (area !== (p.area || "street")) return false;
+  return Math.abs(e.x - p.x) < VIEW_R && Math.abs(e.y - p.y) < VIEW_R;
+};
+
+// Solo los campos que han cambiado desde lo último que recibió este cliente.
+// cache: id → { campo: valor ya enviado (JSON) }
+function diff(e, prev) {
+  let out = null;
+  for (const k in e) {
+    if (SERVER_ONLY.has(k)) continue;
+    const v = round(e[k]);
+    const s = typeof v === "object" ? JSON.stringify(v) : v;
+    if (prev[k] === s) continue;
+    prev[k] = s;
+    (out || (out = { id: e.id }))[k] = v;
+  }
+  return out;
+}
+
+// Lo que los demás ven de otro jugador (no su dinero ni su mochila)
+const publicPlayer = q => ({
+  id: q.id, name: q.name, area: q.area, x: q.x, y: q.y, fx: q.fx, fy: q.fy,
+  move: q.move, status: q.status, dialog: q.dialog ? { speaker: q.dialog.speaker } : null,
+});
+
+export function buildSnapshot(world, pid, cache) {
+  const p = world.players[pid];
+  if (!p) return null;
+  const ents = {};
+  for (const col of COLLECTIONS) {
+    const out = [];
+    for (const e of world[col]) {
+      // Las patrullas y coches lejanos dan igual; los de cerca sí
+      if (e.x == null || !nearPlayer(e, p)) continue;
+      const key = col + ":" + e.id;
+      let prev = cache.get(key);
+      if (!prev) cache.set(key, prev = {});
+      const o = diff(e, prev);
+      if (!o) continue;
+      out.push(o);
+    }
+    if (out.length) ents[col] = out;
+  }
+  const others = [];
+  const seen = cache.get("players") || new Set();
+  const now = new Set();
+  for (const q of Object.values(world.players)) {
+    if (q.id === pid || q.status === "offline" || !nearPlayer(q, p)) continue;
+    now.add(q.id);
+    const key = "pl:" + q.id;
+    if (!seen.has(q.id)) cache.set(key, {});      // recién llegado a tu vista: se manda entero
+    others.push(diff(publicPlayer(q), cache.get(key)) || { id: q.id });
+  }
+  cache.set("players", now);
+  // Textos flotantes: solo los de tu zona y cerca de ti
+  const ev = world.events.filter(e => e.type !== "float" || nearPlayer(e, p));
+  // Tus escondites
+  const stashes = {};
+  for (const k in world.stashes) if (k.endsWith(":" + pid)) stashes[k] = world.stashes[k];
+
+  if (!cache.has("me")) cache.set("me", {});
+  const me = diff(p, cache.get("me")) || { id: pid };
+  const g = cache.get("g") || {}; cache.set("g", g);
+  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes }, g) || {};
+
+  return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob };
+}

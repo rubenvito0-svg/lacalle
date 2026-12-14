@@ -1,0 +1,11 @@
+# Configuración para Render (https://render.com): crea el servicio "lacalle"
+# con New > Blueprint apuntando a este repositorio. Plan gratuito.
+services:
+  - type: web
+    name: lacalle
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /salud

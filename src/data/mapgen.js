@@ -1,0 +1,449 @@
+/* =====================================================================
+   GENERADOR DEL MAPA
+   A partir del trazado de district.js construye, SIEMPRE IGUAL (sin azar
+   de partida: usa hash por coordenadas), todo lo que necesita el juego:
+     grid        rejilla de casillas (tipo de suelo / sólido)
+     districts   barrio de cada casilla (estilo de edificios, aceras y gente)
+     buildings   edificios (fincas, bajos comerciales con rótulo, naves...)
+     trees, benches, fountains, props, lamps, stops   arbolado y mobiliario
+     zones + zoneGrid                   zonas con nombre y visibilidad
+     streets, intersections, lanes      calles, cruces y carriles de tráfico
+     cars, walkers, locals              coches, peatones y gente "parada"
+     labels                             nombres pintados en el suelo
+   Así servidor y clientes tienen exactamente el mismo barrio.
+   ===================================================================== */
+import { T, COLS, ROWS } from "../config.js";
+import { hash } from "../util.js";
+import { CORE, CORE_LAYOUT, H_STREETS, V_STREETS, SPECIAL_BLOCKS, DISTRICTS } from "./district.js";
+import { STYLES, NAMED_KIND, SIGN_COLORS, ALLEY_NAMES, WALKER_COLORS, CAR_COLORS } from "./names.js";
+
+export const ROAD = 0, WALK = 1, BUILD = 2, PLAZA = 3, TREE = 4, WATER = 5, PROP = 6, DIRT = 7, GRASS = 8, MEDIAN = 9;
+export const SOLID = new Set([BUILD, TREE, WATER, PROP, MEDIAN]);
+const TILE = { ROAD, WALK, BUILD, PLAZA, TREE, WATER, PROP, DIRT, GRASS, MEDIAN };
+
+const WIDTH = { calle: 2, avenida: 5 };
+const RANK = { baja: 0, media: 1, alta: 2 };
+
+// Variantes deterministas
+const hh = (a, b) => hash(a * 7 + 13, b * 11 + 5);
+const pickH = (arr, a, b) => arr[Math.floor(hh(a, b) * arr.length) % arr.length];
+
+// Carriles de cada tipo de calle: [desplazamiento desde "at", sentido]
+// Se circula por la derecha: en horizontales la fila de arriba va al oeste;
+// en verticales la columna de la izquierda va al sur.
+const LANE_LAYOUT = {
+  h: { calle: [[0, -1], [1, 1]], avenida: [[0, -1], [1, -1], [3, 1], [4, 1]] },
+  v: { calle: [[0, 1], [1, -1]], avenida: [[0, 1], [1, 1], [3, -1], [4, -1]] },
+};
+
+// Gente por manzana según el estilo del barrio (el polígono industrial está casi vacío)
+const WALKER_DENSITY = { antic: 2.8, eixample: 2.4, obrer: 2.2, residencial: 1.7, industrial: 0.7 };
+
+function generateMap() {
+  const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(WALK));
+  const inMap = (i, j) => i >= 0 && j >= 0 && i < COLS && j < ROWS;
+  const fill = (t, x, y, w, h) => {
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inMap(i, j)) grid[j][i] = t;
+  };
+  const out = {
+    grid, buildings: [], trees: [], benches: [], fountains: [], props: [], labels: [],
+    lamps: [], stops: [], locals: [],
+    streets: [], blocks: [], intersections: [], lanes: [], cars: [], walkers: [],
+    districts: DISTRICTS,
+  };
+  const streetZones = [], areaZones = [], coreZones = [];
+  const addTree = (i, j) => { if (inMap(i, j)) { grid[j][i] = TREE; out.trees.push([i, j]); } };
+  const local = (role, x, y, extra = {}) => out.locals.push({ role, x, y, ...extra });
+
+  /* ---------- 0) Barrios: índice del barrio de cada casilla ---------- */
+  out.districtGrid = Array.from({ length: ROWS }, () => new Int8Array(COLS).fill(0));
+  for (let k = DISTRICTS.length - 1; k >= 0; k--) {      // el primero de la lista gana
+    const d = DISTRICTS[k];
+    for (let j = d.y; j < Math.min(ROWS, d.y + d.h); j++)
+      for (let i = d.x; i < Math.min(COLS, d.x + d.w); i++) out.districtGrid[j][i] = k;
+  }
+  const districtOf = (i, j) => DISTRICTS[out.districtGrid[Math.max(0, Math.min(ROWS - 1, j))][Math.max(0, Math.min(COLS - 1, i))]];
+
+  /* ---------- 1) Calles y avenidas ---------- */
+  for (const s of H_STREETS) out.streets.push({ ...s, axis: "h", x: 0, y: s.at, w: COLS, h: WIDTH[s.kind] });
+  for (const s of V_STREETS) out.streets.push({ ...s, axis: "v", x: s.at, y: 0, w: WIDTH[s.kind], h: ROWS });
+  for (const s of out.streets) fill(ROAD, s.x, s.y, s.w, s.h);
+
+  const vCols = new Set(), hRows = new Set();
+  for (const s of out.streets) {
+    if (s.axis === "v") for (let i = s.x; i < s.x + s.w; i++) vCols.add(i);
+    else for (let j = s.y; j < s.y + s.h; j++) hRows.add(j);
+  }
+
+  // Mediana arbolada de las avenidas. Se interrumpe en los cruces y también en la
+  // casilla de cada lado, que es donde van los pasos de cebra (si no, los cortaría).
+  const nearV = i => vCols.has(i) || vCols.has(i - 1) || vCols.has(i + 1);
+  const nearH = j => hRows.has(j) || hRows.has(j - 1) || hRows.has(j + 1);
+  for (const s of out.streets) {
+    if (s.kind !== "avenida") continue;
+    if (s.axis === "h") {
+      const j = s.y + 2;
+      for (let i = 0; i < COLS; i++) {
+        if (nearV(i)) continue;
+        if (i % 4 === 2 && !nearV(i - 1) && !nearV(i + 1)) addTree(i, j);
+        else { grid[j][i] = MEDIAN; if (i % 8 === 0) out.lamps.push({ x: i + 0.5, y: j + 0.5, double: true, ax: 0, az: 1 }); }
+      }
+    } else {
+      const i = s.x + 2;
+      for (let j = 0; j < ROWS; j++) {
+        if (nearH(j)) continue;
+        if (j % 4 === 2 && !nearH(j - 1) && !nearH(j + 1)) addTree(i, j);
+        else { grid[j][i] = MEDIAN; if (j % 8 === 0) out.lamps.push({ x: i + 0.5, y: j + 0.5, double: true, ax: 1, az: 0 }); }
+      }
+    }
+  }
+
+  // Zona de cada calle (con la acera de cada lado), partida por barrios: la misma calle
+  // es más tranquila al pasar por el puerto que por el centro.
+  for (const s of out.streets) {
+    const r = s.axis === "h" ? { x: 0, y: s.y - 1, w: COLS, h: s.h + 2 } : { x: s.x - 1, y: 0, w: s.w + 2, h: ROWS };
+    for (const d of DISTRICTS) {
+      const x0 = Math.max(r.x, d.x), y0 = Math.max(r.y, d.y);
+      const x1 = Math.min(r.x + r.w, d.x + d.w), y1 = Math.min(r.y + r.h, d.y + d.h);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const vis = s.vis || (s.kind === "avenida" ? "alta" : d.streetVis || "media");
+      streetZones.push({ name: s.name, district: d.name, vis, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    }
+  }
+
+  // Nombres de calle pintados en la calzada, cada cierto tramo
+  for (const s of out.streets) {
+    const len = s.axis === "h" ? COLS : ROWS;
+    for (let k = 7; k < len - 4; k += 26) {
+      const free = s.axis === "h" ? !vCols.has(k) && !vCols.has(k - 1) && !vCols.has(k + 1)
+                                  : !hRows.has(k) && !hRows.has(k - 1) && !hRows.has(k + 1);
+      if (!free) continue;
+      out.labels.push(s.axis === "h"
+        ? { text: s.name, x: k, y: s.y + 0.5, color: "rgba(255,255,255,.28)", road: true }
+        : { text: s.name, x: s.x + 0.5, y: k, color: "rgba(255,255,255,.28)", rot: -Math.PI / 2, road: true });
+    }
+  }
+
+  /* ---------- 2) Manzanas ---------- */
+  const bands = (list, size) => {
+    const sorted = list.map(s => [s.at, WIDTH[s.kind]]).sort((a, b) => a[0] - b[0]);
+    const res = [];
+    let start = 0;
+    for (const [at, w] of sorted) { if (at > start) res.push([start, at - start]); start = at + w; }
+    if (start < size) res.push([start, size - start]);
+    return res;
+  };
+
+  // Edificio genérico: su aspecto y su tipo de local dependen del barrio
+  function addBuilding(x, y, w, h, side, extra = {}) {
+    const d = districtOf(x + (w >> 1), y + (h >> 1));
+    const st = STYLES[d.style];
+    const shop = hh(x * 3 + 1, y * 5 + 2) < st.shop;
+    const [f0, f1] = st.floors;
+    const floors = f0 + Math.floor(hh(y, x * 2) * (f1 - f0 + 1));
+    const [name, kind] = shop ? pickH(st.shops, x, y * 3) : [null, d.style === "industrial" ? "almacen" : "finca"];
+    const b = {
+      name, kind, style: d.style, district: d.id,
+      x, y, w, h, floors,
+      color: pickH(st.colors, x * 5, y),
+      door: [x + Math.floor(w / 2), side === "N" ? y : y + h - 1, side],
+      finca: d.style !== "industrial" && (!shop || floors >= 4),
+      graffiti: hh(x + 3, y + 9) < st.graffiti,
+      sign: shop ? pickH(SIGN_COLORS, y, x) : undefined,
+      ...extra,
+    };
+    out.buildings.push(b);
+    fill(BUILD, b.x, b.y, b.w, b.h);
+    return b;
+  }
+
+  // Delante de la puerta de un edificio (casilla de acera)
+  const doorFront = b => {
+    const [dx, dy, s] = b.door;
+    return s === "N" ? [dx, dy - 1] : s === "S" ? [dx, dy + 1] : s === "W" ? [dx - 1, dy] : [dx + 1, dy];
+  };
+
+  function normalBlock(b) {
+    const x0 = b.x + 1, y0 = b.y + 1, iw = b.w - 2, ih = b.h - 2;
+    if (iw < 3 || ih < 3) return;
+    const st = STYLES[districtOf(b.x + (b.w >> 1), b.y + (b.h >> 1)).style];
+    // A veces un carreró parte la manzana de norte a sur: estrecho y poco vigilado
+    let parts = [[x0, iw]];
+    if (iw >= 10 && hh(b.x, b.y) < 0.45) {
+      const ax = x0 + 3 + Math.floor(hh(b.y, b.x) * (iw - 6));
+      areaZones.push({ name: pickH(ALLEY_NAMES, b.x, b.y), vis: "baja", x: ax, y: y0, w: 1, h: ih });
+      parts = [[x0, ax - x0], [ax + 1, x0 + iw - ax - 1]];
+    }
+    // Una o dos hileras de edificios, con la puerta hacia la calle
+    const half = Math.floor(ih / 2);
+    const rows = ih >= 6 ? [[y0, half, "N"], [y0 + half, ih - half, "S"]] : [[y0, ih, "N"]];
+    const [l0, l1] = st.lot;
+    for (const [px, pw] of parts) {
+      for (const [ry, rh, side] of rows) {
+        let x = px, k = 0;
+        while (x < px + pw) {
+          let w = l0 + Math.floor(hh(x + k * 3, ry + 7) * (l1 - l0 + 1));
+          if (px + pw - (x + w) < l0) w = px + pw - x;
+          const nb = addBuilding(x, ry, w, rh, side);
+          // Gente en la puerta: el de la barra fumando, el mecánico tomando el aire...
+          const [fx, fy] = doorFront(nb);
+          const r = hh(nb.x * 5, nb.y * 7);
+          if (nb.kind === "bar" && r < 0.55) local("fumador", fx + (r < 0.3 ? 1 : -1), fy, { face: side === "N" ? [0, -1] : [0, 1] });
+          else if ((nb.kind === "taller" || nb.kind === "almacen") && r < 0.35) local(nb.kind === "taller" ? "mecanico" : "operario", fx + 1, fy);
+          else if (nb.name && r < 0.08) local("fumador", fx - 1, fy);
+          x += w; k++;
+        }
+      }
+    }
+    // Papeleras en la acera norte (no bloquean el paso)
+    for (let i = b.x + 2; i < b.x + b.w - 2; i += 7) {
+      if (hh(i, b.y) < 0.6) out.props.push({ type: "bin", x: i, y: b.y, w: 1, h: 1, solid: false });
+    }
+  }
+
+  // Casillas libres dentro de una zona (para mesas, gente...), separadas entre sí
+  function freeSpots(x0, y0, w, h, n, seed, okTile = t => t === PLAZA, gap = 3) {
+    const cand = [];
+    for (let j = y0 + 1; j < y0 + h - 1; j++) for (let i = x0 + 1; i < x0 + w - 1; i++) {
+      if (!okTile(grid[j][i])) continue;
+      let clear = true;
+      for (let b = -1; b <= 1 && clear; b++) for (let a = -1; a <= 1; a++) if (SOLID.has(grid[j + b][i + a])) { clear = false; break; }
+      if (clear) cand.push([i, j, hh(i * 13 + seed, j * 7)]);
+    }
+    cand.sort((a, b) => a[2] - b[2]);
+    const res = [];
+    for (const [i, j] of cand) {
+      if (res.some(([a, b]) => Math.abs(a - i) < gap && Math.abs(b - j) < gap)) continue;
+      res.push([i, j]);
+      if (res.length >= n) break;
+    }
+    return res;
+  }
+
+  // Terraza: mesa con sombrilla y gente sentada alrededor
+  function terrace(i, j, seed) {
+    out.props.push({ type: "table", x: i, y: j, w: 1, h: 1, umbrella: true });
+    fill(PROP, i, j, 1, 1);
+    const n = 1 + Math.floor(hh(i, j + seed) * 2);
+    const seats = [[i - 0.05, j + 0.5, [1, 0]], [i + 1.05, j + 0.5, [-1, 0]], [i + 0.5, j + 1.05, [0, -1]]];
+    for (let k = 0; k < n; k++) local("terraza", seats[k][0], seats[k][1], { face: seats[k][2], sit: true, exact: true });
+  }
+
+  function specialBlock(b, sp) {
+    const x0 = b.x + 1, y0 = b.y + 1, iw = b.w - 2, ih = b.h - 2;
+    const zone = vis => areaZones.push({ name: sp.name, vis, x: x0, y: y0, w: iw, h: ih });
+    const cornerTrees = () => { for (const [i, j] of [[x0, y0], [x0 + iw - 1, y0], [x0, y0 + ih - 1], [x0 + iw - 1, y0 + ih - 1]]) addTree(i, j); };
+    const fountain = (x, y) => { out.fountains.push({ x, y, w: 2, h: 2 }); fill(WATER, x, y, 2, 2); };
+    // nombre en la fila de abajo: en 3D los edificios tapan lo que queda al norte
+    out.labels.push({ text: sp.name, x: b.x + b.w / 2, y: y0 + ih - 0.45, color: sp.type === "solar" ? "rgba(255,240,220,.5)" : "rgba(60,45,30,.6)" });
+
+    if (sp.type === "market") {
+      fill(PLAZA, x0, y0, iw, ih);
+      const bw = iw - 4, bh = ih - 4;
+      addBuilding(x0 + 2, y0 + 2, bw, bh, "S", { name: "Mercat Municipal", kind: "mercat", floors: 3, color: "#d9c7a0", sign: "#7a2e2e", finca: false, graffiti: false });
+      cornerTrees();
+      out.benches.push([x0 + 1, y0 + ih - 2], [x0 + iw - 2, y0 + ih - 2]);
+      // puestos de fuera y algo de jaleo
+      for (const [i, j] of freeSpots(x0, y0, iw, ih, 2, 3)) terrace(i, j, 1);
+      local("musico", x0 + 1, y0 + 1, { face: [0, 1] });
+      zone("alta");
+    } else if (sp.type === "church") {
+      fill(PLAZA, x0, y0, iw, ih);
+      addBuilding(x0 + 3, y0 + 1, 4, 5, "S", { name: "Parròquia de Sant Roc", kind: "esglesia", floors: 5, color: "#e8dcc0", sign: "#5a4a3a", finca: false, graffiti: false });
+      cornerTrees();
+      out.benches.push([x0 + 2, y0 + ih - 2], [x0 + iw - 3, y0 + ih - 2]);
+      zone("alta");
+    } else if (sp.type === "park") {
+      fill(GRASS, x0, y0, iw, ih);
+      fill(PLAZA, x0, y0 + 3, iw, 1);               // paseo este-oeste
+      fill(PLAZA, x0 + 4, y0, 2, ih);               // paseo norte-sur
+      fountain(x0 + 4, y0 + 2);
+      for (let j = y0; j < y0 + ih; j++) {
+        for (let i = x0; i < x0 + iw; i++) {
+          if (grid[j][i] !== GRASS) continue;
+          if (j === y0 + 2 || j === y0 + 4 || i === x0 + 3 || i === x0 + 6) continue;   // deja sitio para pasear
+          if (hh(i, j) < 0.3) addTree(i, j);
+        }
+      }
+      out.benches.push([x0 + 1, y0 + 2], [x0 + iw - 2, y0 + 2]);
+      // paseantes con perro por los caminos y críos jugando
+      out.walkers.push({ name: "Paseante con perro", color: WALKER_COLORS["Paseante con perro"], loop: false, dog: true, path: [[x0, y0 + 3], [x0 + iw - 1, y0 + 3]] });
+      out.walkers.push({ name: "Paseante con perro", color: "#9a7a5a", loop: false, dog: true, path: [[x0 + 5, y0], [x0 + 5, y0 + ih - 1]] });
+      for (const [i, j] of freeSpots(x0, y0, iw, ih, 2, 7, t => t === GRASS || t === PLAZA, 2)) local("crio", i, j);
+      zone("media");
+    } else if (sp.type === "plaza") {
+      fill(PLAZA, x0, y0, iw, ih);
+      fountain(x0 + 2, y0 + 2);
+      cornerTrees();
+      out.benches.push([x0 + 1, y0 + 4], [x0 + 4, y0 + 4]);
+      for (const [i, j] of freeSpots(x0, y0, iw, ih, 1, 5)) terrace(i, j, 2);
+      for (const [i, j] of freeSpots(x0, y0, iw, ih, 2, 11, t => t === PLAZA, 2)) local("crio", i, j);
+      local("musico", x0 + iw - 2, y0 + 1, { face: [0, 1] });
+      zone("alta");
+    } else if (sp.type === "solar") {
+      fill(DIRT, x0, y0, iw, ih);
+      out.props.push({ type: "dumpster", x: x0 + 1, y: y0 + ih - 2, w: 2, h: 1 });
+      fill(PROP, x0 + 1, y0 + ih - 2, 2, 1);
+      // un coche quemado y unos chavales que no tienen nada mejor que hacer
+      out.props.push({ type: "wreck", x: x0 + iw - 3, y: y0 + 1, w: 2, h: 1 });
+      fill(PROP, x0 + iw - 3, y0 + 1, 2, 1);
+      const [ci, cj] = [x0 + Math.floor(iw / 2), y0 + Math.floor(ih / 2)];
+      local("chavales", ci, cj, { face: [1, 0] }); local("chavales", ci + 1, cj, { face: [-1, 0] });
+      if (hh(b.x, b.y) < 0.6) local("chavales", ci + 0.5, cj + 0.8, { face: [0, -1], exact: true });
+      zone("baja");
+    }
+  }
+
+  const xb = bands(V_STREETS, COLS), yb = bands(H_STREETS, ROWS);
+  for (const [by, bh] of yb) {
+    for (const [bx, bw] of xb) {
+      const b = { x: bx, y: by, w: bw, h: bh };
+      if (bx >= CORE.x && by >= CORE.y && bx + bw <= CORE.x + CORE.w && by + bh <= CORE.y + CORE.h) {
+        b.core = true; out.blocks.push(b); continue;
+      }
+      const sp = SPECIAL_BLOCKS[`${bx},${by}`];
+      b.type = sp ? sp.type : "normal";
+      b.style = districtOf(bx + (bw >> 1), by + (bh >> 1)).style;
+      out.blocks.push(b);
+      if (sp) specialBlock(b, sp); else normalBlock(b);
+    }
+  }
+
+  /* ---------- 3) El núcleo original ---------- */
+  const ox = CORE.x, oy = CORE.y, C = CORE_LAYOUT;
+  for (const [t, x, y, w, h] of C.fills) fill(TILE[t], ox + x, oy + y, w, h);
+  for (const [i, j] of C.trees) addTree(ox + i, oy + j);
+  out.fountains.push({ x: ox + C.fountain.x, y: oy + C.fountain.y, w: C.fountain.w, h: C.fountain.h });
+  fill(WATER, ox + C.fountain.x, oy + C.fountain.y, C.fountain.w, C.fountain.h);
+  for (const [i, j] of C.benches) out.benches.push([ox + i, oy + j]);
+  for (const b of C.buildings) {
+    const nb = {
+      ...b, x: ox + b.x, y: oy + b.y, door: [ox + b.door[0], oy + b.door[1], b.door[2]], core: true,
+      kind: NAMED_KIND[b.name] || "finca", style: "antic", district: "vella",
+    };
+    out.buildings.push(nb);
+    fill(BUILD, nb.x, nb.y, nb.w, nb.h);
+  }
+  for (const p of C.props) {
+    out.props.push({ ...p, x: ox + p.x, y: oy + p.y });
+    fill(PROP, ox + p.x, oy + p.y, p.w, p.h);
+  }
+  for (const z of C.zones) coreZones.push({ ...z, x: ox + z.x, y: oy + z.y });
+  for (const l of C.labels) out.labels.push({ ...l, x: ox + l.x, y: oy + l.y });
+  // Gente de la plaza del núcleo
+  local("terraza", ox + 7.95, oy + 5.5, { face: [1, 0], sit: true, exact: true });
+  local("crio", ox + 25, oy + 3); local("crio", ox + 26, oy + 4, { face: [-1, 0] });
+
+  /* ---------- 4) Gente en los bancos ---------- */
+  for (const [i, j] of out.benches) {
+    if (hh(i * 3, j * 5) < 0.6) local("banco", i + 0.5 + (hh(j, i) - 0.5) * 0.6, j + 0.8, { face: [0, -1], sit: true, exact: true });
+  }
+
+  /* ---------- 5) Farolas y paradas de autobús en las aceras ---------- */
+  const isWalk = (i, j) => inMap(i, j) && grid[j][i] === WALK;
+  for (const s of out.streets) {
+    const len = s.axis === "h" ? COLS : ROWS;
+    const sides = s.axis === "h" ? [[s.y - 1, -1], [s.y + s.h, 1]] : [[s.x - 1, -1], [s.x + s.w, 1]];
+    for (const [line, dir] of sides) {
+      for (let k = 3; k < len - 1; k += 6) {
+        const [i, j] = s.axis === "h" ? [k, line] : [line, k];
+        if (!isWalk(i, j)) continue;
+        // la farola va en el bordillo, del lado de la calzada
+        // (ax, az) = hacia dónde apunta el brazo: hacia la calzada
+        const off = 0.5 + dir * -0.38;
+        out.lamps.push(s.axis === "h" ? { x: i + 0.5, y: j + off, ax: 0, az: -dir } : { x: i + off, y: j + 0.5, ax: -dir, az: 0 });
+      }
+      if (s.kind !== "avenida") continue;
+      for (let k = 12; k < len - 6; k += 21) {
+        const [i, j] = s.axis === "h" ? [k, line] : [line, k];
+        const [i2, j2] = s.axis === "h" ? [k + 1, line] : [line, k + 1];
+        if (!isWalk(i, j) || !isWalk(i2, j2)) continue;
+        out.stops.push({ x: i, y: j, axis: s.axis, dir, line: s.name });
+        const n = 1 + Math.floor(hh(i, j) * 2);
+        for (let q = 0; q < n; q++) {
+          const face = s.axis === "h" ? [0, -dir] : [-dir, 0];
+          local("parada", s.axis === "h" ? i + 0.5 + q * 0.9 : i + 0.5, s.axis === "h" ? j + 0.5 : j + 0.5 + q * 0.9, { face, exact: true });
+        }
+      }
+    }
+  }
+
+  /* ---------- 6) Zonas: rejilla con el índice de la zona de cada casilla ---------- */
+  out.zones = [];
+  out.zoneGrid = Array.from({ length: ROWS }, () => new Int16Array(COLS).fill(-1));
+  const paint = z => {
+    if (!z.district) z.district = districtOf(z.x + (z.w >> 1), z.y + (z.h >> 1)).name;
+    const idx = out.zones.push(z) - 1;
+    for (let j = Math.max(0, z.y); j < Math.min(ROWS, z.y + z.h); j++)
+      for (let i = Math.max(0, z.x); i < Math.min(COLS, z.x + z.w); i++) out.zoneGrid[j][i] = idx;
+  };
+  // de menos a más prioridad: calles (media antes que alta), áreas, núcleo
+  [...streetZones].sort((a, b) => RANK[a.vis] - RANK[b.vis]).forEach(paint);
+  areaZones.forEach(paint);
+  [...coreZones].reverse().forEach(paint);   // en el núcleo gana la primera de su lista
+
+  /* ---------- 7) Cruces y carriles ---------- */
+  const hs = out.streets.filter(s => s.axis === "h"), vs = out.streets.filter(s => s.axis === "v");
+  for (const h of hs) for (const v of vs) {
+    out.intersections.push({ x: v.x * T, y: h.y * T, w: v.w * T, h: h.h * T, tx: v.x, ty: h.y, tw: v.w, th: h.h });
+  }
+  for (const s of out.streets) {
+    for (const [off, dir] of LANE_LAYOUT[s.axis][s.kind]) {
+      const c = ((s.axis === "h" ? s.y : s.x) + off) * T + T / 2;
+      const inters = out.intersections.filter(r => s.axis === "h" ? (c >= r.y && c < r.y + r.h) : (c >= r.x && c < r.x + r.w));
+      out.lanes.push({ axis: s.axis, dir, c, street: s.name, inters });
+    }
+  }
+
+  /* ---------- 8) Coches y patrullas iniciales ---------- */
+  // Además de turismos: furgonetas de reparto, algún taxi y algún autobús en las avenidas
+  out.lanes.forEach((L, li) => {
+    const len = (L.axis === "h" ? COLS : ROWS) * T;
+    const avenida = out.streets.find(s => s.name === L.street).kind === "avenida";
+    const n = 1 + (hh(li, 77) < 0.55 ? 1 : 0);
+    for (let k = 0; k < n; k++) {
+      const pos = ((k + hh(li, k + 3) * 0.6) / n) * len;
+      const r = hh(li * 5, k * 3 + 1);
+      const model = avenida && k === 0 && r < 0.25 ? "bus" : r < 0.2 ? "van" : r < 0.3 ? "taxi" : "car";
+      out.cars.push({
+        lane: li, axis: L.axis, dir: L.dir, model,
+        x: L.axis === "h" ? pos : L.c, y: L.axis === "h" ? L.c : pos,
+        speed: (model === "bus" ? 55 : 70) + hh(li, k) * 35,
+        color: model === "bus" ? "#c43b3b" : model === "taxi" ? "#f2f2f2" : model === "van" ? pickH(["#e9e9e9", "#d9d6cf", "#3d5f8f", "#c9b060"], li, k) : pickH(CAR_COLORS, li, k),
+      });
+    }
+  });
+  for (let k = 0; k < 4; k++) {
+    const li = Math.floor(hh(k, 909) * out.lanes.length);
+    const L = out.lanes[li];
+    const pos = hh(k, 910) * (L.axis === "h" ? COLS : ROWS) * T;
+    out.cars.push({
+      lane: li, axis: L.axis, dir: L.dir, model: "car",
+      x: L.axis === "h" ? pos : L.c, y: L.axis === "h" ? L.c : pos,
+      speed: 65, color: "#f4f4f4", police: true,
+    });
+  }
+
+  /* ---------- 9) Peatones: dan vueltas a una manzana por la acera ---------- */
+  // Cuántos y quiénes depende del barrio: oficinistas en el Eixample, obreros en el puerto...
+  let k = 0;
+  for (const b of out.blocks) {
+    if (b.core) continue;
+    const st = STYLES[b.style];
+    const n = Math.round(WALKER_DENSITY[b.style] * (b.w + b.h) / 22 + hh(b.x, b.y * 3) * 0.8);
+    for (let q = 0; q < n; q++, k++) {
+      const type = pickH(st.walkers, k, 503);
+      let path = [[b.x, b.y], [b.x + b.w - 1, b.y], [b.x + b.w - 1, b.y + b.h - 1], [b.x, b.y + b.h - 1]];
+      if (hh(k, 502) < 0.5) path.reverse();
+      const s = Math.floor(hh(k, 504) * 4);
+      path = [...path.slice(s), ...path.slice(0, s)];
+      out.walkers.push({ name: type, color: WALKER_COLORS[type] || "#9a9a9a", loop: true, path, dog: type === "Paseante con perro", cart: type === "Señora con carro" || type === "Madre con carrito" });
+    }
+    // un barrendero por cada pocas manzanas
+    if (hh(b.y, b.x * 7) < 0.18) out.walkers.push({ name: "Barrendero", color: "#e07a2a", loop: true, slow: true, path: [[b.x, b.y], [b.x + b.w - 1, b.y], [b.x + b.w - 1, b.y + b.h - 1], [b.x, b.y + b.h - 1]] });
+  }
+
+  return out;
+}
+
+export const MAP = generateMap();
