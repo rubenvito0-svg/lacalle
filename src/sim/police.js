@@ -13,11 +13,28 @@ import { policeStop, startChase } from "./persecucion.js";
 // De noche se ve menos: la patrulla te distingue desde más cerca y hay menos testigos atentos
 export const NIGHT_POLICE_R = 0.75, NIGHT_THEFT_BONUS = 0.08;
 
-// Devuelve el coche patrulla si ve al jugador. Su alcance depende de la visibilidad de su zona (y de la hora).
+// Campo de visión de la patrulla: un cono hacia delante (medio ángulo "half", en radianes)
+// más un círculo pequeño alrededor del coche ("near" × alcance), que lo de al lado también se ve.
+export const CONE = { half: 1.1, near: 0.38 };
+// Hacia dónde mira un coche (por su carril) o un agente a pie (por fx, fy)
+export const headingOf = c => c.kind === "cop" ? Math.atan2(c.fy || 0, c.fx || 1)
+  : c.axis === "h" ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+export function inCone(c, p, R) {
+  const d = dist(c, p);
+  if (d > R) return false;
+  if (d <= R * CONE.near) return true;
+  let a = Math.atan2(p.y - c.y, p.x - c.x) - headingOf(c);
+  a = Math.atan2(Math.sin(a), Math.cos(a));
+  return Math.abs(a) <= CONE.half;
+}
+// Alcance de la patrulla según la visibilidad de la zona del jugador (y de la hora)
+export const policeRange = (world, p) => VIS[playerZone(p).vis].policeR * (nightNow(world) ? NIGHT_POLICE_R : 1);
+
+// Devuelve el coche patrulla si ve al jugador (dentro de su cono de visión).
 export function policeSees(world, p) {
   if (isInside(p)) return null;                 // desde la patrulla no se ve el interior de los locales
-  const R = VIS[playerZone(p).vis].policeR * (nightNow(world) ? NIGHT_POLICE_R : 1);
-  for (const c of world.cars) if (c.police && !(c.hidden > 0) && dist(c, p) <= R) return c;
+  const R = policeRange(world, p);
+  for (const c of world.cars) if (c.police && !(c.hidden > 0) && inCone(c, p, R)) return c;
   return null;
 }
 
@@ -48,10 +65,11 @@ export function caught(world, p, byUndercover = false) {
     ` y te cae una multa de ${paid} €. En el barrio se comenta (−3 reputación).`);
 }
 
+export const COP_SIGHT = 130;
 // Un agente a pie que te ve de cerca (los que se han bajado del coche)
 export function copSees(world, p) {
   if (isInside(p)) return null;
-  for (const k of world.cops || []) if (k.mode !== "back" && dist(k, p) <= 130) return k;
+  for (const k of world.cops || []) if (k.mode !== "back" && inCone(k, p, COP_SIGHT)) return k;
   return null;
 }
 

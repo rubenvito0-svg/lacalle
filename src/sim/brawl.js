@@ -22,7 +22,7 @@ import { GREETS, GREET_REPLIES, INSULTS, INSULT_REPLIES, FIGHT_STARTS, PUNCH_SFX
   CROWD_LINES, VICTIM_SCARED, VICTIM_ANGRY, TEMPER, BRAWL } from "../data/brawl.js";
 import { addFloat } from "./world.js";
 import { playerZone, nightNow } from "./player.js";
-import { policeSees, witnesses, NIGHT_POLICE_R } from "./police.js";
+import { policeSees, witnesses, NIGHT_POLICE_R, inCone } from "./police.js";
 import { startChase } from "./persecucion.js";
 import { relOf } from "./deals.js";
 import { openDialog } from "./dialog.js";
@@ -259,7 +259,7 @@ function tickFight(world, f, dt) {
 function policeNear(world, e) {
   if (isInside(e)) return null;
   const R = VIS[playerZone(e).vis].policeR * (nightNow(world) ? NIGHT_POLICE_R : 1);
-  for (const c of world.cars) if (c.police && !(c.hidden > 0) && dist(c, e) <= R) return c;
+  for (const c of world.cars) if (c.police && !(c.hidden > 0) && inCone(c, e, R)) return c;   // cono de visión (police.js)
   return null;
 }
 

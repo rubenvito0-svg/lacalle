@@ -5,6 +5,7 @@
    capa de interfaz (overlay.js), compartida con el render 3D.
    Interfaz común de los renders: draw(world, playerId, dt), pickAt(sx, sy, world), reset().
    ===================================================================== */
+import { visionCones, paintCone } from "./vision.js";
 import { T, W, H } from "../config.js";
 import { dist, clamp } from "../util.js";
 import { VIS, WINDOW_SPARKLES, LAMPS } from "../data/map.js";
@@ -120,12 +121,11 @@ export function createRenderer2D(canvas, overlay) {
     // Alcance de la patrulla (según la visibilidad de la zona en la que está el jugador)
     const R = VIS[playerZone(p).vis].policeR;
     const cars = activeCars(world).filter(c => inView(c, R + 30));
-    for (const c of cars) {
-      if (!c.police) continue;
-      ctx.fillStyle = "rgba(77,141,255,.07)"; ctx.strokeStyle = "rgba(77,141,255,.35)"; ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.setLineDash([]);
+    // Conos de visión de la Local: color según la alerta (render/vision.js)
+    for (const v of visionCones(world, p, time, (e, r) => inView(e, r + 30))) {
+      ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(v.ang);
+      paintCone(ctx, v.R, v.color, { full: v.full, near: v.near, time, line: v.cop ? 1.5 : 2 });
+      ctx.restore();
     }
 
     // Marcador pulsante sobre el objetivo del encargo (o la puerta por la que se llega a él)

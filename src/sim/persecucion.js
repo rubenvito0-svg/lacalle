@@ -37,7 +37,7 @@ import { addFloat, emptyInv } from "./world.js";
 import { isInside, STREET, streetPos } from "./areas.js";
 import { playerZone, nightNow, invTotal } from "./player.js";
 import { openDialog } from "./dialog.js";
-import { confiscate, doCacheo } from "./police.js";
+import { confiscate, doCacheo, inCone } from "./police.js";
 import { random, rand, pick } from "./random.js";
 
 export const CHASE = {
@@ -391,7 +391,7 @@ function seenBy(world, p) {
   // una patrulla cualquiera que pasa por ahí y te ve corriendo: se une
   const r = visR(world, p);
   for (const c of world.cars) {
-    if (!c.police || c.hidden > 0 || c.mode || dist(c, p) > r) continue;
+    if (!c.police || c.hidden > 0 || c.mode || !inCone(c, p, r)) continue;
     crewOf(c);
     c.mode = "chase"; c.target = p.id; c.path = null; c.pathT = 0; c.hold = 0;
     return c;
