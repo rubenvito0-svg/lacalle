@@ -316,12 +316,18 @@ Cuando te detienen (persecución o secreta) te llevan al **calabozo de la Polic�
 datos y plano en `src/data/jail.js`). Es un interior "virtual" como las casas (zona `b200000`) con tres celdas,
 sala común y zona de guardia separadas por rejas.
 
+- **Detención**: antes de entrar hay una escena de 6,5 s (`p.arrest`, `src/render/detencion.js`): bandas de cine,
+  luces de sirena, sello "¡DETENIDO!", ficha policial con tu foto de frente, delito, lo requisado, multa y condena,
+  y fundido con la reja bajando. Suena un drill policiaco propio (`arrest()` en `src/audio/persecucion.js`, evento
+  `arrest`) y el portazo de la reja al entrar (evento `jailIn`). Mientras dura no te puedes mover ni hacer nada.
 - **Condena** según el delito (robo en vivienda 100 s, agresión 80, trapicheo 60, hurto 45, manta 35...), más
   6 s por cada punto de gravedad de lo que llevabas, +20 si corriste y +15 por cada detención anterior (de 30 a 240 s
   reales; un día de juego son 600 s). El HUD muestra lo que queda en tiempo real y en horas de juego.
 - **Dentro**: los presos te cuentan su vida, te chivan contactos del barrio (salen en el mapa) y juegan al truc a 5 €.
   El guardia te dice cuánto te queda y te deja llamar a un **abogado de oficio** (pagando, te quita la mitad).
   En el catre puedes echar una cabezadita (−25 %, una vez). Si te pegas con alguien, +20 s.
+  Al guardia también le puedes ofrecer **fregar la sala** (buena conducta, −15 %, una vez). De fondo se oye alguna
+  reja lejana. Si por lo que sea estás en el calabozo sin condena, te sueltan solo (nunca te quedas atrapado).
 - **Salir**: al cumplir sales por la puerta de la **Comisaría Policía Local** (la oficina más cercana al inicio). Las
   condenas de 90 s o más dan +1 de reputación.
 - Estado: `p.jail = { left, total, crime, lawyer, nap, asked, fightCd }`. Se descuenta en el tick (no depende de
@@ -380,6 +386,7 @@ src/
   render/            dibuja el mundo; solo lee "world"
     overlay.js       etiquetas sobre el mundo; llama a hud.js (común a 2D y 3D)
     hud.js           HUD "neón de barrio": ficha, reloj, misión, mochila, avisos y diálogo
+    detencion.js     escena de la detención: sello, ficha policial con foto y fundido a la reja
     canvas2d.js      vista 2D plana con cámara que sigue al jugador
     three3d.js       vista 3D cenital inclinada (Three.js), montada por trozos
     mapLayer.js      dibujo de una región del mapa (2D completo o solo suelo para el 3D)

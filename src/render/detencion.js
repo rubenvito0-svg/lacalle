@@ -107,14 +107,14 @@ export function drawDetencion(ctx, W, H, p, t, total) {
       ctx.font = `bold 10px ${UI}`; ctx.fillStyle = "#6a6a70"; ctx.fillText(k3, x, y);
       const n = Math.floor((t - t0) * 40);
       const txt = String(v);
-      ctx.font = i === 3 ? `18px ${DISPLAY}` : `bold 16px ${UI}`;
+      ctx.font = i === 3 ? `16px ${DISPLAY}` : `bold 16px ${UI}`;
       ctx.fillStyle = i === 3 ? "#b0182c" : "#1b1b22";
       wrapLine(ctx, txt.slice(0, n), x, y + 20, cw - x - 18, 18);
     });
     // sello de goma
     if (t > 3.9) {
       const k4 = clamp01((t - 3.9) / 0.18);
-      ctx.save(); ctx.translate(cw - 110, ch - 46); ctx.rotate(-0.22); ctx.scale(1.8 - 0.8 * k4, 1.8 - 0.8 * k4);
+      ctx.save(); ctx.translate(150, ch - 52); ctx.rotate(-0.22);   // sobre la foto, sin tapar los datos ctx.scale(1.8 - 0.8 * k4, 1.8 - 0.8 * k4);
       ctx.globalAlpha = 0.85 * k4;
       ctx.strokeStyle = "#b0182c"; ctx.lineWidth = 3; ctx.strokeRect(-78, -20, 156, 40);
       ctx.font = `16px ${DISPLAY}`; ctx.fillStyle = "#b0182c"; ctx.textAlign = "center"; ctx.fillText("AL CALABOZO", 0, 1);
@@ -131,17 +131,19 @@ export function drawDetencion(ctx, W, H, p, t, total) {
   const fade = clamp01((t - (total - 1.6)) / 0.6);
   if (fade > 0) {
     ctx.fillStyle = `rgba(5,3,7,${fade})`; ctx.fillRect(-20, -20, W + 40, H + 40);
-    ctx.globalAlpha = clamp01((t - (total - 1.3)) / 0.4);
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.font = `30px ${DISPLAY}`; ctx.fillStyle = NEON.ink; ctx.fillText("CALABOZO DE LA POLICÍA LOCAL", W / 2, H / 2 - 12);
-    ctx.font = `22px ${TAG}`; ctx.fillStyle = NEON.cyan; ctx.fillText(`${gameTime(a.secs)} a la sombra`, W / 2, H / 2 + 28);
-    // barrotes que bajan
+    // barrotes que bajan (detrás del rótulo)
     const k5 = ease((t - (total - 0.7)) / 0.4);
     if (k5 > 0) {
-      ctx.globalAlpha = 1; ctx.fillStyle = "#3f444b";
+      ctx.fillStyle = "#3f444b";
       for (let x = 20; x < W; x += 60) ctx.fillRect(x, -H + k5 * H, 10, H);
       ctx.fillRect(0, -H + k5 * H + H - 24, W, 10);
     }
+    ctx.globalAlpha = clamp01((t - (total - 1.3)) / 0.4);
+    ctx.fillStyle = "rgba(5,3,7,.88)"; ctx.fillRect(W / 2 - 300, H / 2 - 44, 600, 96);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `30px ${DISPLAY}`; ctx.fillStyle = NEON.ink; ctx.fillText("CALABOZO DE LA POLICÍA LOCAL", W / 2, H / 2 - 12);
+    ctx.font = `22px ${TAG}`; ctx.fillStyle = NEON.cyan; ctx.fillText(`${gameTime(a.secs)} a la sombra`, W / 2, H / 2 + 28);
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 }

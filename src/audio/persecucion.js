@@ -258,7 +258,7 @@ export function createPersecucion(m) {
      hacia abajo hasta el portazo de la reja (jailDoor, con el evento "jailIn"). */
   function arrestTrack() {
     const t0 = ctx.currentTime + 0.03, st = 60 / 140 / 4;
-    const bus = ctx.createGain(); bus.gain.value = 0.85;
+    const bus = ctx.createGain(); bus.gain.value = 0.6;
     const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 18000;
     bus.connect(f); f.connect(m.inBus);
     const vs = ctx.createGain(); vs.gain.value = 0.3; bus.connect(vs); vs.connect(m.verbIn);
@@ -267,7 +267,7 @@ export function createPersecucion(m) {
     const satG = ctx.createGain(); satG.gain.value = 0.5; sat.connect(satG); satG.connect(bus);
     // fundido final: el filtro baja y el volumen se va
     f.frequency.setValueAtTime(18000, t0 + 4.9); f.frequency.exponentialRampToValueAtTime(380, t0 + 6.3);
-    bus.gain.setValueAtTime(0.85, t0 + 5.6); bus.gain.linearRampToValueAtTime(0.0001, t0 + 6.6);
+    bus.gain.setValueAtTime(0.6, t0 + 5.6); bus.gain.linearRampToValueAtTime(0.0001, t0 + 6.6);
     const osc = (type, t, dur, fr, gain, dest = bus) => {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type;
       o.frequency.setValueAtTime(fr, t);
