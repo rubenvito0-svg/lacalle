@@ -53,7 +53,7 @@ export function createAdminPanel(stage, net, getWorld) {
   root.className = "lc-adm";
   for (const ev of ["keydown", "keyup", "keypress", "mousedown"]) root.addEventListener(ev, e => e.stopPropagation());
   root.innerHTML = `
-    <h3>ADMIN <small>F9 para cerrar</small></h3>
+    <h3>ADMIN <small>F9 o º para cerrar</small></h3>
     <div class="sec"><span class="lbl">Dinero (a ti)</span>
       <button data-money="100">+100 €</button><button data-money="1000">+1000 €</button><button data-money="10000">+10000 €</button>
       <input type="number" name="money" placeholder="cantidad" style="width:80px"><button data-act="money">Dar</button></div>
@@ -73,7 +73,7 @@ export function createAdminPanel(stage, net, getWorld) {
   stage.append(root);
 
   const badge = document.createElement("div");
-  badge.className = "lc-adm-badge"; badge.textContent = "ADMIN · F9";
+  badge.className = "lc-adm-badge"; badge.textContent = "ADMIN · F9 / º";
   badge.onclick = () => toggle();
   stage.append(badge);
 
@@ -120,7 +120,8 @@ export function createAdminPanel(stage, net, getWorld) {
     root.classList.toggle("on");
     if (root.classList.contains("on")) { cmd("players"); fillDest(); }
   }
-  window.addEventListener("keydown", e => { if (e.code === "F9") { e.preventDefault(); toggle(); } });
+  // F9 o la tecla º (a la izquierda del 1): en algunos portátiles F9 necesita Fn
+  window.addEventListener("keydown", e => { if (e.code === "F9" || e.code === "Backquote") { e.preventDefault(); toggle(); } });
 
   return {
     // Respuestas del servidor

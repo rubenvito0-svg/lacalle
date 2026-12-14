@@ -28,6 +28,7 @@ import { streetPos } from "../sim/areas.js";
 import { VIS } from "../data/map.js";
 import { missionObjective } from "../sim/missions.js";
 import { wrapText } from "./util.js";
+import { drawDetencion } from "./detencion.js";
 
 export const DISPLAY = `"Bungee", "Impact", "Arial Black", sans-serif`;
 export const TAG = `"Permanent Marker", "Segoe Script", cursive`;
@@ -775,6 +776,7 @@ export function createHUD(canvas) {
     ctx.globalAlpha = 1;
   }
 
+  let arrestClock = null;
   /* ---------- Interfaz pública ---------- */
   return {
     reset() { prev = null; toasts = []; banner = null; money = null; moneyDelta = null; seen.clear(); slotBorn.length = 0; dlg = null; },
@@ -783,6 +785,16 @@ export function createHUD(canvas) {
     // Dibuja todo el HUD; mapOpen: con el mapa completo solo quedan diálogo y avisos
     draw(world, p, dt, { mapOpen = false, miniBottom = 240 } = {}) {
       watch(world, p);
+      // Detención: unos segundos de "película" (render/detencion.js) y nada más
+      if (p.arrest) {
+        const a = p.arrest, total = a.total || 6.5;
+        if (!arrestClock || arrestClock.n !== a.n) arrestClock = { n: a.n, t0: time - Math.max(0, total - a.left) };
+        // en online el servidor manda "left" a saltos: seguimos el reloj propio sin pasarnos
+        const t = Math.min(total, Math.max(time - arrestClock.t0, total - a.left - 0.3));
+        drawDetencion(ctx, canvas.width, canvas.height, p, t, total);
+        return;
+      }
+      arrestClock = null;
       const dialogUp = !!p.dialog;
       let sees = false;
       if (!mapOpen) {

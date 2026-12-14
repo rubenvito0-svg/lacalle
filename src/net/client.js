@@ -28,7 +28,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
   let hist = [];                    // posiciones predichas recientes: { t, x, y }
   const corr = { x: 0, y: 0 };      // corrección pendiente de aplicar poco a poco
   // (tirado en el suelo tras una pelea tampoco te mueves: ver sim/brawl.js)
-  const canPredict = me => me && me.status === "playing" && !me.dialog && !(me.act && me.act.type === "down" && me.act.until > world.time);
+  const canPredict = me => me && me.status === "playing" && !me.dialog && !me.arrest && !(me.act && me.act.type === "down" && me.act.until > world.time);
 
   const readyP = new Promise(res => { ready = res; });
 

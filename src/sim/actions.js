@@ -62,6 +62,7 @@ const OPTIONS = {
 export function dispatch(world, playerId, action) {
   const p = world.players[playerId];
   if (!p || !action || p.status !== "playing") return;
+  if (p.arrest && action.type !== "move") return;      // durante la escena de la detención, nada (sim/jail.js)
 
   switch (action.type) {
     case "move":

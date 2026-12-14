@@ -10,7 +10,7 @@ import { hitsArea, isInside, sameArea, reachDist, STREET } from "./areas.js";
 import { npcById, activeCars, interactables, addFloat } from "./world.js";
 import { policeSees, startCacheo } from "./police.js";
 import { tickPolice, updatePoliceCar } from "./persecucion.js";
-import { tickJail } from "./jail.js";
+import { tickJail, tickArrest, JAIL_AREA } from "./jail.js";
 import { rand, random, randInt } from "./random.js";
 
 // Solo se comparan entidades cercanas (el mapa es grande): margen en píxeles
@@ -63,7 +63,7 @@ function blocked(world, cars, p, nx, ny, ox, oy) {
 }
 
 function updatePlayer(world, cars, p, dt) {
-  if (isDown(world, p)) return;                     // tirado en el suelo tras una paliza
+  if (isDown(world, p) || p.arrest) return;         // tirado en el suelo (paliza o detención)
   let { dx, dy } = p.move;
   if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
   if (dx || dy) { p.fx = dx; p.fy = dy; }
@@ -178,7 +178,8 @@ export function tick(world, dt) {
     if (p.job) p.job.time += dt;
     p.heat = Math.max(0, p.heat - HEAT_DECAY * gangHeatMult(p) * dt);
     if (p.cacheoCd > 0) p.cacheoCd -= dt;
-    if (p.jail) tickJail(world, p, dt);     // cumpliendo condena en el calabozo (sim/jail.js)
+    if (p.arrest) tickArrest(world, p, dt); // escena de la detención (sim/jail.js)
+    else if (p.jail || p.area === JAIL_AREA) tickJail(world, p, dt);   // cumpliendo condena en el calabozo
   }
 
   // El mercado se mueve un poco cada cierto tiempo
@@ -223,7 +224,7 @@ export function tick(world, dt) {
 
   for (const p of players) {
     // Si vas caliente (o te tienen fichado) y la patrulla te ve, se para y baja un agente
-    if (!p.dialog && !p.wanted && ((p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) || p.fichado > 0)) {
+    if (!p.dialog && !p.wanted && !p.arrest && !p.jail && ((p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) || p.fichado > 0)) {
       const cop = policeSees(world, p);
       if (cop) startCacheo(world, p, cop);
     }
@@ -237,7 +238,7 @@ export function tick(world, dt) {
       if (d < best) { best = d; p.nearId = n.id; }
     }
     // Avisos pendientes (alijo descubierto, alquiler vencido...)
-    if (!p.dialog && !p.wanted && p.notices.length) {     // en plena persecución, luego
+    if (!p.dialog && !p.wanted && !p.arrest && p.notices.length) {     // en plena persecución, luego
       const n = p.notices.shift();
       openDialog(p, n.speaker, n.text);
     }

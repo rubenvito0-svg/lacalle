@@ -267,7 +267,8 @@ export function createOverlay(canvas) {
     drawUI(world, p) {
       const target = jobTarget(world, p);
       const area = { x: 0, y: HUD_H, w: canvas.width, h: canvas.height - HUD_H };
-      if (map.open) map.drawFull(world, p, target, area);
+      if (p.arrest) { /* escena de la detención: sin mapa */ }
+      else if (map.open) map.drawFull(world, p, target, area);
       else map.drawMini(world, p, target);
       hud.draw(world, p, lastDt, { mapOpen: map.open, miniBottom: HUD_H + 240 });   // HUD, misión, avisos y diálogo
     },

@@ -39,6 +39,7 @@ export const SENTENCE = {
   min: 30, max: 240,
   lawyerBase: 15, lawyerPerSec: 0.5,   // abogado: precio (y te quita la mitad de lo que queda)
   napCut: 0.25,       // cabezadita en el catre: −25 % de lo que queda (una vez)
+  mopCut: 0.15,       // fregar la sala (buena conducta): −15 % (una vez)
   fight: 20,          // pegarse en el calabozo: + segundos
   respect: 90,        // condenas de al menos esto dan +1 de reputación al salir
 };

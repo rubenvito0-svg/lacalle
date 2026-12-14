@@ -36,7 +36,7 @@ import { hitsMap } from "./map.js";
 import { addFloat, emptyInv } from "./world.js";
 import { isInside, STREET, streetPos } from "./areas.js";
 import { playerZone, nightNow, invTotal, invSeverity } from "./player.js";
-import { jailPlayer, jailGameTime } from "./jail.js";
+import { startArrest } from "./jail.js";
 import { openDialog } from "./dialog.js";
 import { confiscate, doCacheo, inCone } from "./police.js";
 import { random, rand, pick } from "./random.js";
@@ -346,11 +346,12 @@ function arrest(world, p, by) {
   world.events.push({ type: "chaseEnd", id: p.id, how: "caught", x: p.x, y: p.y, area: STREET });
   const crime = w.crime || "un delito";
   release(world, p);
-  const secs = jailPlayer(world, p, { crime, sev, ran: !!extra });     // ¡al calabozo! (sim/jail.js)
-  openDialog(p, POLICE,
-    `Te reducen contra el capó del zeta. Detenido por ${crime}${extra ? " y resistencia a la autoridad" : ""}. ` +
-    (had ? `Te requisan ${lost}` : "No llevabas nada encima") + ` y te cae una multa de ${paid} € (−3 reputación). ` +
-    `Te llevan a la comisaría: ${jailGameTime(secs)} de calabozo.`);
+  // el agente que te ha cogido se queda a tu lado mientras te esposan
+  if (by && by.kind === "cop") { by.mode = "hold"; by.target = p.id; }
+  // Escena de la detención (unos segundos, con música) y luego al calabozo (sim/jail.js)
+  startArrest(world, p, { crime, sev, ran: !!extra, lost: had ? lost : "", paid,
+    text: `Te reducen contra el capó del zeta. Detenido por ${crime}${extra ? " y resistencia a la autoridad" : ""}. ` +
+      (had ? `Te requisan ${lost}` : "No llevabas nada encima") + ` y te cae una multa de ${paid} € (−3 reputación).` });
 }
 
 // Les has dado esquinazo
@@ -469,6 +470,10 @@ function tickCop(world, k, dt) {
   const car = carById(world, k.carId);
   k.shoutT -= dt;
   if (!car) { k.dead = true; return; }
+  if (k.mode === "hold") {               // custodiando al detenido durante la escena de la detención
+    if (p && p.arrest && p.status === "playing") { k.fx = p.x - k.x; k.fy = p.y - k.y; if (dist(k, p) > 18) moveCop(world, k, p.x, p.y, CHASE.walk, dt); return; }
+    k.mode = "back"; k.path = null;
+  }
   if (!p || p.status !== "playing" || (k.mode !== "back" && !p.wanted)) { k.mode = "back"; }
 
   if (k.mode === "back") {

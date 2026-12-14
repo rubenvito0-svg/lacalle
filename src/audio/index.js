@@ -168,12 +168,17 @@ export function createSonido(stage) {
         peleas(world, me);
         eventos(world, me);
         // Música de tensión y sirena en registros y persecuciones (persecucion.js)
-        for (const e of world.events) if (e.type === "chaseEnd" && e.id === me.id) persec.end(e.how);
+        for (const e of world.events) {
+          if (e.id !== me.id) continue;
+          if (e.type === "chaseEnd") persec.end(e.how);
+          else if (e.type === "arrest") persec.arrest();     // drill policiaco de la detención
+          else if (e.type === "jailIn") persec.jailIn();     // portazo de la reja
+        }
         persec.update(world, me, dt);
       } catch (err) { console.warn("[sonido]", err); }
     },
     // Para probar desde la consola: calle.sonido.play("traca")
-    persecucion(estado) { if (persec) persec.test(estado); },   // "stop" | "chase" | "lost" | "escape" | "caught" | "off"
+    persecucion(estado) { if (persec) persec.test(estado); },   // "stop" | "chase" | "lost" | "escape" | "caught" | "arrest" | "jailIn" | "off"
     play(name, x, y) { if (m && POR_NOMBRE[name]) POR_NOMBRE[name](m, x != null ? { x, y } : { x: m.listener.x + 3 * T, y: m.listener.y }); },
   };
 }

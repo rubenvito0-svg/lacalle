@@ -66,8 +66,8 @@ function ensureJail(world) {
 }
 
 // ¡Adentro! Devuelve los segundos de condena
-export function jailPlayer(world, p, { crime, sev = 0, ran = false } = {}) {
-  const secs = sentenceFor(p, crime, sev, ran);
+export function jailPlayer(world, p, { crime, sev = 0, ran = false, secs: given = 0 } = {}) {
+  const secs = given || sentenceFor(p, crime, sev, ran);
   const I = ensureJail(world);
   p.jail = { left: secs, total: secs, crime: crime || "un delito", lawyer: false, nap: false, asked: [], fightCd: 0 };
   p.area = I.id;
@@ -75,6 +75,32 @@ export function jailPlayer(world, p, { crime, sev = 0, ran = false } = {}) {
   p.manta = null; p.wanted = null;
   if (p.move) { p.move.dx = 0; p.move.dy = 0; }
   return secs;
+}
+
+/* ---------- La detención: escena de unos segundos antes de entrar ----------
+   p.arrest = { left, total, crime, secs, lost, paid, n, text }: mientras dura no te puedes mover
+   ni hacer nada; el render pone la escena (render/detencion.js) y suena el drill policiaco
+   (audio/persecucion.js). Al acabar, al calabozo con el atestado en un diálogo. */
+export const ARREST_T = 6.5;
+export function startArrest(world, p, { crime, sev = 0, ran = false, lost = "", paid = 0, text = "" }) {
+  const secs = sentenceFor(p, crime, sev, ran);
+  p.arrest = { left: ARREST_T, total: ARREST_T, crime: crime || "un delito", sev, ran, secs, lost, paid, n: p.arrests || 1, text };
+  p.wanted = null; p.manta = null; p.dialog = null;
+  if (p.move) { p.move.dx = 0; p.move.dy = 0; }
+  p.act = { type: "down", until: world.time + ARREST_T, fx: p.fx || 0, fy: p.fy || 1 };   // reducido en el suelo
+  world.events.push({ type: "arrest", id: p.id, x: p.x, y: p.y, area: p.area || STREET });
+}
+export function tickArrest(world, p, dt) {
+  const a = p.arrest;
+  a.left -= dt;
+  if (a.left > 0) return;
+  p.arrest = null;
+  if (p.act && p.act.type === "down") p.act = null;
+  const secs = jailPlayer(world, p, { crime: a.crime, sev: a.sev, ran: a.ran, secs: a.secs });
+  const g = world.locals.find(l => l.area === JAIL_AREA && l.role === "guardia");
+  if (g) addFloat(world, g, -30, "¡Hala, para dentro!", "#4d8dff");
+  world.events.push({ type: "jailIn", id: p.id });
+  openDialog(p, POLICE, `${a.text} ${jailGameTime(secs)} de calabozo. Muévete con WASD; habla con los presos y el guardia (E).`);
 }
 
 // Fuera: por la puerta de la comisaría
@@ -96,7 +122,10 @@ function release(world, p) {
 
 export function tickJail(world, p, dt) {
   const j = p.jail;
-  if (!j) return;
+  if (!j) {                          // en el calabozo sin condena (partida vieja): a la calle
+    if (p.area === JAIL_AREA) { p.jail = { left: 0, total: 0, crime: "", asked: [] }; release(world, p); }
+    return;
+  }
   if (p.area !== JAIL_AREA) {        // por si acaso (partida antigua, reinicio): de vuelta dentro
     const I = ensureJail(world);
     p.area = I.id; p.x = (JAIL_SPAWN[0] + 0.5) * T; p.y = JAIL_SPAWN[1] * T;
@@ -142,6 +171,7 @@ export function jailInteract(world, p, n) {
   if (n.role === "guardia") {
     const o = [];
     if (!j.lawyer) o.push(opt(`Llamar a un abogado (${lawyerPrice(j)} €)`, "jailLawyer"));
+    if (!j.mop) o.push(opt("Ofrecerte a fregar la sala (buena conducta)", "jailMop"));
     o.push(opt("Vale, vale"));
     openDialog(p, speakerOf(n), `${line} Estás aquí por ${j.crime}. Te quedan ${jailGameTime(j.left)} (${mmss(j.left)}).`, o);
     return true;
@@ -180,6 +210,15 @@ export const JAIL_OPTIONS = {
     j.left -= cut;
     addFloat(world, p, -26, "Zzz...", "#c3a9ff");
     openDialog(p, NARRATOR, `Te duermes con el ruido de la cisterna. Cuando abres los ojos han pasado ${jailGameTime(cut)}.`);
+  },
+  jailMop(world, p) {
+    const j = p.jail;
+    if (!j || j.mop) return;
+    j.mop = true;
+    const cut = j.left * SENTENCE.mopCut;
+    j.left -= cut;
+    addFloat(world, p, -26, "Buena conducta", "#7fe08a");
+    openDialog(p, POLICE, `"Mira, uno con ganas de trabajar. Ahí tienes la fregona". Dejas la sala que brilla. El agente apunta algo en su libreta: −${jailGameTime(cut)} de condena.`);
   },
   jailPushups(world, p) {
     addFloat(world, p, -26, pick(world, ["...dieciocho, diecinueve, ¡veinte!", "Uf. Treinta.", "Los presos te miran con respeto"]), "#ffe08a");

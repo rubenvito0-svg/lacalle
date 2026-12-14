@@ -250,6 +250,100 @@ export function createPersecucion(m) {
     setTimeout(() => g.disconnect(), 4000);
   }
 
+  /* ---------- Detención: drill policiaco de unos segundos ----------
+     Va a la par que la escena de render/detencion.js (6,5 s, 140 BPM):
+     radio de la poli + sirena que se cae, golpe con el sello "¡DETENIDO!",
+     beat drill (808 que desliza, charles en tresillo, caja en el 3, campana
+     en Fa menor), clics de cámara en 2,0 y 2,9 s y, al fundir, todo se filtra
+     hacia abajo hasta el portazo de la reja (jailDoor, con el evento "jailIn"). */
+  function arrestTrack() {
+    const t0 = ctx.currentTime + 0.03, st = 60 / 140 / 4;
+    const bus = ctx.createGain(); bus.gain.value = 0.85;
+    const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 18000;
+    bus.connect(f); f.connect(m.inBus);
+    const vs = ctx.createGain(); vs.gain.value = 0.3; bus.connect(vs); vs.connect(m.verbIn);
+    // 808 con su propia saturación (la de la persecución se queda callada)
+    const sat = ctx.createWaveShaper(); sat.curve = curve; sat.oversample = "2x";
+    const satG = ctx.createGain(); satG.gain.value = 0.5; sat.connect(satG); satG.connect(bus);
+    // fundido final: el filtro baja y el volumen se va
+    f.frequency.setValueAtTime(18000, t0 + 4.9); f.frequency.exponentialRampToValueAtTime(380, t0 + 6.3);
+    bus.gain.setValueAtTime(0.85, t0 + 5.6); bus.gain.linearRampToValueAtTime(0.0001, t0 + 6.6);
+    const osc = (type, t, dur, fr, gain, dest = bus) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type;
+      o.frequency.setValueAtTime(fr, t);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05); return o;
+    };
+    // radio: ruido cortado + pitido de dos tonos
+    hit(t0, { type: "bandpass", freq: 1800, q: 3, gain: 0.35, decay: 0.22, dest: bus });
+    osc("square", t0 + 0.02, 0.09, 1250, 0.05); osc("square", t0 + 0.12, 0.09, 950, 0.05);
+    // sirena que sube y se cae
+    const so = osc("triangle", t0, 1.3, 700, 0.07);
+    so.frequency.linearRampToValueAtTime(1300, t0 + 0.35); so.frequency.exponentialRampToValueAtTime(260, t0 + 1.3);
+    // golpe del sello (0,3 s)
+    const T1 = t0 + 0.3;
+    kick(T1, 1.5, bus); hit(T1, { type: "lowpass", freq: 900, gain: 0.7, decay: 0.35, dest: bus });
+    hit(T1, { type: "highpass", freq: 4000, gain: 0.25, decay: 0.9, dest: bus });     // platillo
+    // beat drill desde 0,6 s
+    const B = t0 + 0.6, steps = Math.floor((5.6 - 0.6) / st);
+    const bassPat = { 0: [0, 5], 6: [12, 2], 8: [0, 3], 11: [-2, 2], 14: [1, 2] };      // [semitonos, pasos]
+    const bell = { 0: 77, 3: 80, 6: 79, 8: 77, 12: 75, 14: 73 };
+    let prev = null;
+    for (let i = 0; i < steps; i++) {
+      const t = B + i * st, k = i % 16, bar = Math.floor(i / 16);
+      if (k === 8) snareAt(t, bus);
+      if (bar % 2 === 1 && k === 13) snareAt(t, bus, 0.5);
+      const roll = (k === 6 || k === 14) ? 3 : (bar === 2 && k === 12) ? 6 : 0;
+      if (roll) for (let r = 0; r < roll; r++) hitHat(t + r * st * 2 / roll, bus, 0.8);
+      else if (k % 2 === 0 || k === 3 || k === 13) hitHat(t, bus, 1);
+      const b = bassPat[k];
+      if (b) {
+        const root = bar === 2 ? 30 : bar === 3 ? 27 : 29, n = root + b[0];
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine";
+        if (prev != null && k) { o.frequency.setValueAtTime(mtof(prev), t); o.frequency.exponentialRampToValueAtTime(mtof(n), t + 0.07); }
+        else { o.frequency.setValueAtTime(mtof(n) * 2.4, t); o.frequency.exponentialRampToValueAtTime(mtof(n), t + 0.04); kick(t, 0.9, bus); }
+        const end = t + b[1] * st;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.06);
+        o.connect(g); g.connect(sat); o.start(t); o.stop(end + 0.1); prev = n;
+      }
+      // campana oscura (dos parciales) en Fa menor
+      if (bell[k] && bar < 3) { osc("sine", t, 0.5, mtof(bell[k]), 0.05); osc("sine", t, 0.25, mtof(bell[k]) * 2.76, 0.015); }
+    }
+    // clics de cámara de la ficha
+    for (const c of [2.0, 2.9]) {
+      hit(t0 + c, { type: "highpass", freq: 3000, gain: 0.45, decay: 0.03, dest: bus });
+      hit(t0 + c + 0.07, { type: "bandpass", freq: 1500, q: 2, gain: 0.3, decay: 0.05, dest: bus });
+      const w = osc("sine", t0 + c + 0.1, 0.35, 2400, 0.02); w.frequency.linearRampToValueAtTime(5200, t0 + c + 0.45);   // carga del flash
+    }
+    setTimeout(() => { bus.disconnect(); vs.disconnect(); satG.disconnect(); }, 8000);
+  }
+  function snareAt(t, dest, amp = 1) {
+    hit(t, { type: "bandpass", freq: 2100, q: 0.8, gain: 0.5 * amp, decay: 0.17, dest });
+    hit(t + 0.01, { type: "highpass", freq: 1500, gain: 0.3 * amp, decay: 0.08, pan: -0.1, dest });
+  }
+  const hitHat = (t, dest, soft) => hit(t, { type: "highpass", freq: 8500, gain: 0.07 * soft, decay: 0.028, pan: 0.25, dest });
+  // portazo de la reja: parciales metálicos inarmónicos + golpe grave, con mucha sala
+  function jailDoor(gain = 0.5) {
+    const t = ctx.currentTime + 0.02;
+    const g = ctx.createGain(); g.gain.value = gain; g.connect(m.inBus);
+    const v = ctx.createGain(); v.gain.value = 0.9; g.connect(v); v.connect(m.verbIn);
+    for (const [fr, a, d] of [[196, 0.25, 1.6], [431, 0.16, 1.2], [734, 0.12, 0.9], [1187, 0.08, 0.6], [1873, 0.05, 0.4]]) {
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = "sine"; o.frequency.value = fr * (0.98 + m.rnd() * 0.04);
+      og.gain.setValueAtTime(a, t); og.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(og); og.connect(g); o.start(t); o.stop(t + d + 0.05);
+    }
+    hit(t, { type: "lowpass", freq: 600, gain: 0.8, decay: 0.25, dest: g });
+    hit(t + 0.11, { type: "bandpass", freq: 2600, q: 4, gain: 0.25, decay: 0.12, dest: g });   // el cerrojo
+    kick(t, 1, g);
+    setTimeout(() => { g.disconnect(); v.disconnect(); }, 5000);
+  }
+  // ambiente del calabozo: algún golpe de reja lejano de vez en cuando
+  let jailAmbT = 4;
+  function jailAmbience(me, dt) {
+    if (me.area !== "b200000" || me.arrest) { jailAmbT = 4; return; }
+    if ((jailAmbT -= dt) <= 0) { jailAmbT = 9 + m.rnd() * 12; jailDoor(0.12 + m.rnd() * 0.08); }
+  }
+
   /* ---------- Sirena posicional del zeta que te persigue ---------- */
   const sir = { osc: null, g: null, pan: null, lp: null, phase: 0 };
   function sirena(world, me, dt) {
@@ -302,6 +396,7 @@ export function createPersecucion(m) {
       }
       if (state === "off" && timer && (idleT += dt) > 3) stopSeq();
       sirena(world, me, dt);
+      jailAmbience(me, dt);
       level = state === "off" ? 0 : 1;
     },
     // Final de la persecución (evento "chaseEnd" de la simulación)
@@ -311,11 +406,21 @@ export function createPersecucion(m) {
       else { fadeOut(how === "escape" ? 1.4 : 2); setMix("off", 1.6); }
       state = "off"; idleT = 0;
     },
+    // Te detienen (evento "arrest"): corta la persecución y suena el drill policiaco
+    arrest() {
+      fadeOut(0.3); setMix("off", 0.3);
+      state = "off"; idleT = 0;
+      arrestTrack();
+    },
+    // Entras al calabozo (evento "jailIn"): portazo de la reja
+    jailIn() { jailDoor(0.55); },
     get state() { return state; },
     get level() { return level; },
     // Para probar desde la consola: calle.sonido.persecucion("chase")
     test(name) {
       if (name === "escape" || name === "caught") { this.end(name); return; }
+      if (name === "arrest") { this.arrest(); return; }
+      if (name === "jailIn") { this.jailIn(); return; }
       const fake = { wanted: name === "off" ? null : name === "stop" ? { kind: "stop" } : { kind: "chase", seen: name === "chase" }, x: m.listener.x, y: m.listener.y };
       this.update({ cars: [] }, fake, 0);
     },
