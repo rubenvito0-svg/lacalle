@@ -156,7 +156,7 @@ export const TRADE_OPTIONS = {
     if (unit !== buyUnit(world, p, n, item)) { talkTrader(world, p, n, "Espera, que el precio ha cambiado. "); return; }
     if (p.money < unit) { say(p, n, "Sin pasta no hay nada. Aquí no se fía."); return; }
     if (invTotal(p) + ITEMS[item].size > INV_CAP) { say(p, n, "No te cabe ni un chicle en esa mochila."); return; }
-    if (!crimeCheck(world, p)) return;
+    if (!crimeCheck(world, p, "comprar droga")) return;
     p.money -= unit;
     addHeat(p, 0.3 + ITEMS[item].heat * 0.3);
     if (s.scam && random(world) < s.scam) {           // a veces te la juegan
@@ -175,7 +175,7 @@ export const TRADE_OPTIONS = {
     if (!b || !(item in b.wants) || p.inv[item] <= 0) return;
     if ((!b.fence && n.stock <= 0) || isAngry(p, n.id)) return;
     if (unit !== sellUnit(world, p, n, item)) { talkTrader(world, p, n, "Espera, que el precio ha cambiado. "); return; }
-    if (!crimeCheck(world, p)) return;
+    if (!crimeCheck(world, p, "trapicheo")) return;
     const it = ITEMS[item];
     if (b.fence) {
       const q = p.inv[item];
@@ -207,7 +207,7 @@ export const TRADE_OPTIONS = {
     if (!b || p.rep < b.rep || debtOf(p, n.id) || isAngry(p, n.id) || total !== bulkPrice(world, p, n)) return;
     if (p.money < total) { say(p, n, "Un lote se paga entero y por adelantado. Vuelve con la pasta."); return; }
     if (invTotal(p) + ITEMS[b.item].size * b.qty > INV_CAP) { say(p, n, "Eso no te cabe. Vacía la mochila o vete a por un escondite."); return; }
-    if (!crimeCheck(world, p)) return;
+    if (!crimeCheck(world, p, "compra de un alijo")) return;
     p.money -= total; p.inv[b.item] += b.qty;
     addHeat(p, 0.6 + ITEMS[b.item].heat * 0.6);
     addSale(world, p, n.id, 2);
@@ -236,7 +236,7 @@ export const TRADE_OPTIONS = {
     const room = Math.floor((INV_CAP - invTotal(p)) / ITEMS[item].size);
     const q = Math.min(C.maxUnits, room);
     if (q <= 0) { say(p, n, "¿Y dónde te lo meto? Vacía esa mochila primero."); return; }
-    if (!crimeCheck(world, p)) return;
+    if (!crimeCheck(world, p, "trapicheo")) return;
     const owed = Math.round(buyPrice(world, item, s.sells[item]) * q * C.markup);
     p.inv[item] += q;
     p.debts[n.id] = { owed, left: C.time };
@@ -266,7 +266,7 @@ export const TRADE_OPTIONS = {
   deliverOrder(world, p, { npcId, orderId }) {
     const n = npcById(world, npcId);
     if (!n) return;
-    if (!crimeCheck(world, p)) return;
+    if (!crimeCheck(world, p, "trapicheo")) return;
     if (deliverOrder(world, p, n, orderId)) talkTrader(world, p, n, "Justo lo que te pedí. Así da gusto. ");
   },
 };

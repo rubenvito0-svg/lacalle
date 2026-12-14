@@ -39,6 +39,7 @@ export function createWorld(seed = Date.now()) {
     stashCheckT: STASH_CHECK_PERIOD,
     hustleSpots: [],  // sitios para la manta y puertas de pisos (ver sim/hustle.js)
     fights: [],       // peleas en marcha (ver sim/brawl.js)
+    cops: [],         // agentes de la Local a pie: registros y persecuciones (ver sim/persecucion.js)
     shopCd: {},       // "b<edificio>" → segundos hasta que la tienda te "olvide" (ver sim/hustle.js)
   };
 

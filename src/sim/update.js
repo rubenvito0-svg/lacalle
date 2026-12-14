@@ -9,6 +9,7 @@ import { BUYERS } from "../data/economy.js";
 import { hitsArea, isInside, sameArea, reachDist, STREET } from "./areas.js";
 import { npcById, activeCars, interactables, addFloat } from "./world.js";
 import { policeSees, startCacheo } from "./police.js";
+import { tickPolice, updatePoliceCar } from "./persecucion.js";
 import { rand, random, randInt } from "./random.js";
 
 // Solo se comparan entidades cercanas (el mapa es grande): margen en píxeles
@@ -116,6 +117,7 @@ function respawnPolice(world, c) {
 }
 
 function updateCar(world, cars, c, dt) {
+  if (c.police && updatePoliceCar(world, c, dt)) return;   // registro o persecución (sim/persecucion.js)
   if (c.hidden > 0) { c.hidden -= dt; if (c.hidden <= 0) respawnPolice(world, c); return; }
   if (c.hold > 0) { c.hold -= dt; c.v = 0; return; }   // patrulla parada tras un control
 
@@ -207,10 +209,11 @@ export function tick(world, dt) {
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);
   for (const w of world.walkers) updateWalker(world, cars, w, dt);
   for (const c of world.cars) updateCar(world, cars, c, dt);
+  tickPolice(world, dt);     // agentes a pie, registros y persecuciones
 
   for (const p of players) {
-    // Cacheo si vas caliente y la patrulla te ve
-    if (!p.dialog && p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) {
+    // Si vas caliente (o te tienen fichado) y la patrulla te ve, se para y baja un agente
+    if (!p.dialog && !p.wanted && ((p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) || p.fichado > 0)) {
       const cop = policeSees(world, p);
       if (cop) startCacheo(world, p, cop);
     }
@@ -224,7 +227,7 @@ export function tick(world, dt) {
       if (d < best) { best = d; p.nearId = n.id; }
     }
     // Avisos pendientes (alijo descubierto, alquiler vencido...)
-    if (!p.dialog && p.notices.length) {
+    if (!p.dialog && !p.wanted && p.notices.length) {     // en plena persecución, luego
       const n = p.notices.shift();
       openDialog(p, n.speaker, n.text);
     }

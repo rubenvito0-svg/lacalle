@@ -9,6 +9,7 @@ import { ITEMS } from "../data/economy.js";
 import { npcById, entityById, addFloat } from "./world.js";
 import { invTotal, addHeat, checkGoal } from "./player.js";
 import { crimeCheck, theftChance, riskLabel } from "./police.js";
+import { alertPolice } from "./persecucion.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { random, rand, randInt, pick } from "./random.js";
 import { isInside } from "./areas.js";
@@ -24,9 +25,9 @@ export function addLoot(p, kind, qty) {
 }
 
 // Hurto genérico: comprueba patrulla, tira el dado y aplica consecuencias
-export function attemptTheft(world, p, { base, victim = null, mod = 0, loot, failText, onDone }) {
+export function attemptTheft(world, p, { base, victim = null, mod = 0, loot, failText, onDone, crime = "hurto" }) {
   if (invTotal(p) >= INV_CAP) { addFloat(world, p, -24, "Mochila llena", "#ddd"); return; }
-  if (!crimeCheck(world, p)) return;
+  if (!crimeCheck(world, p, crime)) return;
   const ch = theftChance(world, p, base, victim, mod);
   if (onDone) onDone();
   if (random(world) < ch) {
@@ -43,6 +44,7 @@ export function attemptTheft(world, p, { base, victim = null, mod = 0, loot, fai
       p.inv[k]--; dropped = ` Al salir por patas se te cae 1 de ${ITEMS[k].name.toLowerCase()}.`;
     }
     openDialog(p, NARRATOR, failText + " Te has calentado y los vecinos hablan (−2 reputación)." + dropped);
+    alertPolice(world, p, crime);    // alguien llama a la Local: viene una patrulla (sim/persecucion.js)
   }
 }
 

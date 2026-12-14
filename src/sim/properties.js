@@ -181,7 +181,7 @@ export const HOME_OPTIONS = {
     if (!c || !c.h || c.h.owner !== p.id || c.h.rented) return;
     // Meterse en casa delante de la patrulla yendo "caliente" no cuela
     const cop = policeSees(world, p);
-    if (cop && p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) { startCacheo(world, p, cop); return; }
+    if (cop && !p.wanted && p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) { startCacheo(world, p, cop); return; }
     enterBuilding(world, p, c.L.homeBid);
   },
 

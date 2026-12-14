@@ -39,6 +39,6 @@ export function interact(world, p, n) {
 // Meterse en un portal con la patrulla mirando y yendo "caliente" no cuela
 function useDoor(world, p, door) {
   const cop = policeSees(world, p);
-  if (cop && p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) { startCacheo(world, p, cop); return; }
+  if (cop && !p.wanted && p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) { startCacheo(world, p, cop); return; }
   enterBuilding(world, p, door.bid);
 }

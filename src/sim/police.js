@@ -8,6 +8,7 @@ import { addFloat, emptyInv } from "./world.js";
 import { playerZone, invList, invTotal, invSeverity, nightNow } from "./player.js";
 import { openDialog } from "./dialog.js";
 import { isInside, sameArea } from "./areas.js";
+import { policeStop, startChase } from "./persecucion.js";
 
 // De noche se ve menos: la patrulla te distingue desde más cerca y hay menos testigos atentos
 export const NIGHT_POLICE_R = 0.75, NIGHT_THEFT_BONUS = 0.08;
@@ -33,7 +34,7 @@ export function confiscate(p, baseFine) {
   return { lost, had, paid };
 }
 
-// Pillado en plena faena (por la patrulla o por un secreta)
+// Pillado en plena faena por un secreta (la patrulla ya no te pilla al momento: te persigue)
 export function caught(world, p, byUndercover = false) {
   const { lost, had, paid } = confiscate(p, 45);
   p.rep = Math.max(0, p.rep - 3);
@@ -47,14 +48,26 @@ export function caught(world, p, byUndercover = false) {
     ` y te cae una multa de ${paid} €. En el barrio se comenta (−3 reputación).`);
 }
 
-// Antes de cualquier delito: si la patrulla te ve, se acabó
-export function crimeCheck(world, p) {
-  if (policeSees(world, p)) { caught(world, p, false); return false; }
+// Un agente a pie que te ve de cerca (los que se han bajado del coche)
+export function copSees(world, p) {
+  if (isInside(p)) return null;
+  for (const k of world.cops || []) if (k.mode !== "back" && dist(k, p) <= 130) return k;
+  return null;
+}
+
+// Antes de cualquier delito: si la patrulla (o un agente a pie) te ve, ¡persecución!
+// crime: lo que estabas haciendo, para el atestado ("trapicheo", "hurto"...)
+export function crimeCheck(world, p, crime = "un delito") {
+  const by = policeSees(world, p) || copSees(world, p);
+  if (by) { startChase(world, p, by, crime); return false; }
   return true;
 }
 
-// Cacheo: si vas "caliente" y la patrulla te ve, te paran
-export function startCacheo(world, p, cop) {
+// Si vas "caliente" y la patrulla te ve: el coche se para y baja un agente a registrarte
+// (ver sim/persecucion.js). El cacheo de verdad es doCacheo, cuando el agente te alcanza.
+export function startCacheo(world, p, car) { policeStop(world, p, car); }
+
+export function doCacheo(world, p, cop) {
   cop.hold = 3; p.cacheoCd = 25;
   if (invTotal(p) > 0) {
     const { lost, paid } = confiscate(p, 30);

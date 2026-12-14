@@ -22,7 +22,8 @@ import { GREETS, GREET_REPLIES, INSULTS, INSULT_REPLIES, FIGHT_STARTS, PUNCH_SFX
   CROWD_LINES, VICTIM_SCARED, VICTIM_ANGRY, TEMPER, BRAWL } from "../data/brawl.js";
 import { addFloat } from "./world.js";
 import { playerZone, nightNow } from "./player.js";
-import { policeSees, witnesses, NIGHT_POLICE_R, confiscate } from "./police.js";
+import { policeSees, witnesses, NIGHT_POLICE_R } from "./police.js";
+import { startChase } from "./persecucion.js";
 import { relOf } from "./deals.js";
 import { openDialog } from "./dialog.js";
 import { isInside, sameArea, STREET } from "./areas.js";
@@ -195,7 +196,7 @@ function tickFight(world, f, dt) {
     cop.hold = 2.5;
     addFloat(world, cop, -30, "¡Alto! ¡Policía!", "#4d8dff");
     for (const [e, isP, o] of [[A, aP, B], [B, bP, A]]) {
-      if (isP) { brawlArrest(world, e); continue; }
+      if (isP) { endFight(world, f); startChase(world, e, cop, "agresión en la vía pública"); continue; }   // ¡a correr! (sim/persecucion.js)
       setSay(world, e, "¡Vale, vale!", "help", 0.2);
       setAct(world, e, "flee", BRAWL.fleeT, null);
       e.fleeAt = null;
@@ -290,7 +291,13 @@ export function playerPunch(world, p) {
       const r = relOf(p, target.id); r.angryT = Math.max(r.angryT, 240); r.sales = Math.max(0, r.sales - 3);
     }
   }
-  if (policeSees(world, p)) { brawlArrest(world, p); return; }
+  const seenBy = policeSees(world, p);
+  if (seenBy) {                                  // te han visto pegar: persecución (sim/persecucion.js)
+    const pf = fightOf(world, pref);
+    if (pf) endFight(world, pf);
+    startChase(world, p, seenBy, "agresión en la vía pública");
+    return;
+  }
 
   if (target.hp <= 0) {
     const tf = fightOf(world, target.id);
@@ -332,21 +339,6 @@ function playerBeaten(world, p, by) {
   if (lost && by) setSay(world, by, "¡Esto me lo quedo!", "fight", 0.6);
   p.notices.push({ speaker: NARRATOR, text: `Te han dejado tirado en la acera${by ? ` (${by.name})` : ""}. ` +
     (lost ? `Al levantarte te faltan ${lost} €` : "Por suerte no llevabas un duro") + " y en el barrio se comenta (−1 reputación)." });
-}
-
-// La Policía te pilla pegándote
-function brawlArrest(world, p) {
-  const fine = 40 + Math.round(p.rep * 2);
-  const { lost, had, paid } = confiscate(p, fine);
-  p.rep = Math.max(0, p.rep - 2);
-  p.heat = 35; p.cacheoCd = 20;
-  const f = fightOf(world, refOf(p, true));
-  if (f) endFight(world, f);
-  addFloat(world, p, -26, "¡Detenido!", "#ff6b6b");
-  const cop = policeSees(world, p) || policeNear(world, p);
-  if (cop) cop.hold = 3;
-  openDialog(p, POLICE, "¡Quieto ahí! Agresión en plena calle. " +
-    (had ? `Te registran y te requisan ${lost}. ` : "") + `Multa de ${paid} € y una noche que no olvidarás (−2 reputación).`);
 }
 
 /* ---------- Avance ---------- */

@@ -9,6 +9,7 @@
      { type: "look", name?, look }     nombre y aspecto del personaje (menú "Crear personaje")
      { type: "punch" }                 pegar a quien tengas delante (tecla Espacio, ver sim/brawl.js)
      { type: "seen", what: "map" }     el jugador ha abierto el mapa (misiones, ver sim/missions.js)
+     { type: "ditch" }                 tirar el género en plena persecución (tecla G, ver sim/persecucion.js)
    La simulación valida todo (distancias, que exista el diálogo...), así que
    un servidor puede ejecutar este mismo código y fiarse de sus resultados.
    ===================================================================== */
@@ -25,6 +26,7 @@ import { TRADE_OPTIONS } from "./trade.js";
 import { HUSTLE_OPTIONS } from "./hustle.js";
 import { HOME_OPTIONS } from "./properties.js";
 import { playerPunch } from "./brawl.js";
+import { ditchGoods } from "./persecucion.js";
 import { MISSION_OPTIONS, missionBefore, missionAfterChoose, missionEvent } from "./missions.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
@@ -85,6 +87,10 @@ export function dispatch(world, playerId, action) {
     case "punch":
       playerPunch(world, p);
       if (p.act && p.act.type === "punch") missionEvent(world, p, { type: "punch" });
+      return;
+
+    case "ditch":
+      if (!p.dialog) ditchGoods(world, p);
       return;
 
     // Avisos de la interfaz que solo importan a las misiones (p. ej. "he abierto el mapa")

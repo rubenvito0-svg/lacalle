@@ -36,6 +36,7 @@ export function createInput(canvas, { getPlayer, send, restart, toggleView, over
     }
     if (e.code === "KeyE") send({ type: "interact" });
     if (e.code === "Space") send({ type: "punch" });   // F es pantalla completa (main.js)
+    if (e.code === "KeyG" && p.wanted) send({ type: "ditch" });   // tirar el género si te persiguen
   });
   window.addEventListener("keyup", e => { keys[e.code] = false; });
   window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });

@@ -207,17 +207,21 @@ process.on("SIGINT", shutdown);
 // y sin atravesar paredes. Si no, lo ignora y el navegador vuelve a la posición buena.
 function movePlayer(sess, m) {
   const p = world.players[sess.id];
+  // "Saldo" de distancia: crece con el tiempo real a la velocidad de andar (con margen)
+  // y cada movimiento lo gasta. Así da igual que los mensajes lleguen a trompicones.
   const now = performance.now();
-  const dtReal = Math.min(0.5, (now - (sess.lastPos || now - 50)) / 1000);
+  const dtReal = Math.min(1, (now - (sess.lastPos || now)) / 1000);
   sess.lastPos = now;
+  sess.budget = Math.min(PLAYER_SPEED * 0.75, (sess.budget ?? PLAYER_SPEED * 0.5) + PLAYER_SPEED * 1.2 * dtReal);
   if (!p || p.status !== "playing" || p.dialog) return;
   if (m.area !== p.area) return;                       // aún no se ha enterado de que ha cruzado una puerta
   let x = Number(m.x), y = Number(m.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
   const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
-  const maxD = PLAYER_SPEED * dtReal * 1.3 + 6;
+  const maxD = sess.budget + 4;
   if (d > maxD) { x = p.x + dx / d * maxD; y = p.y + dy / d * maxD; }   // demasiado rápido: solo lo que da tiempo
   if (hitsArea(p.area, x, y, PH)) return;
+  sess.budget = Math.max(0, sess.budget - Math.hypot(x - p.x, y - p.y));
   p.x = x; p.y = y;
   const fx = Math.sign(Number(m.fx) || 0), fy = Math.sign(Number(m.fy) || 0);
   if (fx || fy) { p.fx = fx; p.fy = fy; }
