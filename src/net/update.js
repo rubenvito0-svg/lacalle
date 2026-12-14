@@ -13,7 +13,7 @@ const CSS = `
   background: #0d0b10; opacity: 0; transition: opacity .6s ease; }
 .lc-upd.on { opacity: 1; }
 .lc-upd .sky { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 120%, #ff8a3d55 0%, #3a1f4a55 35%, transparent 70%); }
-.lc-upd .skyline { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; display: flex; align-items: flex-end; gap: 2px; padding: 0 2%; }
+.lc-upd .skyline { position: absolute; left: 0; right: 0; bottom: 5%; height: 38%; display: flex; align-items: flex-end; gap: 2px; padding: 0 2%; }
 .lc-upd .bld { flex: 1; background: #17131d; border-top: 2px solid #2b2335; position: relative;
   transform: scaleY(0); transform-origin: bottom; animation: lc-rise .9s cubic-bezier(.2,.8,.2,1) forwards; }
 .lc-upd .bld i { position: absolute; width: 18%; height: 7%; background: #ffcf6b; opacity: 0; animation: lc-win 2.4s infinite; }
@@ -26,6 +26,18 @@ const CSS = `
   background: linear-gradient(90deg, transparent, #2ee6d0, transparent); animation: lc-scan 1.2s ease-in-out infinite; }
 .lc-upd.done .bar::after { width: 100%; animation: none; background: #2ee6d0; }
 .lc-upd .tag { position: relative; font-size: 13px; color: #2ee6d0; letter-spacing: .3em; text-transform: uppercase; text-shadow: 0 0 10px #2ee6d0; }
+.lc-upd .road { position: absolute; left: 0; right: 0; bottom: 0; height: 5%; background: #0a080d; border-top: 1px solid #ffffff14; overflow: hidden; }
+.lc-upd .road b { position: absolute; top: 38%; width: 70px; height: 4px; border-radius: 2px; opacity: .9;
+  background: linear-gradient(90deg, transparent, #fff3c4); box-shadow: 0 0 12px #ffe7a0; animation: lc-car 2.6s linear infinite; }
+.lc-upd .road b.r { top: 62%; background: linear-gradient(270deg, transparent, #ff4a4a); box-shadow: 0 0 12px #ff4a4a; animation-name: lc-car-r; }
+.lc-upd .neon { position: absolute; font: 700 clamp(12px, 1.6vw, 18px) system-ui, sans-serif; letter-spacing: .1em; padding: 3px 8px;
+  border: 2px solid currentColor; border-radius: 6px; text-shadow: 0 0 8px currentColor; box-shadow: 0 0 12px currentColor, inset 0 0 8px currentColor;
+  z-index: 1; animation: lc-flick 4s infinite; }
+.lc-upd .spark { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #ffd36b; box-shadow: 0 0 6px #ffb347;
+  animation: lc-spark 3s linear infinite; opacity: 0; }
+@keyframes lc-car { from { left: -80px; } to { left: 105%; } }
+@keyframes lc-car-r { from { left: 105%; } to { left: -80px; } }
+@keyframes lc-spark { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-160px); } }
 @keyframes lc-rise { to { transform: scaleY(1); } }
 @keyframes lc-win { 0%, 100% { opacity: 0; } 30%, 70% { opacity: .9; } }
 @keyframes lc-scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
@@ -57,7 +69,12 @@ export function showUpdating(stage) {
       `<i style="left:${15 + (k % 2) * 45}%;top:${12 + k * 16}%;animation-delay:${((i * 7 + k * 3) % 20) / 10}s"></i>`).join("");
     return `<div class="bld" style="height:${h}%;animation-delay:${(i % 11) * 0.05}s">${wins}</div>`;
   }).join("");
-  screen.innerHTML = `<div class="sky"></div><div class="skyline">${blds}</div>
+  const cars = [0, 0.9, 1.7].map(d => `<b style="animation-delay:${d}s"></b><b class="r" style="animation-delay:${d + 0.4}s"></b>`).join("");
+  const sparks = Array.from({ length: 18 }, (_, i) =>
+    `<i class="spark" style="left:${(i * 53) % 100}%;bottom:${30 + (i * 17) % 20}%;animation-delay:${(i * 0.37) % 3}s"></i>`).join("");
+  screen.innerHTML = `<div class="sky"></div>${sparks}<div class="skyline">${blds}</div><div class="road">${cars}</div>
+    <div class="neon" style="left:12%;bottom:30%;color:#ff4fa3;transform:rotate(-4deg)">BAR</div>
+    <div class="neon" style="right:12%;bottom:34%;color:#2ee6d0;transform:rotate(3deg)">OBERT 24H</div>
     <div class="tag">Nueva versión</div><h2>EL BARRIO SE RENUEVA</h2>
     <p>Estamos poniendo calles nuevas. Tu partida está guardada.</p><div class="bar"></div>`;
   for (const ev of ["keydown", "mousedown"]) screen.addEventListener(ev, e => e.stopPropagation());

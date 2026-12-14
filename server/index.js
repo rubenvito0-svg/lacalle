@@ -26,6 +26,8 @@ import { WebSocketServer } from "ws";
 import { createWorld, addPlayer } from "../src/sim/world.js";
 import { dispatch } from "../src/sim/actions.js";
 import { tick } from "../src/sim/update.js";
+import { hitsArea } from "../src/sim/areas.js";
+import { PLAYER_SPEED, PH } from "../src/config.js";
 import { buildSnapshot } from "./snapshot.js";
 import { register, login, me, checkToken, getAccount, savePlayer } from "./accounts.js";
 
@@ -129,7 +131,9 @@ wss.on("connection", ws => {
     }
     if (m.t === "ping") { ws.send(JSON.stringify({ t: "pong", c: m.c })); return; }
     if (!sess) return;
+    if (m.t === "pos") { movePlayer(sess, m); return; }
     if (m.t === "act" && m.a && typeof m.a.type === "string") {
+      if (m.a.type === "move") return;   // online el movimiento llega con "pos" (ver movePlayer)
       dispatch(world, sess.id, m.a);
       const p = world.players[sess.id];
       if (p) p.name = sess.user;      // el nombre es el de la cuenta
@@ -198,11 +202,38 @@ async function shutdown() {
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
+// Movimiento online: el navegador mueve a su jugador al instante y manda dónde está.
+// El servidor solo lo acepta si es posible: no más rápido de lo que se puede andar
+// y sin atravesar paredes. Si no, lo ignora y el navegador vuelve a la posición buena.
+function movePlayer(sess, m) {
+  const p = world.players[sess.id];
+  const now = performance.now();
+  const dtReal = Math.min(0.5, (now - (sess.lastPos || now - 50)) / 1000);
+  sess.lastPos = now;
+  if (!p || p.status !== "playing" || p.dialog) return;
+  if (m.area !== p.area) return;                       // aún no se ha enterado de que ha cruzado una puerta
+  let x = Number(m.x), y = Number(m.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
+  const maxD = PLAYER_SPEED * dtReal * 1.3 + 6;
+  if (d > maxD) { x = p.x + dx / d * maxD; y = p.y + dy / d * maxD; }   // demasiado rápido: solo lo que da tiempo
+  if (hitsArea(p.area, x, y, PH)) return;
+  p.x = x; p.y = y;
+  const fx = Math.sign(Number(m.fx) || 0), fy = Math.sign(Number(m.fy) || 0);
+  if (fx || fy) { p.fx = fx; p.fy = fy; }
+}
+
 /* ---------- Bucle ---------- */
 const DT = 1 / TICK_HZ;
 let snapAcc = 0, saveAcc = 0;
+// El servidor gratuito va a tirones: se mide el tiempo real y se dan los pasos que tocan
+let lastTick = performance.now(), tickAcc = 0;
 setInterval(() => {
-  tick(world, DT);
+  const now = performance.now();
+  tickAcc = Math.min(0.25, tickAcc + (now - lastTick) / 1000);
+  lastTick = now;
+  if (tickAcc < DT) return;
+  while (tickAcc >= DT) { tick(world, DT); tickAcc -= DT; }
   snapAcc += DT;
   if (snapAcc >= 1 / SNAP_HZ) {
     snapAcc = 0;
@@ -226,6 +257,6 @@ setInterval(() => {
     saveAcc = 0;
     for (const s of sessions.values()) if (s.ws) save(s);
   }
-}, 1000 / TICK_HZ);
+}, 1000 / TICK_HZ / 2);   // se mira el doble de a menudo para no perder pasos
 
 server.listen(PORT, () => console.log(`La Calle online en http://localhost:${PORT}/ (semilla ${seed})`));
