@@ -87,7 +87,7 @@ wss.on("connection", ws => {
     if (m.t === "hello" && !sess) {
       const old = typeof m.token === "string" && sessions.get(m.token);
       if (old && world.players[old.id]) {            // vuelve alguien que se había ido
-        if (old.ws) old.ws.close();
+        if (old.ws) { old.ws.send(JSON.stringify({ t: "kicked", reason: "Has entrado desde otra pestaña" })); old.ws.close(); }
         sess = old; sess.ws = ws; sess.offlineT = 0; sess.cache = new Map();
         const p = world.players[sess.id];
         if (p.status === "offline") p.status = p.prevStatus || "playing";
@@ -101,6 +101,7 @@ wss.on("connection", ws => {
       ws.send(JSON.stringify({ t: "welcome", id: sess.id, token: sess.token, seed }));
       return;
     }
+    if (m.t === "ping") { ws.send(JSON.stringify({ t: "pong", c: m.c })); return; }
     if (!sess) return;
     if (m.t === "act" && m.a && typeof m.a.type === "string") dispatch(world, sess.id, m.a);
     else if (m.t === "restart") {

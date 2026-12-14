@@ -9,25 +9,35 @@
    Hay dos vistas intercambiables con la tecla V: 3D (por defecto) y 2D.
    Ambas comparten la capa de interfaz (HUD, diálogos, etiquetas).
    ===================================================================== */
-import { createWorld, addPlayer } from "./sim/world.js";
+import { createWorld, addPlayer, addFloat } from "./sim/world.js";
 import { dispatch } from "./sim/actions.js";
 import { tick } from "./sim/update.js";
 import { createOverlay } from "./render/overlay.js";
 import { createRenderer2D } from "./render/canvas2d.js";
 import { createInput } from "./input/input.js";
 import { connectOnline } from "./net/client.js";
+import { createMenu } from "./menu/menu.js";
+import { saveGame, loadGame, deleteSave } from "./menu/save.js";
 
 // Modo online: abre la página con ?online (o ?online=ws://servidor/ws para otro servidor).
-// Con &nombre=Pepe eliges cómo te ven los demás.
+// Con &nombre=Pepe eliges cómo te ven los demás (también se puede poner en "Crear personaje").
+// La conexión se abre al elegir en el menú de inicio.
 const params = new URLSearchParams(location.search);
-const net = params.has("online") ? connectOnline({
-  url: params.get("online") || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
-  name: params.get("nombre") || localStorage.getItem("lacalle.nombre") || "",
-  onStatus: (st, why) => console.log("[online]", st, why || ""),
-}) : null;
-if (net && params.get("nombre")) localStorage.setItem("lacalle.nombre", params.get("nombre"));
+const ONLINE = params.has("online");
+if (ONLINE && params.get("nombre")) localStorage.setItem("lacalle.nombre", params.get("nombre"));
+let net = null;
+function connect(name, newChar) {
+  net = connectOnline({
+    newChar,
+    url: params.get("online") || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
+    name: name || localStorage.getItem("lacalle.nombre") || "",
+    onStatus: (st, why) => console.log("[online]", st, why || ""),
+  });
+  window.calle.net = net;
+}
 
 let LOCAL_ID = "local";
+const stage = document.getElementById("stage");
 const canvas = document.getElementById("game");
 const glCanvas = document.getElementById("gl");
 
@@ -48,25 +58,35 @@ import("./render/three3d.js")
   .catch(err => console.warn("Vista 3D no disponible, se usa la 2D:", err));
 
 let world;
-function newGame() {
+let started = false;     // false mientras está el menú de inicio
+
+function resetViews() {
+  overlay.reset();
+  if (overlay.mapOpen) overlay.toggleMap();
+  view2D.reset();
+  if (view3D) view3D.reset();
+}
+
+// Partida nueva (también con R). Se conservan el nombre y la pinta del personaje.
+function newGame(who) {
+  const old = who || (world && world.players[LOCAL_ID]);
   if (net) net.restart();
   else {
     world = createWorld(Date.now());
     addPlayer(world, LOCAL_ID);
+    if (old && old.look) dispatch(world, LOCAL_ID, { type: "look", name: old.name, look: old.look });
   }
-  overlay.reset();
-  view2D.reset();
-  if (view3D) view3D.reset();
+  resetViews();
 }
 
 const send = action => net ? net.send(action) : dispatch(world, LOCAL_ID, action);
 
 const input = createInput(canvas, {
   getWorld: () => world,
-  getPlayer: () => world.players[LOCAL_ID],
+  getPlayer: () => started && world ? world.players[LOCAL_ID] : null,
   send,
-  restart: newGame,
-  toggleView: () => { if (view3D) setView(view === view3D ? view2D : view3D); },
+  restart: () => { if (started) newGame(); },
+  toggleView: () => { if (started && view3D) setView(view === view3D ? view2D : view3D); },
   overlay,
   pickAt: (sx, sy) => view.pickAt(sx, sy, world),
 });
@@ -87,13 +107,56 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-if (net) {
-  net.ready.then(() => { world = net.world; LOCAL_ID = net.id; canvas.focus(); requestAnimationFrame(loop); });
-} else {
-  newGame();
+function startLoop() {
+  started = true;
   canvas.focus();
+  last = performance.now();
   requestAnimationFrame(loop);
 }
 
+/* ---------- Menú de inicio: "Crear personaje" o "Continuar partida" ---------- */
+function onStart(choice) {
+  if (choice.look) localStorage.setItem("lacalle.look", JSON.stringify(choice.look));
+  if (ONLINE) {
+    connect(choice.name, choice.mode === "new");   // "new": personaje nuevo en el servidor
+    let look = choice.look;
+    try { look = look || JSON.parse(localStorage.getItem("lacalle.look") || "null"); } catch { look = null; }
+    net.ready.then(() => {
+      world = net.world; LOCAL_ID = net.id;
+      if (look) net.send({ type: "look", look });
+      resetViews();
+      startLoop();
+    });
+    return;
+  }
+  const saved = choice.mode === "continue" && loadGame();
+  if (saved) {
+    world = saved.world;
+    LOCAL_ID = saved.playerId;
+    resetViews();
+    addFloat(world, world.players[LOCAL_ID], -30, "¡De vuelta al barrio!", "#ffb347");
+  } else {
+    deleteSave();
+    newGame({ name: choice.name, look: choice.look });
+    saveGame(world, LOCAL_ID);
+  }
+  startLoop();
+}
+
+const menu = createMenu({
+  stage,
+  hideCanvas: canvas,
+  getView: () => view,
+  online: ONLINE ? { hasChar: !!localStorage.getItem("lacalle.token"), name: localStorage.getItem("lacalle.nombre") } : null,
+  onStart,
+});
+menu.open();
+
+// Guardado automático (solo en local): cada 15 s, al cambiar de pestaña y al cerrar
+const autosave = () => { if (started && !net) saveGame(world, LOCAL_ID); };
+setInterval(autosave, 15000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) autosave(); });
+window.addEventListener("pagehide", autosave);
+
 // Acceso para depurar desde la consola del navegador: calle.world, calle.send({...})
-window.calle = { get world() { return world; }, get view() { return view.name; }, get renderer() { return view; }, pick: (sx, sy) => view.pickAt(sx, sy, world), send, get LOCAL_ID() { return LOCAL_ID; }, net };
+window.calle = { get world() { return world; }, get view() { return view.name; }, get renderer() { return view; }, pick: (sx, sy) => view.pickAt(sx, sy, world), send, get LOCAL_ID() { return LOCAL_ID; }, net, save: autosave };

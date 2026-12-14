@@ -6,6 +6,7 @@
      { type: "interact", targetId }    usar una entidad concreta (clic)
      { type: "choose", index }         elegir opción del diálogo abierto
      { type: "closeDialog" }           cerrar un diálogo sin opciones
+     { type: "look", name?, look }     nombre y aspecto del personaje (menú "Crear personaje")
    La simulación valida todo (distancias, que exista el diálogo...), así que
    un servidor puede ejecutar este mismo código y fiarse de sus resultados.
    ===================================================================== */
@@ -68,5 +69,20 @@ export function dispatch(world, playerId, action) {
     case "closeDialog":
       if (p.dialog && !p.dialog.options) closeDialog(p);
       return;
+
+    case "look": {
+      // Solo colores "#rrggbb" y un nombre corto: el servidor no se fía de lo que llegue
+      const look = {};
+      for (const k of ["shirt", "skin", "hair", "pants"]) {
+        const c = action.look && action.look[k];
+        if (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) look[k] = c.toLowerCase();
+      }
+      p.look = look;
+      if (typeof action.name === "string" && !world.online) {
+        const name = action.name.replace(/[^\p{L}\p{N} ._'-]/gu, "").trim().slice(0, 16);
+        if (name) p.name = name;
+      }
+      return;
+    }
   }
 }

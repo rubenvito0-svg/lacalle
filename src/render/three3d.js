@@ -16,6 +16,7 @@
    ===================================================================== */
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { T, COLS, ROWS } from "../config.js";
 import { dist, hash, clamp } from "../util.js";
 import { BUILD, ROAD, WALK, GRID, VIS, BUILDINGS, TREES, BENCHES, PROPS, FOUNTAINS, LAMPS, STOPS, WINDOW_SPARKLES } from "../data/map.js";
@@ -366,7 +367,7 @@ const PANTS = ["#2b3a55", "#3a3a3a", "#5a5048", "#2a2a2a", "#4a5a6a", "#6b5a3a",
 function looksFor(key, e) {
   const k = key.length * 31 + [...key].reduce((s, ch) => s + ch.charCodeAt(0) * 7, 0);
   const old = /Jubil|Señora|Feligr|Mossén|banco/.test(e.name || "") || e.role === "banco";
-  return {
+  return e.look ? { ...looksFor(key, {}), ...e.look } : {   // aspecto elegido en "Crear personaje"
     skin: SKINS[Math.floor(hash(k, 1) * SKINS.length)],
     hair: old ? (hash(k, 2) < 0.6 ? "#c9c9c9" : "#9a9a9a") : HAIRS[Math.floor(hash(k, 3) * HAIRS.length)],
     pants: PANTS[Math.floor(hash(k, 4) * PANTS.length)],
@@ -379,7 +380,7 @@ function looksFor(key, e) {
 export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const CW = overlayCanvas.width, CH = overlayCanvas.height;
   const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // más de 1.5 apenas se nota y cuesta mucha GPU
   renderer.setSize(CW, CH, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -461,7 +462,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const sun = new THREE.DirectionalLight(0xffd6a0, 3.4);
   const SUN_OFFSET = new THREE.Vector3(-20, 17, 8);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);   // 2048 hacía ir a tirones a las GPU modestas
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
@@ -481,7 +482,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const SUN_BASE = SUN_OFFSET.clone();
   // Unas pocas luces fijas que se colocan en las farolas más cercanas a la cámara (siempre en la
   // escena para no recompilar materiales; de día con intensidad 0)
-  const LAMP_LIGHTS = Array.from({ length: 12 }, () => {
+  const LAMP_LIGHTS = Array.from({ length: 4 }, () => {   // cada luz cuesta en TODOS los píxeles, aunque esté apagada
     const l = new THREE.PointLight(0xffb866, 0, 6, 1.6);
     scene.add(l);
     return l;
@@ -821,7 +822,13 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       top = h + rise * 0.55;
     }
     const put = (geo, color, x, y, z, shadows = true) => { const m = add(new THREE.Mesh(geo, mat(color)), group, shadows); m.position.set(x, y, z); extras.push(m); return m; };
-    const rx = k => b.x + 0.5 + hash(b.x + k, b.y * 3 + k) * (b.w - 1), rz = k => b.y + 0.5 + hash(b.y + k * 5, b.x + k) * (b.h - 1);
+    let rx = k => b.x + 0.5 + hash(b.x + k, b.y * 3 + k) * (b.w - 1), rz = k => b.y + 0.5 + hash(b.y + k * 5, b.x + k) * (b.h - 1);
+    if (kind === "terrat" && b.w >= 3 && b.h >= 3) {
+      // con caseta: depósito, aire y antena en la otra mitad del fondo, lejos de la caseta y de los tendederos
+      const left = hash(b.x, b.y * 5) < 0.5, hw = b.w / 2;
+      rx = k => (left ? b.x + hw + 0.4 : b.x + 0.4) + hash(b.x + k, b.y * 3 + k) * Math.max(0, hw - 0.8);
+      rz = k => b.y + 0.45 + hash(b.y + k * 5, b.x + k) * Math.max(0, b.h * 0.38 - 0.5);
+    }
     if (kind === "teja") { if (r < 0.7) put(chimneyGeo, "#9a6a4a", rx(1), top + 0.25, rz(1)); }
     else if (kind === "chapa") {
       if (b.h >= 3) {
@@ -1221,9 +1228,43 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       r.rotation.x = -Math.PI / 2; r.position.y = 0.02;
       g.add(r);
     }
+    // Cada parte rígida (cuerpo, cada pierna, cada brazo, perro, carro) se funde en UNA malla
+    // con el color en los vértices: de ~25 llamadas de dibujo por persona se pasa a 5-7
+    bake(body, m => m.parent === body);
+    for (const x of [...legs, ...arms]) bake(x, () => true);
+    if (opts.dog) bake(g.children.find(c => c.isGroup && c !== body), () => true);
+    if (opts.cart) bake(g, m => m.parent === g);
     g.userData = { body, legs, arms, sit };
     scene.add(g);
     return g;
+  }
+
+  const bakedGeos = new Map();   // se reutilizan entre personas iguales (no se liberan: hay pocas combinaciones)
+  const bakedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4();
+  function bake(root, pick) {
+    const meshes = [];
+    root.traverse(o => { if (o.isMesh && o.geometry !== ringGeo && pick(o)) meshes.push(o); });
+    if (meshes.length < 2) return;
+    root.updateMatrixWorld(true);
+    _inv.copy(root.matrixWorld).invert();
+    const key = meshes.map(m => m.geometry.uuid + m.material.color.getHexString() + m.matrixWorld.clone().premultiply(_inv).elements.map(v => v.toFixed(3)).join(",")).join("|");
+    let geo = bakedGeos.get(key);
+    if (!geo) {
+      geo = mergeGeometries(meshes.map(m => {
+        const gg = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(_m.copy(_inv).multiply(m.matrixWorld));
+        const n = gg.attributes.position.count, col = new Float32Array(n * 3), c = m.material.color;
+        for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+        gg.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        return gg;
+      }));
+      bakedGeos.set(key, geo);
+    }
+    for (const m of meshes) m.parent.remove(m);
+    for (const c of [...root.children]) if (c.isGroup && !c.children.length) root.remove(c);   // espinillas vacías
+    const merged = new THREE.Mesh(geo, bakedMat);
+    merged.castShadow = merged.receiveShadow = true;
+    root.add(merged);
   }
 
   // Balanceo de brazos y piernas según lo que se ha movido desde el fotograma anterior
@@ -1488,7 +1529,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     for (const w of world.walkers) syncActor(`walker:${w.id}`, w, w.color, null, street);
     for (const q of Object.values(world.players)) {
       const me = q === p;
-      syncActor(`player:${q.id}`, q, me ? "#1fd6c4" : "#d6a21f", me ? "#1fd6c4" : "#d6a21f", here(q),
+      const lk = q.look ? ":" + Object.values(q.look).join("") : "";   // si cambia el aspecto, se rehace el muñeco
+      syncActor(`player:${q.id}${lk}`, q, (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), me ? "#1fd6c4" : "#d6a21f", here(q),
         q.fx || q.fy ? q.fx : 0, q.fx || q.fy ? q.fy : 1);
     }
     for (const [key, a] of actors) if (!a.seen) { scene.remove(a.obj); actors.delete(key); }

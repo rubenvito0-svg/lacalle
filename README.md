@@ -29,6 +29,20 @@ Three.js se carga de momento desde una CDN (import map en `index.html`), así qu
 necesita conexión; sin ella el juego arranca en 2D. Con `npm install` ya queda instalado en local
 y se puede quitar el import map.
 
+## Menú de inicio
+
+Al abrir el juego sale la pantalla de título (`src/menu/`): el barrio de fondo con la cámara
+siguiendo coches y peatones de un mundo de mentira, música callejera y dos opciones:
+
+- **Crear personaje**: nombre y pinta (camiseta, piel, pelo, pantalón). La pinta se guarda en
+  `player.look` con la acción `{ type: "look" }`, así que en online también la ven los demás.
+- **Continuar partida**: en local carga la partida guardada (`src/menu/save.js` guarda el mundo
+  entero en `localStorage` cada 15 s y al cerrar la pestaña). En online vuelve a tu personaje del
+  servidor si aún te espera.
+
+La música (`src/menu/music.js`) es original y sale entera de código con WebAudio (boom-bap sobre la
+cadencia andaluza, sin archivos ni derechos de nadie). N la silencia; la preferencia se recuerda.
+
 ## Economía
 
 Mercancías (en `src/data/economy.js`): maría, hachís, pastillas, coca, tabaco de contrabando,
@@ -119,6 +133,7 @@ src/
     groundChunks.js  trozos de 16×16 casillas: se crean al acercarse y se liberan al alejarse
     minimap.js       minimapa de la esquina y mapa completo (M)
   input/             teclado/ratón → acciones
+  menu/              pantalla de inicio, música y partida guardada
   main.js            bucle: entrada → acciones → tick → eventos → render
 ```
 
