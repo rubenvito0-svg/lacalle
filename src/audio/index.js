@@ -146,7 +146,11 @@ export function createSonido(stage) {
   }
 
   return {
-    get muted() { return m ? m.muted : false; },
+    get muted() { return m ? m.muted : localStorage.getItem("lacalle.sonido") === "no"; },
+    // Para el menú de pausa (menu/pause.js)
+    get volume() { return m ? m.volume : parseFloat(localStorage.getItem("lacalle.volumen") || "0.8"); },
+    setVolume(v) { return m ? m.setVolume(v) : v; },
+    toggleMute() { return m ? m.toggleMute() : false; },
     // Desde un clic o una tecla (p. ej. al elegir en el menú)
     start() {
       try {

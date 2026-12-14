@@ -22,6 +22,7 @@ import { createAdminPanel, showAnnouncement } from "./net/admin.js";
 let adminPanel = null;   // solo si el servidor dice que tu cuenta es admin (ADMIN_USERS)
 import { showTutorial } from "./menu/tutorial.js";
 import { createMenu } from "./menu/menu.js";
+import { createPause } from "./menu/pause.js";
 import { saveGame, loadGame, deleteSave } from "./menu/save.js";
 import { createSonido } from "./audio/index.js";
 import { createSocialUI } from "./render/social.js";
@@ -139,14 +140,24 @@ const input = createInput(canvas, {
   pickAt: (sx, sy) => view.pickAt(sx, sy, world),
 });
 
+// Menú de pausa (tecla P, menu/pause.js). En local para el mundo; en online solo abre el menú.
+let menuOpen = true;   // el menú de inicio está delante
+const pause = createPause(stage, {
+  getWorld: () => world, getPlayer: () => started && world ? world.players[LOCAL_ID] : null, getNet: () => net,
+  sonido, getViewName: () => view.name,
+  toggleView: () => { if (view3D) setView(view === view3D ? view2D : view3D); },
+  canOpen: () => started && !menuOpen && !document.querySelector(".lc-tut, .lc-login, .lc-menu"),
+  onQuit: () => { autosave(); location.reload(); },   // vuelve al menú de inicio (online: la cuenta ya está recordada)
+});
+
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
-  send({ type: "move", ...input.moveVector() });
+  send({ type: "move", ...(pause.isOpen ? { dx: 0, dy: 0 } : input.moveVector()) });
   if (net) { world = net.world; LOCAL_ID = net.id; net.frame(dt); }   // en online el servidor simula; aquí solo se suaviza
-  else tick(world, dt);
+  else if (!pause.isOpen) tick(world, dt);                            // en local, la pausa para el barrio
   if (world.events.some(e => e.type === "save")) autosave();   // p. ej. al dormir en tu casa (sim/properties.js)
   overlay.consume(world.events);
   sonido.update(world, LOCAL_ID, dt);     // ambiente, pasos y peleas (lee world.events antes de vaciarlo)
@@ -159,7 +170,7 @@ function loop(now) {
 }
 
 function startLoop() {
-  started = true;
+  started = true; menuOpen = false;
   sonido.start();
   canvas.focus();
   last = performance.now();

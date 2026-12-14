@@ -351,6 +351,15 @@ y ya no hay barra superior (`HUD_H = 0`): todo flota sobre el barrio.
 - Bordes de la pantalla en rojo con calor alto, y rojo/azul si la patrulla te ve.
 - La pantalla de cuenta (`src/net/login.js`) usa el mismo estilo.
 
+## Menú de pausa (P)
+
+`src/menu/pause.js`: capa encima del juego con el mismo estilo neón. **P** la abre y la cierra (Esc también
+cierra o vuelve atrás). Tiene Continuar, Opciones (volumen, sonido, vista 3D/2D, pantalla completa), Controles,
+Créditos y Salir al menú (guarda y recarga la página). En local para el barrio (`main.js` deja de llamar a
+`tick`); en online el barrio sigue y además sale **quién está conectado**: nombre, color de camiseta, banda
+(si lleva los colores), ADMIN y barrio. Lo pide con `net.who()` → `{ t: "who" }` y el servidor contesta con
+`whoList()` en `server/index.js`. Mientras está abierta se queda con el teclado.
+
 ## Estructura
 
 ```

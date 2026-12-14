@@ -17,6 +17,7 @@ const SNAP_DIST = 160;      // si algo salta más que esto (puerta, teletranspor
 
 export function connectOnline({ url, token, newChar = false, onStatus = () => {}, onUpdate = () => {}, onMessage = () => {} }) {
   let version = null, updating = false, admin = false;
+  let whoWait = null;   // respuesta pendiente de net.who()
   let ws = null, world = null, myId = null, index = {}, ready = null;
   let closedByUs = false, lastPosAt = 0, lastPosKey = "", snapAt = 0, snapGap = 0.1;
   // token: la ficha de la cuenta (ver src/net/login.js). Una cuenta = un personaje.
@@ -157,6 +158,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
         admin = !!m.admin;
         onStatus("conectado");
       } else if (m.t === "snap" && world) onSnap(m);
+      else if (m.t === "who") { const w = whoWait; whoWait = null; if (w) w(m.list || []); }   // menú de pausa (menu/pause.js)
       else if (m.t === "pong") rtt = rtt * 0.8 + Math.min(1, (performance.now() - m.c) / 1000) * 0.2;
       else if (m.t === "update") { updating = true; onUpdate("start"); }
       else if (m.t === "admin" || m.t === "announce") onMessage(m);   // panel de administrador y anuncios
@@ -177,7 +179,9 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     ready: readyP,
     get world() { return world; },
     get id() { return myId; },
-    get admin() { return admin; },          // lo decide el servidor (ADMIN_USERS); él vuelve a comprobarlo en cada orden
+    get admin() { return admin; },
+    // Quién está conectado (para el menú de pausa): [{ name, shirt, gang, admin, where, me }]
+    who() { return new Promise(res => { whoWait = res; send({ t: "who" }); setTimeout(() => { if (whoWait === res) { whoWait = null; res(null); } }, 4000); }); },          // lo decide el servidor (ADMIN_USERS); él vuelve a comprobarlo en cada orden
     sendRaw: msg => send(msg),
     // Igual que dispatch() en local, pero viaja al servidor.
     // "move" no viaja: el movimiento se hace aquí y se manda la posición (ver predict).

@@ -11,10 +11,10 @@
    Protocolo (JSON por WebSocket en /ws):
      cliente → servidor  { t: "hello", token, newChar? }   (token: de /api/entrar o /api/registro)
                          { t: "act", a: { type: "move" | "interact" | "choose" | "closeDialog", ... } }
-                         { t: "restart" }
+                         { t: "restart" }  · { t: "who" } (quién está conectado: menú de pausa)
      servidor → cliente  { t: "welcome", id, seed }  · { t: "auth" | "kicked" | "full", reason }
                          { t: "snap", ... }   (ver snapshot.js)
-                         { t: "full", reason }
+                         { t: "full", reason }  · { t: "who", list: [{ name, shirt, gang, admin, where, me }] }
    ===================================================================== */
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -31,6 +31,8 @@ import { PLAYER_SPEED, PH } from "../src/config.js";
 import { buildSnapshot } from "./snapshot.js";
 import { register, login, me, checkToken, getAccount, savePlayer } from "./accounts.js";
 import { isAdmin, bannedFor, adminCommand } from "./admin.js";
+import { playerZone } from "../src/sim/player.js";
+import { GANGS } from "../src/data/gangs.js";
 
 const PORT = Number(process.env.PORT) || 8080;
 const TICK_HZ = 20, SNAP_HZ = 15;
@@ -195,6 +197,7 @@ wss.on("connection", ws => {
     if (m.t === "ping") { ws.send(JSON.stringify({ t: "pong", c: m.c })); return; }
     if (!sess) return;
     if (m.t === "pos") { movePlayer(sess, m); return; }
+    if (m.t === "who") { ws.send(JSON.stringify({ t: "who", list: whoList(sess) })); return; }   // menú de pausa (src/menu/pause.js)
     if (m.t === "admin") { ws.send(JSON.stringify({ t: "admin", ...adminCommand(adminCtx, sess, m) })); return; }
     if (m.t === "act" && m.a && typeof m.a.type === "string") {
       if (m.a.type === "move") return;   // online el movimiento llega con "pos" (ver movePlayer)
@@ -242,6 +245,21 @@ async function hello(ws, key, newChar) {
   else { p = spawn(sess, newChar ? null : acc.player); save(sess); }
   ws.send(JSON.stringify({ t: "welcome", id: sess.id, seed, version: VERSION, admin: isAdmin(key) }));
   return sess;
+}
+
+// Quién está conectado, para el menú de pausa: nombre, colores, banda (si la lleva a la vista), admin y barrio
+function whoList(me) {
+  const out = [];
+  for (const s of sessions.values()) {
+    const p = world.players[s.id];
+    if (!s.ws || !p || p.status === "offline" || (p.invisible && s !== me)) continue;
+    const g = p.gang && !p.gangHide && GANGS[p.gang];
+    let where = "";
+    try { const z = playerZone(p); where = z.district || z.name || ""; } catch {}
+    out.push({ name: s.user, shirt: p.look && p.look.shirt, admin: isAdmin(s.key), me: s === me, where,
+      gang: g ? { name: g.short || g.name, tag: g.tag, color: (g.colors && g.colors.accent) || "#ffb347" } : null });
+  }
+  return out.sort((a, b) => (b.me - a.me) || (b.admin - a.admin) || a.name.localeCompare(b.name)).slice(0, 60);
 }
 
 // Contexto para las órdenes de administrador (server/admin.js)
