@@ -310,6 +310,24 @@ La Policía Local ya no te pilla "por arte de magia": los agentes se bajan del z
   En online los agentes viajan como lista (`cops` en `server/snapshot.js`) y `wanted` va con los demás jugadores.
 - Hay 6 zetas en el barrio (antes 4).
 
+## Calabozo
+
+Cuando te detienen (persecución o secreta) te llevan al **calabozo de la Policía Local** (`src/sim/jail.js`,
+datos y plano en `src/data/jail.js`). Es un interior "virtual" como las casas (zona `b200000`) con tres celdas,
+sala común y zona de guardia separadas por rejas.
+
+- **Condena** según el delito (robo en vivienda 100 s, agresión 80, trapicheo 60, hurto 45, manta 35...), más
+  6 s por cada punto de gravedad de lo que llevabas, +20 si corriste y +15 por cada detención anterior (de 30 a 240 s
+  reales; un día de juego son 600 s). El HUD muestra lo que queda en tiempo real y en horas de juego.
+- **Dentro**: los presos te cuentan su vida, te chivan contactos del barrio (salen en el mapa) y juegan al truc a 5 €.
+  El guardia te dice cuánto te queda y te deja llamar a un **abogado de oficio** (pagando, te quita la mitad).
+  En el catre puedes echar una cabezadita (−25 %, una vez). Si te pegas con alguien, +20 s.
+- **Salir**: al cumplir sales por la puerta de la **Comisaría Policía Local** (la oficina más cercana al inicio). Las
+  condenas de 90 s o más dan +1 de reputación.
+- Estado: `p.jail = { left, total, crime, lawyer, nap, asked, fightCd }`. Se descuenta en el tick (no depende de
+  `world.time`), así que aguanta reinicios. En online va con el jugador y se guarda en la cuenta; el catre viaja en
+  `hustleSpots` y los presos y guardias como `locals`. `wanted` ya no se guarda en la cuenta (`TRANSIENT`).
+
 ## Interfaz ("neón de barrio")
 
 La interfaz de partida sigue el estilo del menú de inicio: Bungee con degradado naranja-rosa, firmas en
@@ -353,6 +371,7 @@ src/
     street.js        hurtos (tirones, terraza, escaparate)
     police.js        patrulla, conos de visión, cacheos, testigos y riesgo
     persecucion.js   agentes a pie, registros, persecuciones, escondites y detenciones
+    jail.js          el calabozo: condenas, presos, guardias, abogado y salida por la comisaría
     stashes.js       escondites: acceso, alijo, sospecha, alquiler
     properties.js    casas: comprar, entrar, dormir, alquilar a inquilinos y vender
     gangs.js         bandas de barrio: reputación, encargos, pertenencia y territorio
