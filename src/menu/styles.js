@@ -127,8 +127,8 @@ export const MENU_CSS = `
   animation: lc-fadein .4s both;
 }
 .lc-menu.step-create .lc-create { display: flex; }
-#stage .lc-preview { position: static; inset: auto; display: block; width: 17cqw; height: 34cqh; image-rendering: auto; background: #1b1418; border: 1px solid rgba(255, 255, 255, .08); }
-.lc-fields { display: flex; flex-direction: column; gap: 1.5cqh; min-width: 38cqw; }
+#stage .lc-preview { position: static; inset: auto; display: block; align-self: center; width: 17cqw; height: 34cqh; image-rendering: auto; background: #1b1418; border: 1px solid rgba(255, 255, 255, .08); }
+.lc-fields { display: flex; flex-direction: column; gap: 1.2cqh; min-width: 38cqw; }
 .lc-fields h2 { margin: 0; font-family: "Bungee", "Impact", sans-serif; font-size: 2.2cqw; font-weight: normal; color: #ffb347; }
 .lc-label { font-size: 1.2cqw; text-transform: uppercase; letter-spacing: .15em; opacity: .7; margin-bottom: .5cqh; }
 .lc-name {
@@ -138,11 +138,22 @@ export const MENU_CSS = `
 .lc-name:focus { border-color: #2ef2dc; box-shadow: 0 0 0 1px #2ef2dc; }
 .lc-swatches { display: flex; gap: .7cqw; flex-wrap: wrap; }
 .lc-sw {
-  width: 2.8cqw; height: 2.8cqw; border-radius: 50%; border: 2px solid rgba(0, 0, 0, .5); cursor: pointer; padding: 0;
+  width: 2.4cqw; height: 2.4cqw; border-radius: 50%; border: 2px solid rgba(0, 0, 0, .5); cursor: pointer; padding: 0;
   transition: transform .1s;
 }
 .lc-sw:hover { transform: scale(1.15); }
 .lc-sw.on { outline: 2px solid #fff; outline-offset: 2px; }
+.lc-cols { display: flex; gap: 2.4cqw; }
+.lc-col { display: flex; flex-direction: column; gap: 1.1cqh; }
+.lc-chips { display: flex; gap: .5cqw; flex-wrap: wrap; max-width: 30cqw; }
+.lc-chip {
+  font: inherit; font-size: 1.15cqw; padding: .5cqh .8cqw; cursor: pointer;
+  color: #f4ead8; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .18);
+}
+.lc-chip:hover { border-color: #ffb347; }
+.lc-chip.on { background: linear-gradient(90deg, #ff6a3d, #e8336b); border-color: transparent; color: #fff; }
+.lc-range { width: 100%; accent-color: #ff6a3d; }
+.lc-val { text-transform: none; letter-spacing: 0; opacity: .9; margin-left: .5cqw; }
 .lc-row { display: flex; gap: 1cqw; margin-top: 1cqh; }
 .lc-row .lc-btn { min-width: 0; flex: 1; font-size: 1.7cqw; padding: 1.2cqh 1.5cqw; animation: none; }
 .lc-row .lc-go { background: linear-gradient(90deg, #ff6a3d, #e8336b); color: #fff; }
