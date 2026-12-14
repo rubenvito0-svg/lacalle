@@ -21,6 +21,7 @@ import { makeLocal, ensureInteriorPeople } from "./areas.js";
 import { rand, pick } from "./random.js";
 import { openDialog } from "./dialog.js";
 import { ensureHomes } from "./properties.js";
+import { startMissions } from "./missions.js";
 
 export function createWorld(seed = Date.now()) {
   const world = {
@@ -37,6 +38,7 @@ export function createWorld(seed = Date.now()) {
     stashes: {},      // "<escondite>:<jugador>" → alijo (ver sim/stashes.js)
     stashCheckT: STASH_CHECK_PERIOD,
     hustleSpots: [],  // sitios para la manta y puertas de pisos (ver sim/hustle.js)
+    fights: [],       // peleas en marcha (ver sim/brawl.js)
     shopCd: {},       // "b<edificio>" → segundos hasta que la tienda te "olvide" (ver sim/hustle.js)
   };
 
@@ -123,6 +125,7 @@ export function addPlayer(world, id) {
     `Barrio de toda la vida en València: persianas bajadas, olor a café y a contenedor. ` +
     `Llevas ${START_MONEY} € en el bolsillo. Haz recados para los vecinos o búscate la vida en la calle, ` +
     `pero ojo con la Policía Local y con quién te mira. De noche el barrio cambia: menos ojos, más fiesta.`);
+  startMissions(world, p);   // la Iaia Reme te enseña el barrio (sim/missions.js)
   return p;
 }
 

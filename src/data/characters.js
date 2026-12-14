@@ -23,6 +23,8 @@ const CORE_NPCS = [
   { id: "rafa",   name: "Rafa (Compro Oro)", place: "dentro del Compro Oro",  tx: 19, ty: 11, color: "#d9b13a", home: { bid: coreBuilding("Compro Oro"), always: true } },
   { id: "toni",   name: "Toni",           place: "el banco de la plaza",      tx: 20, ty: 6,  color: "#5aa0a0" },
   { id: "sento",  name: "Sento",          place: "el carreró",                tx: 7,  ty: 17, color: "#9a7ab8" },
+  // La mentora de las misiones de introducción (data/missions.js), en su silla junto a donde empiezas
+  { id: "reme",   name: "Iaia Reme",      place: "su silla de la plaza",      tx: 9,  ty: 7,  color: "#e8b4d8" },
   { id: "amparo", name: "Amparo",         place: "la joyería",                tx: 19, ty: 15, color: "#b04a6a", home: { bid: coreBuilding("Joyería Amparo") } },
 ].map(d => ({ ...d, tx: d.tx + CORE.x, ty: d.ty + CORE.y }));
 
@@ -163,6 +165,7 @@ export const NPC_DEFS = [...CORE_NPCS, ...EXTRA_NPCS, ...DISTRICT_NPCS];
 // Frases de ambiente (se van rotando)
 export const LINES = {
   lola:   ["Aquí se entera una de todo, entre el periódico y la lotería."],
+  reme:   ["Xe, nano, ¿qué te cuentas?"],   // la Reme habla por sim/missions.js
   ramon:  ["En esta esquina llevo cuarenta años. He visto pasar de todo."],
   pepe:   ["Cortado y una barreja, ¿no? Ah, que no tomas nada. Pues no ocupes mesa.",
            "Si ves a Kiko dile que me debe dos cañas y un bocata."],

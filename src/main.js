@@ -16,8 +16,10 @@ import { createOverlay } from "./render/overlay.js";
 import { createRenderer2D } from "./render/canvas2d.js";
 import { createInput } from "./input/input.js";
 import { connectOnline } from "./net/client.js";
+import { showLogin, showNotice } from "./net/login.js";
 import { createMenu } from "./menu/menu.js";
 import { saveGame, loadGame, deleteSave } from "./menu/save.js";
+import { createSonido } from "./audio/index.js";
 
 // Modo online: abre la página con ?online (o ?online=ws://servidor/ws para otro servidor).
 // Con &nombre=Pepe eliges cómo te ven los demás (también se puede poner en "Crear personaje").
@@ -26,14 +28,17 @@ const params = new URLSearchParams(location.search);
 // En la web del servidor (lacalle.onrender.com) se juega online sin poner nada en la
 // dirección: el servidor marca la página con window.LACALLE_ONLINE. Con ?local se juega solo.
 const ONLINE = params.has("online") || (window.LACALLE_ONLINE === true && !params.has("local"));
-if (ONLINE && params.get("nombre")) localStorage.setItem("lacalle.nombre", params.get("nombre"));
 let net = null;
-function connect(name, newChar) {
+let account = null;      // online: { token, user, hasChar } tras entrar con usuario y contraseña
+function connect(newChar) {
   net = connectOnline({
     newChar,
+    token: account.token,
     url: params.get("online") || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
-    name: name || localStorage.getItem("lacalle.nombre") || "",
-    onStatus: (st, why) => console.log("[online]", st, why || ""),
+    onStatus: (st, why) => {
+      console.log("[online]", st, why || "");
+      if (why) showNotice(stage, why + (st === "auth" || st === "kicked" ? ". Recarga la página para volver a entrar." : ""), 15000);
+    },
   });
   window.calle.net = net;
 }
@@ -68,6 +73,7 @@ window.addEventListener("keydown", e => {
 });
 
 const overlay = createOverlay(canvas);
+const sonido = createSonido(stage);   // sonido ambiente de València y pasos (src/audio/); N silencia, − y + volumen
 const view2D = createRenderer2D(canvas, overlay);
 let view3D = null;
 let view = view2D;
@@ -127,6 +133,7 @@ function loop(now) {
   else tick(world, dt);
   if (world.events.some(e => e.type === "save")) autosave();   // p. ej. al dormir en tu casa (sim/properties.js)
   overlay.consume(world.events);
+  sonido.update(world, LOCAL_ID, dt);     // ambiente, pasos y peleas (lee world.events antes de vaciarlo)
   world.events.length = 0;
   overlay.update(dt);
   view.draw(world, LOCAL_ID, dt);
@@ -136,6 +143,7 @@ function loop(now) {
 
 function startLoop() {
   started = true;
+  sonido.start();
   canvas.focus();
   last = performance.now();
   requestAnimationFrame(loop);
@@ -145,9 +153,8 @@ function startLoop() {
 function onStart(choice) {
   if (choice.look) localStorage.setItem("lacalle.look", JSON.stringify(choice.look));
   if (ONLINE) {
-    connect(choice.name, choice.mode === "new");   // "new": personaje nuevo en el servidor
-    let look = choice.look;
-    try { look = look || JSON.parse(localStorage.getItem("lacalle.look") || "null"); } catch { look = null; }
+    connect(choice.mode === "new");   // "new": personaje nuevo en la cuenta; "continue": el guardado
+    const look = choice.mode === "new" ? choice.look : null;
     net.ready.then(() => {
       world = net.world; LOCAL_ID = net.id;
       if (look) net.send({ type: "look", look });
@@ -170,14 +177,16 @@ function onStart(choice) {
   startLoop();
 }
 
-const menu = createMenu({
+const openMenu = online => createMenu({
   stage,
   hideCanvas: canvas,
   getView: () => view,
-  online: ONLINE ? { hasChar: !!localStorage.getItem("lacalle.token"), name: localStorage.getItem("lacalle.nombre") } : null,
+  online,
   onStart,
-});
-menu.open();
+}).open();
+// Online: primero la cuenta (usuario y contraseña), luego el menú
+if (ONLINE) showLogin(stage).then(acc => { account = acc; openMenu({ hasChar: acc.hasChar, name: acc.user }); });
+else openMenu(null);
 
 // Guardado automático (solo en local): cada 15 s, al cambiar de pestaña y al cerrar
 const autosave = () => { if (started && !net) saveGame(world, LOCAL_ID); };
@@ -186,4 +195,4 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) autos
 window.addEventListener("pagehide", autosave);
 
 // Acceso para depurar desde la consola del navegador: calle.world, calle.send({...})
-window.calle = { get world() { return world; }, get view() { return view.name; }, get renderer() { return view; }, pick: (sx, sy) => view.pickAt(sx, sy, world), send, get LOCAL_ID() { return LOCAL_ID; }, net, save: autosave };
+window.calle = { get world() { return world; }, get view() { return view.name; }, get renderer() { return view; }, pick: (sx, sy) => view.pickAt(sx, sy, world), send, get LOCAL_ID() { return LOCAL_ID; }, net, sonido, save: autosave };

@@ -112,6 +112,24 @@ Ya no hay meta de dinero, así que el gran objetivo es tener casa (o casas). Dat
   `homePoints` (colección) y `homes` (global) en `server/snapshot.js`. Si el dueño desaparece del servidor,
   la casa vuelve a estar en venta. Las partidas guardadas de antes se actualizan solas al cargarlas.
 
+## Mapa y minimapa
+
+Todo en `src/render/mapa/` (solo dibujo: no cambia `world` ni viaja al servidor).
+
+- **Mapa grande (M)**: plano de estilo valenciano antiguo con marco de azulejos, rosa de los vientos,
+  escala y nombres de barrios, plazas y calles. Rueda = zoom, arrastrar = moverse, C = centrar en ti,
+  T = ver todo. **Clic** marca un destino (o un icono: ir a ese contacto, tienda, casa...) y se dibuja la
+  ruta por las aceras con la distancia; clic derecho o X lo quita. La leyenda se toca para ocultar tipos.
+- **Minimapa**: redondo, con anillo de azulejo, la N, el sol o la luna dando la vuelta según la hora,
+  la ruta, la calle donde estás y la distancia al destino (o al encargo, en dorado). Si la patrulla
+  está cerca, el anillo parpadea en rojo y azul.
+- **Niebla** (`niebla.js`): solo se ve lo que has pisado (radio de 9 casillas); se guarda en
+  `localStorage` aparte de la partida y se borra al empezar una nueva. Los contactos que te han
+  chivado salen aunque no hayas ido (con una «?»).
+- **Día y noche**: el plano pasa a azul marino con ventanas encendidas y farolas (`plano.js`).
+- Iconos (`iconos.js`): encargo, pedidos y deudas; proveedores, clientes y peristas; tiendas (por tipo,
+  con zoom); casas en venta y las tuyas; escondites y sitios de manta; vecinos y otros jugadores.
+
 ## Día y noche
 
 Un día dura `DAY_LENGTH` segundos (10 minutos) y la partida empieza a las 17:00 (`START_HOUR`).
@@ -122,6 +140,18 @@ dirección y color, y de noche se encienden las farolas (en 3D con luz real cerc
 en la calle salen algo mejor y en los pisos suele haber alguien.
 
 El juego es abierto: ya no termina al llegar a 250 € y 3 encargos. El HUD muestra el día de partida.
+
+## Roces y peleas
+
+La gente de la calle se cruza y se dice cosas (`sim/brawl.js`, frases y ajustes en `data/brawl.js`):
+se saludan, se sueltan algún insulto con su bocadillo y, muy de vez en cuando, si los dos son de
+pegarse (chavales, camioneros, aguadores...), la cosa acaba a golpes. Los de alrededor gritan, y si
+pasa la patrulla los separa.
+
+**Espacio** para pegar a quien tengas delante. Los más tranquilos huyen; los de mecha corta te la
+devuelven. Consecuencias: calor (más cuantos más testigos), detención y multa si la patrulla lo ve,
+reputación (+1 o +2 si ganas una pelea justa, −1 o −2 si pegas a quien no se defiende), los contactos
+a los que pegas no te venden durante un buen rato, y si te dan una paliza pierdes parte del dinero.
 
 ## Estructura
 
@@ -157,7 +187,7 @@ src/
     three3d.js       vista 3D cenital inclinada (Three.js), montada por trozos
     mapLayer.js      dibujo de una región del mapa (2D completo o solo suelo para el 3D)
     groundChunks.js  trozos de 16×16 casillas: se crean al acercarse y se liberan al alejarse
-    minimap.js       minimapa de la esquina y mapa completo (M)
+    mapa/            minimapa redondo y mapa completo (M): plano, niebla, iconos y ruta
   input/             teclado/ratón → acciones
   menu/              pantalla de inicio, música y partida guardada
   main.js            bucle: entrada → acciones → tick → eventos → render
@@ -189,3 +219,9 @@ Los navegadores solo mandan acciones y dibujan lo que reciben (`src/net/client.j
   personaje te espera 10 minutos (el navegador guarda una ficha en `localStorage`).
 - De momento la partida vive en memoria: si el servidor se reinicia o se duerme, el barrio empieza de cero.
 - Alojamiento: `render.yaml` define el servicio gratuito `lacalle` en Render.
+- Cuentas: para jugar online hay que crear usuario y contraseña (`src/net/login.js`, `server/accounts.js`).
+  Una cuenta = un personaje; si entras con la misma cuenta desde otro sitio, la sesión anterior se cierra.
+  Se limitan las cuentas nuevas por conexión (3 al día) y los intentos de entrar.
+  El progreso del personaje se guarda en la cuenta (al salir y cada minuto).
+  Con `DATABASE_URL` (Postgres, p. ej. Neon gratis) se guarda en la base de datos; sin ella, en
+  `server/data/cuentas.json`, que en Render gratis se borra cuando el servidor se duerme.

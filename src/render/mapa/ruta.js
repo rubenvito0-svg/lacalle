@@ -21,7 +21,7 @@ export function snapTile(i, j) {
   return [i, j];
 }
 
-const dist = new Float32Array(N), prev = new Int32Array(N);
+const dist = new Float64Array(N), prev = new Int32Array(N);
 export function findRoute(from, to) {
   const [si, sj] = snapTile(from.x / T - 0.5, from.y / T - 0.5), [ti, tj] = snapTile(to.x / T - 0.5, to.y / T - 0.5);
   const start = sj * COLS + si, goal = tj * COLS + ti;

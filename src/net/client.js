@@ -16,25 +16,19 @@ const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints"
 const SNAP_DIST = 160;      // si algo salta más que esto (puerta, teletransporte), no se suaviza
 const SMOOTH = 14;          // cuanto mayor, antes alcanza la posición del servidor
 
-export function connectOnline({ url, name, newChar = false, onStatus = () => {} }) {
+export function connectOnline({ url, token, newChar = false, onStatus = () => {} }) {
   let ws = null, world = null, myId = null, index = {}, ready = null;
   let lastMove = "", lastMoveAt = 0, closedByUs = false;
-  // Ficha del personaje en el servidor. Va en sessionStorage (cada pestaña es su
-  // propio jugador; al recargar recuperas el tuyo) y también en localStorage para
-  // "Continuar" otro día. Con newChar se empieza un personaje nuevo.
-  const tokenKey = "lacalle.token";
-  if (newChar) { sessionStorage.removeItem(tokenKey); localStorage.removeItem(tokenKey); }
-  const store = {
-    getItem: k => sessionStorage.getItem(k) || localStorage.getItem(k),
-    setItem: (k, v) => { sessionStorage.setItem(k, v); localStorage.setItem(k, v); },
-  };
+  // token: la ficha de la cuenta (ver src/net/login.js). Una cuenta = un personaje.
+  // newChar: empezar un personaje nuevo (solo la primera vez; al reconectar se recupera).
 
   // Predicción del propio jugador: te mueves al instante en tu pantalla y el
   // servidor solo corrige si no coincide (choque con un coche, un NPC...).
   let rtt = 0.15, clock = 0, moveVec = { dx: 0, dy: 0 };
   let hist = [];                    // posiciones predichas recientes: { t, x, y }
   const corr = { x: 0, y: 0 };      // corrección pendiente de aplicar poco a poco
-  const canPredict = me => me && me.status === "playing" && !me.dialog;
+  // (tirado en el suelo tras una pelea tampoco te mueves: ver sim/brawl.js)
+  const canPredict = me => me && me.status === "playing" && !me.dialog && !(me.act && me.act.type === "down" && me.act.until > world.time);
 
   const readyP = new Promise(res => { ready = res; });
 
@@ -123,12 +117,12 @@ export function connectOnline({ url, name, newChar = false, onStatus = () => {} 
     onStatus("conectando");
     ws = new WebSocket(url);
     ws.onopen = () => {
-      ws.send(JSON.stringify({ t: "hello", name, token: store.getItem(tokenKey) || undefined }));
+      ws.send(JSON.stringify({ t: "hello", token, newChar }));
+      newChar = false;
     };
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
       if (m.t === "welcome") {
-        store.setItem(tokenKey, m.token);
         if (!world || myId !== m.id) {
           world = createWorld(m.seed);
           world.online = true;
@@ -138,7 +132,7 @@ export function connectOnline({ url, name, newChar = false, onStatus = () => {} 
         onStatus("conectado");
       } else if (m.t === "snap" && world) onSnap(m);
       else if (m.t === "pong") rtt = rtt * 0.8 + Math.min(1, (performance.now() - m.c) / 1000) * 0.2;
-      else if (m.t === "full" || m.t === "kicked") { closedByUs = true; onStatus(m.t, m.reason); }
+      else if (m.t === "full" || m.t === "kicked" || m.t === "auth") { closedByUs = true; onStatus(m.t, m.reason); }
     };
     ws.onclose = () => {
       if (closedByUs) return;

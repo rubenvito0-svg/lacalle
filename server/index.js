@@ -9,10 +9,10 @@
    todo va en una sola dirección: https://lacalle.<host>/?online
 
    Protocolo (JSON por WebSocket en /ws):
-     cliente → servidor  { t: "hello", name, token? }
+     cliente → servidor  { t: "hello", token, newChar? }   (token: de /api/entrar o /api/registro)
                          { t: "act", a: { type: "move" | "interact" | "choose" | "closeDialog", ... } }
                          { t: "restart" }
-     servidor → cliente  { t: "welcome", id, token, seed }
+     servidor → cliente  { t: "welcome", id, seed }  · { t: "auth" | "kicked" | "full", reason }
                          { t: "snap", ... }   (ver snapshot.js)
                          { t: "full", reason }
    ===================================================================== */
@@ -27,6 +27,7 @@ import { createWorld, addPlayer } from "../src/sim/world.js";
 import { dispatch } from "../src/sim/actions.js";
 import { tick } from "../src/sim/update.js";
 import { buildSnapshot } from "./snapshot.js";
+import { register, login, me, checkToken, getAccount, savePlayer } from "./accounts.js";
 
 const PORT = Number(process.env.PORT) || 8080;
 const TICK_HZ = 20, SNAP_HZ = 15;
@@ -39,16 +40,24 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const seed = Number(process.env.SEED) || (Date.now() | 0);
 const world = createWorld(seed);
 world.online = true;                 // el barrio no se para cuando alguien abre un diálogo
-const sessions = new Map();          // token → { id, ws, offlineT, cache }
-let nextId = 1;
+const sessions = new Map();          // cuenta → { key, id, user, ws, offlineT, cache }
+const SAVE_EVERY_S = 60;
 
-const cleanName = s => String(s || "").replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 16) || null;
+// Campos del jugador que no se guardan (son del momento)
+const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name"]);
+const playerSave = p => Object.fromEntries(Object.entries(p).filter(([k]) => !TRANSIENT.has(k)));
 
-function spawn(sess, name) {
+// Crea el personaje de una cuenta: el guardado si lo hay (y no pide uno nuevo) o uno nuevo
+function spawn(sess, saved) {
   const p = addPlayer(world, sess.id);
-  p.name = name;
+  if (saved) { Object.assign(p, saved); p.dialog = null; }
+  p.name = sess.user;               // los demás te ven con tu nombre de usuario
   return p;
 }
+const save = sess => {
+  const p = world.players[sess.id];
+  if (p) return savePlayer(sess.key, playerSave(p)).catch(e => console.error("Guardado", e));
+};
 
 /* ---------- Ficheros del juego ---------- */
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
@@ -59,6 +68,7 @@ const PUBLIC = [/^\/index\.html$/, /^\/src\/.+\.js$/, /^\/lanzador\/.+\.(png|ico
 const server = http.createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (path === "/") path = "/index.html";
+  if (path.startsWith("/api/")) return api(req, res, path);
   if (path === "/salud") { res.writeHead(200, { "content-type": "text/plain" }); res.end("ok " + onlineCount()); return; }
   const file = normalize(join(ROOT, path));
   if (!file.startsWith(ROOT) || !PUBLIC.some(r => r.test(path))) { res.writeHead(404); res.end("No existe"); return; }
@@ -72,12 +82,30 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end("No existe"); }
 });
 
+/* ---------- Cuentas: POST /api/registro, /api/entrar, /api/yo ---------- */
+async function api(req, res, path) {
+  const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(obj)); };
+  if (req.method !== "POST") return send(405, { error: "Usa POST" });
+  let raw = "";
+  for await (const chunk of req) { raw += chunk; if (raw.length > 2048) return send(413, { error: "Demasiado largo" }); }
+  let b; try { b = JSON.parse(raw || "{}"); } catch { return send(400, { error: "Petición rara" }); }
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+  try {
+    let out;
+    if (path === "/api/registro") out = await register(b.usuario, b.clave, ip);
+    else if (path === "/api/entrar") out = await login(b.usuario, b.clave, ip);
+    else if (path === "/api/yo") out = await me(b.token);
+    else return send(404, { error: "No existe" });
+    send(out.error ? 400 : 200, out);
+  } catch (e) { console.error(e); send(500, { error: "Error del servidor" }); }
+}
+
 /* ---------- Conexiones ---------- */
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 4096 });
 const onlineCount = () => [...sessions.values()].filter(s => s.ws).length;
 
 wss.on("connection", ws => {
-  let sess = null, budget = MAX_MSGS_PER_S, lastRefill = Date.now();
+  let sess = null, helloing = false, budget = MAX_MSGS_PER_S, lastRefill = Date.now();
 
   ws.on("message", raw => {
     const now = Date.now();
@@ -87,31 +115,26 @@ wss.on("connection", ws => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
 
-    if (m.t === "hello" && !sess) {
-      const old = typeof m.token === "string" && sessions.get(m.token);
-      if (old && world.players[old.id]) {            // vuelve alguien que se había ido
-        if (old.ws) { old.ws.send(JSON.stringify({ t: "kicked", reason: "Has entrado desde otra pestaña" })); old.ws.close(); }
-        sess = old; sess.ws = ws; sess.offlineT = 0; sess.cache = new Map();
-        const p = world.players[sess.id];
-        if (p.status === "offline") p.status = p.prevStatus || "playing";
-      } else {
-        if (onlineCount() >= MAX_PLAYERS) { ws.send(JSON.stringify({ t: "full", reason: "El barrio está lleno" })); ws.close(); return; }
-        const token = randomBytes(16).toString("hex");
-        sess = { id: "p" + nextId++, token, ws, offlineT: 0, cache: new Map() };
-        sessions.set(token, sess);
-        spawn(sess, cleanName(m.name) || "Vecino " + sess.id.slice(1));
-      }
-      ws.send(JSON.stringify({ t: "welcome", id: sess.id, token: sess.token, seed }));
+    if (m.t === "hello" && !sess && !helloing) {
+      helloing = true;
+      const key = checkToken(m.token);
+      if (!key) { ws.send(JSON.stringify({ t: "auth", reason: "Vuelve a iniciar sesión" })); ws.close(); return; }
+      hello(ws, key, !!m.newChar).then(s => { sess = s; }).catch(e => { console.error(e); ws.close(); });
       return;
     }
     if (m.t === "ping") { ws.send(JSON.stringify({ t: "pong", c: m.c })); return; }
     if (!sess) return;
-    if (m.t === "act" && m.a && typeof m.a.type === "string") dispatch(world, sess.id, m.a);
-    else if (m.t === "restart") {
-      const name = world.players[sess.id]?.name;
+    if (m.t === "act" && m.a && typeof m.a.type === "string") {
+      dispatch(world, sess.id, m.a);
+      const p = world.players[sess.id];
+      if (p) p.name = sess.user;      // el nombre es el de la cuenta
+    } else if (m.t === "restart") {
+      const look = world.players[sess.id]?.look;
       delete world.players[sess.id];
       sess.cache = new Map();
-      spawn(sess, name);
+      const p = spawn(sess, null);
+      if (look) p.look = look;
+      save(sess);
     }
   });
 
@@ -120,12 +143,35 @@ wss.on("connection", ws => {
     sess.ws = null;
     const p = world.players[sess.id];
     if (p) { p.prevStatus = p.status; p.status = "offline"; p.move = { dx: 0, dy: 0 }; }   // la simulación ignora a los "offline"
+    save(sess);
   });
 });
 
+// Entrar con una cuenta: recupera el personaje que está en el barrio, el guardado o uno nuevo.
+// Solo puede haber una conexión por cuenta: entrar desde otro sitio echa a la anterior.
+async function hello(ws, key, newChar) {
+  const acc = await getAccount(key);
+  if (ws.readyState !== 1) return null;          // se fue mientras buscábamos la cuenta
+  if (!acc) { ws.send(JSON.stringify({ t: "auth", reason: "La cuenta no existe" })); ws.close(); return null; }
+  let sess = sessions.get(key);
+  if (sess && sess.ws) { sess.ws.send(JSON.stringify({ t: "kicked", reason: "Has entrado con tu cuenta desde otro sitio" })); sess.ws.close(); }
+  if (!sess) {
+    if (onlineCount() >= MAX_PLAYERS) { ws.send(JSON.stringify({ t: "full", reason: "El barrio está lleno" })); ws.close(); return null; }
+    sess = { key, id: "u:" + key, user: acc.user, ws: null, offlineT: 0, cache: new Map() };
+    sessions.set(key, sess);
+  }
+  sess.ws = ws; sess.offlineT = 0; sess.cache = new Map();
+  let p = world.players[sess.id];
+  if (p && newChar) { delete world.players[sess.id]; p = null; }
+  if (p) { if (p.status === "offline") p.status = p.prevStatus || "playing"; }
+  else { p = spawn(sess, newChar ? null : acc.player); save(sess); }
+  ws.send(JSON.stringify({ t: "welcome", id: sess.id, seed }));
+  return sess;
+}
+
 /* ---------- Bucle ---------- */
 const DT = 1 / TICK_HZ;
-let snapAcc = 0;
+let snapAcc = 0, saveAcc = 0;
 setInterval(() => {
   tick(world, DT);
   snapAcc += DT;
@@ -144,6 +190,12 @@ setInterval(() => {
     if (s.ws) continue;
     s.offlineT += DT;
     if (s.offlineT > KEEP_OFFLINE_S) { delete world.players[s.id]; sessions.delete(token); }
+  }
+  // Guardado periódico de quien está jugando
+  saveAcc += DT;
+  if (saveAcc >= SAVE_EVERY_S) {
+    saveAcc = 0;
+    for (const s of sessions.values()) if (s.ws) save(s);
   }
 }, 1000 / TICK_HZ);
 

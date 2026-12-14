@@ -237,14 +237,36 @@ export function drawIcon(ctx, m, x, y, r, t, hot = false) {
   ctx.restore();
 }
 
-// Tú: una flecha que mira hacia donde andas, con un halo que late
+// Tú: un círculo con una flecha de navegación que mira hacia donde andas
+// (el giro se suaviza para que no salte de golpe al cambiar de dirección)
+let meAng = null;
 export function drawMe(ctx, x, y, fx, fy, r, t) {
+  if (fx || fy) {
+    const target = Math.atan2(fy || 0, fx || 0);
+    if (meAng === null) meAng = target;
+    let d = target - meAng;
+    d = Math.atan2(Math.sin(d), Math.cos(d));   // por el camino corto
+    meAng += Math.abs(d) < 0.01 ? d : d * 0.3;
+  }
+  const a = meAng ?? Math.PI / 2;
+  x = Math.round(x); y = Math.round(y);
   ctx.save();
-  ctx.fillStyle = `rgba(31,214,196,${0.18 + 0.12 * Math.sin(t * 4)})`;
-  ctx.beginPath(); ctx.arc(x, y, r * (2 + 0.4 * Math.sin(t * 4)), 0, Math.PI * 2); ctx.fill();
-  ctx.translate(x, y); ctx.rotate(Math.atan2(fy || 1, fx || 0) - Math.PI / 2);
-  ctx.beginPath(); ctx.moveTo(0, r * 1.4); ctx.lineTo(r, -r * 0.9); ctx.lineTo(0, -r * 0.4); ctx.lineTo(-r, -r * 0.9); ctx.closePath();
-  ctx.fillStyle = "#1fd6c4"; ctx.fill(); ctx.lineWidth = Math.max(1.5, r * 0.25); ctx.strokeStyle = "#fff"; ctx.stroke();
+  // halo suave
+  ctx.fillStyle = `rgba(31,214,196,${0.16 + 0.08 * Math.sin(t * 3)})`;
+  ctx.beginPath(); ctx.arc(x, y, r * 2.1, 0, Math.PI * 2); ctx.fill();
+  // cono de vista hacia donde miras
+  const cone = ctx.createRadialGradient(x, y, r, x, y, r * 3.4);
+  cone.addColorStop(0, "rgba(31,214,196,.45)"); cone.addColorStop(1, "rgba(31,214,196,0)");
+  ctx.fillStyle = cone;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 3.4, a - 0.5, a + 0.5); ctx.closePath(); ctx.fill();
+  // cuerpo
+  ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.arc(x + 1, y + 1.5, r * 1.15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, r * 1.15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#14b8a8"; ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.fill();
+  // flecha recta y simétrica
+  ctx.translate(x, y); ctx.rotate(a);
+  ctx.beginPath(); ctx.moveTo(r * 0.62, 0); ctx.lineTo(-r * 0.42, -r * 0.48); ctx.lineTo(-r * 0.2, 0); ctx.lineTo(-r * 0.42, r * 0.48); ctx.closePath();
+  ctx.fillStyle = "#fff"; ctx.lineJoin = "round"; ctx.fill();
   ctx.restore();
 }
 

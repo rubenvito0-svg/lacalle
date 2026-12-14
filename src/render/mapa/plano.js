@@ -119,9 +119,9 @@ export function planoImage(mode) {
   if (night) {
     g.globalCompositeOperation = "lighter";
     for (const L of LAMPS) {
-      const cx = L.x * S, cy = L.y * S, r = S * 2.4;
+      const cx = L.x * S, cy = L.y * S, r = S * 1.6;
       const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-      gr.addColorStop(0, "rgba(255,190,100,.38)"); gr.addColorStop(1, "rgba(255,190,100,0)");
+      gr.addColorStop(0, "rgba(255,190,100,.26)"); gr.addColorStop(0.5, "rgba(255,190,100,.1)"); gr.addColorStop(1, "rgba(255,190,100,0)");
       g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
     g.globalCompositeOperation = "source-over";

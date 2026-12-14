@@ -4,7 +4,7 @@
    Mapa grande (M): plano del barrio con estilo de plano antiguo de
    València enmarcado en azulejos. Rueda = zoom, arrastrar = moverse,
    clic = marcar destino (con ruta), clic derecho = quitarlo,
-   C = centrar en ti, F = ver todo, +/- = zoom. La leyenda se puede
+   C = centrar en ti, T = ver todo, +/- = zoom. La leyenda se puede
    tocar para ocultar o mostrar cada tipo de icono.
    Minimapa: redondo, con la ruta, los iconos cercanos, el sol o la luna
    dando la vuelta al anillo y la patrulla cuando la tienes encima.
@@ -100,7 +100,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     if (e.code === "Equal" || e.code === "NumpadAdd" || e.key === "+") zoomAt(vp && vp.x + vp.w / 2, vp && vp.y + vp.h / 2, 1.4);
     else if (e.code === "Minus" || e.code === "NumpadSubtract" || e.key === "-") zoomAt(vp && vp.x + vp.w / 2, vp && vp.y + vp.h / 2, 1 / 1.4);
     else if (e.code === "KeyC") { follow = true; cam.ts = Math.max(cam.ts, 9); }
-    else if (e.code === "KeyF") { cam.ts = fitScale(); cam.cx = COLS / 2; cam.cy = ROWS / 2; follow = false; }
+    else if (e.code === "KeyT" || e.code === "Digit0") { cam.ts = fitScale(); cam.cx = COLS / 2; cam.cy = ROWS / 2; follow = false; }
     else if (e.code === "Delete" || e.code === "Backspace" || e.code === "KeyX") { dest = null; route = null; }
   });
   let follow = false;   // centrar la cámara en el jugador (al abrir y con C)
@@ -186,7 +186,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     }
     f.globalCompositeOperation = "source-in";
     f.fillStyle = fogPat; f.fillRect(0, 0, w, h);
-    g.globalAlpha = 0.94; g.drawImage(fogLayer, x, y); g.globalAlpha = 1;
+    g.globalAlpha = 0.97; g.drawImage(fogLayer, x, y); g.globalAlpha = 1;
   }
 
   function haloText(g, text, x, y, night, fill) {
@@ -236,7 +236,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
       drawIcon(ctx, m, sx, sy, 4.2, time);
     }
     if (dest) { const [sx, sy] = toS(dest.x / T, dest.y / T); if (Math.hypot(sx - cx, sy - cy) < R) drawPin(ctx, sx, sy, 4, time); }
-    drawMe(ctx, cx, cy, p.fx, p.fy, 5, time);
+    drawMe(ctx, cx, cy, p.fx, p.fy, 5.5, time);
     // viñeta suave en el borde
     const vg = ctx.createRadialGradient(cx, cy, R * 0.7, cx, cy, R);
     vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, night > 0.5 ? "rgba(0,0,20,.45)" : "rgba(90,60,30,.25)");
@@ -470,8 +470,8 @@ export function createMapUI(canvas, { top = 0 } = {}) {
       drawPin(ctx, x, y, clamp(s * 0.55, 5, 9), time);
     }
     const [px, py] = toS(me.x / T, me.y / T);
-    drawMe(ctx, px, py, p.fx, p.fy, clamp(s * 0.6, 5, 9), time);
-    if (s >= 7) { ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top"; haloText(ctx, p.name || "Tú", px, py + 12, night, "#0f8a7e"); }
+    drawMe(ctx, px, py, p.fx, p.fy, 7, time);
+    if (s >= 7) { ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top"; haloText(ctx, p.name || "Tú", px, py + 13, night, "#0f8a7e"); }
     ctx.restore();
 
     // Marco de azulejos
@@ -527,7 +527,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
 
     // Ayuda y destino
     ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const help = "Rueda: zoom · Arrastra: mover · Clic: ir aquí · Clic dcho/X: quitar destino · C: centrar · F: ver todo · M: cerrar";
+    const help = "Rueda: zoom · Arrastra: mover · Clic: ir aquí · Clic dcho/X: quitar destino · C: centrar · T: ver todo · M: cerrar";
     const hw = ctx.measureText(help).width + 20, hx = area.x + area.w / 2;
     ctx.fillStyle = "rgba(20,17,14,.85)"; ctx.beginPath(); ctx.roundRect(hx - hw / 2, frame.y + frame.h - 11, hw, 18, 9); ctx.fill();
     ctx.fillStyle = "#f2e6c9"; ctx.fillText(help, hx, frame.y + frame.h - 2);
@@ -556,7 +556,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
       if (l2) { ctx.fillStyle = "#d8ccb0"; ctx.fillText(l2, tx + 10, ty + 22); }
       ctx.fillStyle = "#8fa0c0"; ctx.fillText(l3, tx + 10, ty + h - 16);
     }
-    if (toast) {
+    if (toast && !toast.text.startsWith("Destino")) {   // el destino ya sale arriba
       ctx.globalAlpha = clamp(2.6 - toast.t, 0, 1);
       ctx.font = "bold 14px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const w = ctx.measureText(toast.text).width + 30;

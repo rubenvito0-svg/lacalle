@@ -13,7 +13,8 @@ export const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stash
 // temporizadores internos de la simulación que ningún render lee.
 // Si un render empieza a usar alguno de estos, quítalo de aquí.
 const SERVER_ONLY = new Set(["path", "street", "idx", "step", "speed", "wait", "blockedT", "saidSorry",
-  "robbedCd", "saleCd", "honkCd", "stopT", "v", "hold", "timer", "restock"]);
+  "robbedCd", "saleCd", "honkCd", "stopT", "v", "hold", "timer", "restock",
+  "meetCd", "fleeAt", "fought"]);
 const round = v => typeof v === "number" ? Math.round(v * 10) / 10 : v;
 
 // Radio de interés (px del mundo). La vista son 960×720, con margen.
@@ -44,6 +45,7 @@ function diff(e, prev) {
 const publicPlayer = q => ({
   id: q.id, name: q.name, look: q.look, area: q.area, x: q.x, y: q.y, fx: q.fx, fy: q.fy,
   move: q.move, status: q.status, dialog: q.dialog ? { speaker: q.dialog.speaker } : null,
+  act: q.act || null, say: q.say || null, hp: q.hp == null ? null : Math.round(q.hp),   // peleas y bocadillos (sim/brawl.js)
 });
 
 export function buildSnapshot(world, pid, cache) {

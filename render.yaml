@@ -9,3 +9,8 @@ services:
     buildCommand: npm install
     startCommand: node index.js
     healthCheckPath: /salud
+    envVars:
+      - key: SESSION_SECRET      # firma las sesiones; Render la inventa sola
+        generateValue: true
+      - key: DATABASE_URL        # cadena de conexión de Neon (Postgres): se pega a mano en Render
+        sync: false

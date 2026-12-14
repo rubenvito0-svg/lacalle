@@ -6,5 +6,5 @@
   "description": "Servidor online de La Calle: ejecuta src/sim y reparte el estado por WebSocket",
   "scripts": { "start": "node index.js" },
   "engines": { "node": ">=20" },
-  "dependencies": { "ws": "^8.18.0" }
+  "dependencies": { "pg": "^8.13.0", "ws": "^8.18.0" }
 }

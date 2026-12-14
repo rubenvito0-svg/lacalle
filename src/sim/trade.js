@@ -13,6 +13,7 @@ import { npcById, addFloat } from "./world.js";
 import { invTotal, addHeat, checkGoal, buyPrice, sellPrice, playerZone } from "./player.js";
 import { crimeCheck, caught } from "./police.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
+import { missionSafeSale } from "./missions.js";
 import { random } from "./random.js";
 import { dealMult, riskCut, addSale, loyalty, loyaltyLabel, isAngry, canHaggle, tryHaggle,
          debtOf, canCredit, ordersFor, deliverOrder, relOf, cutSold } from "./deals.js";
@@ -188,7 +189,8 @@ export const TRADE_OPTIONS = {
     }
     // Cliente de calle: puede ser un secreta (más en zonas vigiladas y con mercancía gorda)
     // (un cliente de confianza casi seguro que no es un secreta)
-    const risk = VIS[playerZone(p).vis].undercover * (it.sev >= 2 ? 1.4 : 1) * riskCut(p, n.id);
+    // (durante la primera venta del tutorial no hay secretas: ver sim/missions.js)
+    const risk = missionSafeSale(p) ? 0 : VIS[playerZone(p).vis].undercover * (it.sev >= 2 ? 1.4 : 1) * riskCut(p, n.id);
     if (random(world) < risk) { caught(world, p, true); return; }
     const complained = cutSold(world, p, item, n.id);
     p.money += unit; p.inv[item]--; n.stock--; n.restock = b.restock;

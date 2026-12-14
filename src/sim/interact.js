@@ -12,8 +12,10 @@ import { talkLocal, talkHustleSpot } from "./hustle.js";
 import { enterBuilding, leaveBuilding } from "./areas.js";
 import { policeSees, startCacheo } from "./police.js";
 import { talkHome } from "./properties.js";
+import { missionInteract } from "./missions.js";
 
 export function interact(world, p, n) {
+  if (missionInteract(world, p, n)) return;   // misiones de introducción (sim/missions.js)
   if (n.kind === "door") return useDoor(world, p, n);
   if (n.kind === "exit") return leaveBuilding(world, p);
   if (n.kind === "stash") return talkStash(world, p, n);
