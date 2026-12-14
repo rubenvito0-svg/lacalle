@@ -34,7 +34,7 @@ const POR_NOMBRE = {
   golpe: (m, p) => fx.golpe(m, p), puñetazo: (m, p) => fx.golpe(m, p, 1.2), aire: fx.aire, caida: fx.caida,
   insulto: (m, p) => fx.insulto(m, p), grito: (m, p) => fx.grito(m, p), saludo: (m, p) => fx.saludo(m, p), risa: fx.risa,
   bocina: (m, p) => fx.bocina(m, p), sirena: fx.aviso, petardo: (m, p) => fx.petardo(m, p), traca: (m, p) => fx.petardo(m, p, true),
-  ladrido: (m, p) => fx.ladrido(m, p), persiana: fx.persiana, vasos: fx.vasos, campana: (m, p) => fx.campana(m, p),
+  ladrido: (m, p) => fx.ladrido(m, p), moto: m => fx.moto(m, 0.6), paloma: fx.paloma, gaviota: fx.gaviota, persiana: fx.persiana, vasos: fx.vasos, campana: (m, p) => fx.campana(m, p),
 };
 
 export function createSonido(stage) {
@@ -44,7 +44,7 @@ export function createSonido(stage) {
 
   /* ---------- Indicador de volumen (esquina) ---------- */
   const tag = document.createElement("div");
-  tag.style.cssText = "position:absolute;right:14px;bottom:14px;padding:6px 12px;border-radius:8px;background:rgba(0,0,0,.6);" +
+  tag.style.cssText = "position:absolute;left:50%;top:104px;transform:translateX(-50%);padding:6px 12px;border-radius:8px;background:rgba(0,0,0,.6);" +
     "color:#fff;font:600 14px system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .4s;z-index:20";
   (stage || document.body).appendChild(tag);
   let tagT = 0;

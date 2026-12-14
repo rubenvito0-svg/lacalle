@@ -18,7 +18,7 @@ Al usar módulos JavaScript ya no funciona abriendo `index.html` con doble clic.
 
 Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir opciones,
 **M** para el mapa completo del barrio, **V** para cambiar entre vista 3D (por defecto) y 2D,
-R para reiniciar.
+R para reiniciar, **N** para silenciar el sonido y **− / +** para el volumen.
 
 El barrio mide 160 × 120 casillas. El trazado (calles, avenidas, plazas, mercado, jardín,
 solares y el núcleo original) está escrito a mano en `src/data/district.js`; las manzanas
@@ -42,6 +42,55 @@ siguiendo coches y peatones de un mundo de mentira, música callejera y dos opci
 
 La música (`src/menu/music.js`) es original y sale entera de código con WebAudio (boom-bap sobre la
 cadencia andaluza, sin archivos ni derechos de nadie). N la silencia; la preferencia se recuerda.
+
+## Misiones de introducción
+
+Al crear personaje, la **Iaia Reme** (en su silla de la plaza, al lado de donde empiezas; ex-contrabandista
+del Port con mucha guasa) te enseña el barrio con 10 misiones cortas. Algunas las da otro conocido:
+Rafa (regatear), Nacho (escondites) y Kiko (pelear).
+
+1. Benvingut al barri: moverse, hablar (E) y abrir el mapa (M)
+2. El primer pellizco: comprarle al Rata (la Reme te adelanta 10 €)
+3. A colocar el género: vender (la primera venta del tutorial no tiene secretas)
+4. Regatear es un arte: Rafa te da una cadenita para que se la vendas regateando
+5. Dedos de seda: mangar en una tienda
+6. Un sitio pa' guardar: dejar algo en un escondite
+7. El calor y la Local: meterse en un portal o local
+8. Mano dura: un puñetazo al aire (Espacio)
+9. Quan cau la nit: esperar a la noche
+10. Un sostre propi: mirar un cartel de SE VENDE (premio final: 50 € y +2 de reputación)
+
+Se pueden saltar hablando con la Reme ("Paso, ya me conozco el barri") y retomar luego hablando con ella.
+Arriba a la izquierda sale el recuadro de la misión; el objetivo se marca con "!" encima, la estrella del
+minimapa/mapa y la flecha, igual que los encargos de Lola.
+
+- Datos (textos, pasos, recompensas): `src/data/missions.js`. Lógica: `src/sim/missions.js`. Recuadro: tarjeta de misión en `src/render/hud.js` (`missionPanel.js` queda como alternativa).
+- Estado en `player.mission` (se guarda con la partida y en online viaja con el jugador y en su cuenta).
+- Ganchos: `interact.js` (hablar), `actions.js` (opciones elegidas, puñetazo y acción `{ type: "seen", what: "map" }`
+  que manda `input.js` al abrir el mapa), `update.js` (andar, entrar, la noche) y `trade.js` (venta segura).
+- Las partidas guardadas de antes no tienen misiones (no se les fuerzan).
+
+## Sonido ambiente y pasos
+
+Todo el sonido de la partida sale de código con WebAudio (`src/audio/`), como la música del menú:
+no hay grabaciones ni derechos de nadie. Solo lee el mundo, así que suena igual en local y en online.
+
+- **Ambiente según el sitio y la hora** (`audio/ambiente.js`): rumor de ciudad, siseo de las avenidas,
+  murmullo de gente (más cuanta más gente hay cerca; de noche aguantan los bares y las terrazas), los
+  motores de los coches cercanos cada uno en su sitio, motos y ciclomotores que pasan, bocinas, perros a lo
+  lejos (más de noche y en barrios obreros), palomas en las plazas, pájaros por la mañana, gaviotas y barcos
+  en El Port, petardos y tracas, persianas al abrir y cerrar las tiendas, vasos y risas en las terrazas,
+  pregones en el Mercat por la mañana, la guitarra del músico callejero, grillos de noche en el jardín y las
+  campanas de Sant Roc (un toque cada hora y repique a las 12 y a las 19). Dentro de un local la calle se oye
+  ahogada; en tu casa, el zumbido de la nevera.
+- **Pasos del jugador** según el suelo: baldosa, asfalto, tierra, hierba, madera (casa) o suelo de local.
+- **Peleas** (`sim/brawl.js`): golpes (`act.hurtAt`), puñetazos al aire, caídas y voces sin palabras para
+  insultos, saludos y gritos (`say.mood`). También suenan "¡Piii!", "¡Alto! ¡Policía!", "¡Al ladrón!" y "¡Agua!".
+- Desde la simulación se puede pedir un sonido con `world.events.push({ type: "sound", name, x, y, area })`
+  (nombres en `POR_NOMBRE` de `audio/index.js`: golpe, caida, insulto, grito, bocina, petardo, traca, ladrido...).
+- **Teclas en partida**: N silencia o activa el sonido; − y + bajan y suben el volumen (se recuerda). En el menú,
+  N sigue silenciando la música.
+- Para probar desde la consola: `calle.sonido.play("traca")`.
 
 ## Economía
 
@@ -153,6 +202,23 @@ devuelven. Consecuencias: calor (más cuantos más testigos), detención y multa
 reputación (+1 o +2 si ganas una pelea justa, −1 o −2 si pegas a quien no se defiende), los contactos
 a los que pegas no te venden durante un buen rato, y si te dan una paliza pierdes parte del dinero.
 
+## Interfaz ("neón de barrio")
+
+La interfaz de partida sigue el estilo del menú de inicio: Bungee con degradado naranja-rosa, firmas en
+Permanent Marker turquesa y paneles oscuros inclinados. Está en `src/render/hud.js` (lo llama `overlay.js`)
+y ya no hay barra superior (`HUD_H = 0`): todo flota sobre el barrio.
+
+- **Ficha** (arriba a la izquierda): nombre, dinero que cuenta hacia el valor nuevo y salta al cambiar,
+  reputación y calor por tramos con la marca del cacheo (parpadea si te pueden cachear).
+- **Reloj** (arriba en el centro): hora, arco del sol o la luna, día, visibilidad y patrulla.
+- **En marcha** (izquierda): misión, encargo, pedidos, deudas y manta, cada uno con su barra de tiempo.
+- **Mochila** (abajo a la izquierda): un hueco por unidad con su icono dibujado; sube si hay diálogo.
+- **Avisos** (derecha, bajo el minimapa) y **carteles** grandes (nuevo día, cae la noche, nuevo rango).
+  Salen de comparar el jugador entre fotogramas, así que funcionan igual en local y en online.
+- **Diálogo**: etiqueta con el nombre, texto letra a letra y opciones 1-6 en rejilla (se iluminan con el ratón).
+- Bordes de la pantalla en rojo con calor alto, y rojo/azul si la patrulla te ve.
+- La pantalla de cuenta (`src/net/login.js`) usa el mismo estilo.
+
 ## Estructura
 
 ```
@@ -182,7 +248,8 @@ src/
     random.js        azar con semilla guardada en world.rng
     clock.js         hora del día, luz del sol y número de día (a partir de world.time)
   render/            dibuja el mundo; solo lee "world"
-    overlay.js       HUD, diálogos y etiquetas (común a 2D y 3D)
+    overlay.js       etiquetas sobre el mundo; llama a hud.js (común a 2D y 3D)
+    hud.js           HUD "neón de barrio": ficha, reloj, misión, mochila, avisos y diálogo
     canvas2d.js      vista 2D plana con cámara que sigue al jugador
     three3d.js       vista 3D cenital inclinada (Three.js), montada por trozos
     mapLayer.js      dibujo de una región del mapa (2D completo o solo suelo para el 3D)
@@ -190,6 +257,7 @@ src/
     mapa/            minimapa redondo y mapa completo (M): plano, niebla, iconos y ruta
   input/             teclado/ratón → acciones
   menu/              pantalla de inicio, música y partida guardada
+  audio/             sonido ambiente, pasos y peleas (WebAudio, sin archivos)
   main.js            bucle: entrada → acciones → tick → eventos → render
 ```
 
@@ -219,6 +287,10 @@ Los navegadores solo mandan acciones y dibujan lo que reciben (`src/net/client.j
   personaje te espera 10 minutos (el navegador guarda una ficha en `localStorage`).
 - De momento la partida vive en memoria: si el servidor se reinicia o se duerme, el barrio empieza de cero.
 - Alojamiento: `render.yaml` define el servicio gratuito `lacalle` en Render.
+- Actualizaciones: cada push a `main` en GitHub hace que Render publique la versión nueva. Al apagarse,
+  el servidor viejo avisa a los jugadores (animación "El barrio se renueva", `src/net/update.js`), guarda
+  a todos y, cuando el nuevo contesta con otra versión (`RENDER_GIT_COMMIT`), la página se recarga sola
+  y vuelve a la partida sin pasar por el menú.
 - Cuentas: para jugar online hay que crear usuario y contraseña (`src/net/login.js`, `server/accounts.js`).
   Una cuenta = un personaje; si entras con la misma cuenta desde otro sitio, la sesión anterior se cierra.
   Se limitan las cuentas nuevas por conexión (3 al día) y los intentos de entrar.

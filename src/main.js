@@ -17,6 +17,7 @@ import { createRenderer2D } from "./render/canvas2d.js";
 import { createInput } from "./input/input.js";
 import { connectOnline } from "./net/client.js";
 import { showLogin, showNotice } from "./net/login.js";
+import { showUpdating, finishUpdate, takeAutoEnter, showArrival } from "./net/update.js";
 import { createMenu } from "./menu/menu.js";
 import { saveGame, loadGame, deleteSave } from "./menu/save.js";
 import { createSonido } from "./audio/index.js";
@@ -34,6 +35,7 @@ function connect(newChar) {
   net = connectOnline({
     newChar,
     token: account.token,
+    onUpdate: st => st === "ready" ? finishUpdate(stage) : showUpdating(stage),   // versión nueva publicada
     url: params.get("online") || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
     onStatus: (st, why) => {
       console.log("[online]", st, why || "");
@@ -185,7 +187,15 @@ const openMenu = online => createMenu({
   onStart,
 }).open();
 // Online: primero la cuenta (usuario y contraseña), luego el menú
-if (ONLINE) showLogin(stage).then(acc => { account = acc; openMenu({ hasChar: acc.hasChar, name: acc.user }); });
+if (ONLINE) {
+  // Si la página se ha recargado por una actualización, se vuelve directo a la partida
+  const auto = takeAutoEnter();
+  showLogin(stage, { auto }).then(acc => {
+    account = acc;
+    if (auto && acc.hasChar) { onStart({ mode: "continue" }); showArrival(stage); }
+    else openMenu({ hasChar: acc.hasChar, name: acc.user });
+  });
+}
 else openMenu(null);
 
 // Guardado automático (solo en local): cada 15 s, al cambiar de pestaña y al cerrar

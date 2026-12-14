@@ -19,16 +19,22 @@ export function createMotor() {
 
   // Volumen general → compresor (que nada pegue un pepinazo) → altavoces
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+  comp.threshold.value = -14; comp.ratio.value = 8; comp.attack.value = 0.002; comp.release.value = 0.25;
+  // red de seguridad: una saturación suave en vez de un corte digital si algo pega muy fuerte
+  const limit = ctx.createWaveShaper(), lc = new Float32Array(2048);
+  for (let i = 0; i < lc.length; i++) { const x = i / 1023.5 - 1; lc[i] = Math.abs(x) < 0.5 ? x : Math.sign(x) * (0.5 + 0.45 * Math.tanh((Math.abs(x) - 0.5) / 0.45)); }
+  limit.curve = lc;
   const master = ctx.createGain();
   master.gain.value = 0;
-  master.connect(comp); comp.connect(ctx.destination);
+  const makeup = ctx.createGain(); makeup.gain.value = 1.5;
+  master.connect(makeup); makeup.connect(comp); comp.connect(limit); limit.connect(ctx.destination);
 
   // Fuera: pasa por un filtro que se cierra cuando estás dentro de un local
   const outBus = ctx.createGain();
+  const outHP = ctx.createBiquadFilter(); outHP.type = "highpass"; outHP.frequency.value = 38;   // fuera el retumbe que no aporta
   const outLP = ctx.createBiquadFilter(); outLP.type = "lowpass"; outLP.frequency.value = 18000; outLP.Q.value = 0.5;
   const outGain = ctx.createGain();
-  outBus.connect(outLP); outLP.connect(outGain); outGain.connect(master);
+  outBus.connect(outHP); outHP.connect(outLP); outLP.connect(outGain); outGain.connect(master);
   // Dentro / cerca: pasos, el local en el que estás
   const inBus = ctx.createGain();
   inBus.connect(master);
@@ -83,7 +89,7 @@ export function createMotor() {
     const edge = clamp((range - d) / (range * 0.25), 0, 1);   // se apaga suave al llegar al límite
     return {
       d,
-      gain: edge / (1 + Math.pow(d / ref, 2)),
+      gain: edge / (1 + d / ref),          // ~ −6 dB cada vez que se dobla la distancia
       pan: clamp(dx / 14, -1, 1) * 0.85,
       cutoff: clamp(16000 * Math.pow(0.5, d / 9), 650, 16000),
       wet: clamp(0.08 + d / 30, 0.08, 0.75),

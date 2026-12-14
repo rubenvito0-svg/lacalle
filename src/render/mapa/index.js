@@ -294,7 +294,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     const z = playerZone(p);
     const vis = VIS[z.vis] || VIS.media;
     pill(`${z.name}${z.district && !z.inside ? " · " + z.district : ""}`, cx, cy + R + 16, null, vis.color);
-    if (police) { ctx.font = "bold 11px system-ui, sans-serif"; pill("¡PATRULLA CERCA!", cx, cy - R - 24, flash); }
+    if (police) { ctx.font = "bold 11px system-ui, sans-serif"; pill("¡PATRULLA CERCA!", cx, cy - R + 20, flash); }
     if (toast) {
       ctx.globalAlpha = clamp(2.6 - toast.t, 0, 1);
       pill(toast.text, cx, cy - R * 0.45, "#1f4e9c");

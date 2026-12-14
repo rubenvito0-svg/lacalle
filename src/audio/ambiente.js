@@ -121,7 +121,8 @@ export function createAmbiente(m) {
     trem.connect(tremG); tremG.connect(am.gain); off.connect(am.gain);
     ritmo.connect(ritmoG); ritmoG.connect(am2.gain); off2.connect(am2.gain);
     const pan = ctx.createStereoPanner(); pan.pan.value = p;
-    o.connect(am); am.connect(am2); am2.connect(pan); pan.connect(grillos);
+    const suave = filt("bandpass", f, 4);          // quita los chasquidos de los cortes
+    o.connect(am); am.connect(am2); am2.connect(suave); suave.connect(pan); pan.connect(grillos);
     for (const n of [o, trem, ritmo, off, off2]) n.start();
   }
   grillos.connect(m.outBus);
@@ -198,7 +199,7 @@ export function createAmbiente(m) {
     const now = ctx.currentTime;
 
     /* ---- Capas ---- */
-    set(rumor.gain, (0.05 + 0.07 * tr) * (fuera ? 1 : 0.8));
+    set(rumor.gain, (0.025 + 0.06 * tr) * (fuera ? 1 : 0.8));
     set(avenida.gain, fuera ? 0.32 * tr / (1 + (S.avenida / 5) ** 2) : 0.05 * tr);
 
     // Murmullo: cuánta gente hay cerca, con la animación de la hora; bares y terrazas
@@ -247,11 +248,11 @@ export function createAmbiente(m) {
       const k = top.find(k => k.c.id === v.car);
       if (!k) { v.car = null; set(v.g.gain, 0, 0.15); continue; }
       const c = k.c, vel = clamp((c.v ?? c.speed ?? 60) / 100, 0, 1.2);
-      const base = c.model === "bus" ? 27 : c.model === "van" ? 33 : 38;
-      set(v.o.frequency, base + vel * 34, 0.15);
+      const base = c.model === "bus" ? 38 : c.model === "van" ? 44 : 50;
+      set(v.o.frequency, base + vel * 40, 0.15);
       set(v.lp.frequency, 260 + vel * 420, 0.15);
       set(v.rueda.gain, vel * 0.35, 0.15);
-      set(v.g.gain, k.s.gain * (0.1 + 0.2 * vel) * (c.model === "bus" ? 1.5 : c.model === "van" ? 1.15 : 1), 0.1);
+      set(v.g.gain, k.s.gain * (0.06 + 0.14 * vel) * (c.model === "bus" ? 1.5 : c.model === "van" ? 1.15 : 1), 0.1);
       set(v.pan.pan, k.s.pan, 0.1);
     }
 

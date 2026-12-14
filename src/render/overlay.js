@@ -24,10 +24,10 @@ import { sameArea, interiorOf, streetPos, areaOfEntity } from "../sim/areas.js";
 import { roundRect, wrapText } from "./util.js";
 import { homeLabel, homeLabelColor } from "./homeSigns.js";
 import { createMapUI } from "./mapa/index.js";
+import { createHUD, DISPLAY, keycap } from "./hud.js";
 import { missionTarget } from "../sim/missions.js";
-import { drawMissionPanel } from "./missionPanel.js";
 
-export const HUD_H = 80;   // alto de la barra superior de interfaz
+export const HUD_H = 0;    // ya no hay barra superior: el HUD flota sobre el mundo (render/hud.js)
 
 // ¿Qué icono lleva cada NPC encima para este jugador? ($ = encargo, € = compraventa)
 export function npcIcon(n, target, p) {
@@ -72,7 +72,8 @@ export function createOverlay(canvas) {
   const ctx = canvas.getContext("2d");
   let floats = [];       // textos flotantes (solo visuales, no son estado del juego)
   let time = 0;          // reloj de animación
-  let optRects = [];     // dónde están los botones del diálogo (para el clic)
+  let lastDt = 0;
+  const hud = createHUD(canvas);   // dinero, calor, reloj, misión, mochila, avisos y diálogo: ver render/hud.js
   const map = createMapUI(canvas, { top: HUD_H });   // minimapa y mapa completo (tecla M): ver render/mapa/
 
   function drawBubble(x, y, text, bg, fg) {
@@ -181,7 +182,11 @@ export function createOverlay(canvas) {
     if (near && !p.dialog && p.status === "playing") {
       const hasIcon = near.kind === "npc" && npcIcon(near, target, p);
       const h = view.head(near);
-      drawBubble(h.x, h.y - (hasIcon ? 22 : 2), "E", "#ffffff", "#111");
+      // tecla "E" que late un poco, como en el HUD
+      const by = h.y - (hasIcon ? 30 : 12) + Math.sin(time * 5) * 1.5;
+      ctx.save(); ctx.shadowColor = "#ffb347"; ctx.shadowBlur = 10;
+      keycap(ctx, h.x - 11, by, "E", { h: 22, color: "#1b0f14", bg: "#ffe08a" });
+      ctx.restore();
       // qué hay detrás de la puerta (o cómo se sale)
       if (near.kind === "door" || near.kind === "exit") {
         const f = view.foot(near);
@@ -195,186 +200,27 @@ export function createOverlay(canvas) {
     drawSpeech(world, p, view);
 
     // Textos flotantes (solo los de tu zona)
-    ctx.font = "bold 14px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    // (salen con un pequeño rebote y se desvanecen subiendo, con contorno como el HUD)
+    ctx.font = `15px ${DISPLAY}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     const myArea = areaOfEntity(p);
     for (const f of floats) {
       if (f.area !== myArea) continue;
       const s = view.point(f.x, f.y);
       const y = s.y - f.rise;
-      ctx.globalAlpha = Math.max(0, 1 - f.t / f.life);
-      ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillText(f.text, s.x + 1, y + 1);
-      ctx.fillStyle = f.color; ctx.fillText(f.text, s.x, y);
+      const pop = f.t < 0.25 ? 0.6 + 0.6 * f.t / 0.25 : 1 + 0.2 * Math.max(0, 1 - (f.t - 0.25) / 0.2);
+      ctx.globalAlpha = Math.max(0, Math.min(1, (f.life - f.t) / 0.6));
+      ctx.save(); ctx.translate(s.x, y); ctx.scale(pop, pop);
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(20,10,16,.85)"; ctx.strokeText(f.text, 0, 0);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, 0, 0);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
     ctx.restore();
   }
 
-  /* ---------- HUD ---------- */
-  function drawHUD(world, p) {
-    ctx.fillStyle = "#1e1b18"; ctx.fillRect(0, 0, canvas.width, HUD_H);
-    ctx.fillStyle = "#332e28"; ctx.fillRect(0, HUD_H - 2, canvas.width, 2);
-    ctx.textBaseline = "middle";
-
-    // --- Línea 1: estadísticas, calor y objetivo
-    let x = 14;
-    const stat = (label, value, color, y = 16) => {
-      ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e"; ctx.textAlign = "left";
-      ctx.fillText(label, x, y); x += ctx.measureText(label).width + 6;
-      ctx.font = "bold 15px system-ui, sans-serif"; ctx.fillStyle = color;
-      ctx.fillText(value, x, y); x += ctx.measureText(value).width + 20;
-    };
-    stat("Dinero", `${p.money} €`, "#ffd34d");
-    stat("Reputación", `${p.rep} · ${repTitle(p)}`, "#c3a9ff");
-    stat("Encargos", `${p.jobsDone}`, "#7fe08a");
-
-    ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e"; ctx.fillText("Calor", x, 16);
-    x += ctx.measureText("Calor").width + 6;
-    ctx.fillStyle = "#3a332c"; roundRect(ctx, x, 10, 90, 12, 4); ctx.fill();
-    ctx.fillStyle = p.heat >= CACHEO_HEAT ? "#ff6b6b" : p.heat > 25 ? "#ffb04d" : "#8fbf6a";
-    if (p.heat > 0.5) { roundRect(ctx, x, 10, 90 * p.heat / 100, 12, 4); ctx.fill(); }
-    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.beginPath();
-    ctx.moveTo(x + 90 * CACHEO_HEAT / 100, 8); ctx.lineTo(x + 90 * CACHEO_HEAT / 100, 24); ctx.stroke();
-    // Hora del día (de noche la droga se paga más, la patrulla ve menos y los pisos tienen gente)
-    x += 110;
-    const night = nightNow(world);
-    ctx.font = "bold 15px system-ui, sans-serif"; ctx.fillStyle = night ? "#9fb6ff" : "#ffe08a"; ctx.textAlign = "left";
-    ctx.fillText(`${night ? "☾" : "☀"} ${clockText(world)}`, x, 16);
-
-    // A la derecha, el día de la partida (el juego es abierto: no hay objetivo final)
-    ctx.textAlign = "right"; ctx.font = "bold 13px system-ui, sans-serif"; ctx.fillStyle = "#b9b0a3";
-    ctx.fillText(`Día ${dayOf(world)}${night ? " · noche" : ""}`, canvas.width - 14, 16);
-
-    // --- Línea 2: encargo actual y controles
-    ctx.textAlign = "left"; ctx.font = "13px system-ui, sans-serif";
-    const deals = dealsSummary(world, p);
-    if (p.job) {
-      const left = Math.ceil(p.job.limit - p.job.time);
-      const main = `▶ ${p.job.steps[p.job.step].text}`;
-      ctx.fillStyle = "#ffd34d"; ctx.fillText(main, 14, 40);
-      const w = ctx.measureText(main).width;
-      ctx.fillStyle = left > 0 ? "#b9b0a3" : "#d77";
-      ctx.fillText(left > 0 ? `  ·  propina si llegas en ${left} s` : "  ·  sin propina", 14 + w, 40);
-    } else if (!deals.length) {
-      ctx.fillStyle = "#958b7e";
-      ctx.fillText(p.rep >= RAMON_REP
-        ? "Sin encargo: Lola (kiosco) o Don Ramón (esquina del cruce). O búscate la vida."
-        : "Sin encargo: habla con Lola en el kiosco de la plaza. O búscate la vida.", 14, 40);
-    }
-    // Pedidos de clientes y deudas (a continuación, o en lugar de la pista si no hay encargo)
-    if (deals.length) {
-      ctx.font = "bold 13px system-ui, sans-serif";
-      let dx = p.job ? 14 + ctx.measureText(`▶ ${p.job.steps[p.job.step].text}  ·  propina si llegas en 00 s`).width + 18 : 14;
-      for (const [t, c] of deals) {
-        if (dx > canvas.width * 0.62) break;
-        ctx.fillStyle = c; ctx.fillText(t, dx, 40); dx += ctx.measureText(t).width + 16;
-      }
-    }
-    ctx.textAlign = "right"; ctx.fillStyle = "#6b6359"; ctx.font = "12px system-ui, sans-serif";
-    ctx.fillText("WASD · E/clic: usar · Espacio: pegar · M: mapa · V: vista 2D/3D · F: pantalla completa · R: reiniciar", canvas.width - 14, 40);
-
-    // --- Línea 3: mochila, zona y patrulla
-    x = 14;
-    ctx.textAlign = "left"; ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e";
-    ctx.fillText("Mochila", x, 64); x += ctx.measureText("Mochila").width + 6;
-    ctx.font = "bold 13px system-ui, sans-serif"; ctx.fillStyle = invTotal(p) >= INV_CAP ? "#ff8a6b" : "#e6e6e6";
-    const cap = `${invTotal(p)}/${INV_CAP}`; ctx.fillText(cap, x, 64); x += ctx.measureText(cap).width + 14;
-    // Solo lo que llevas (hay muchas mercancías y no caben todas)
-    const carried = Object.keys(ITEMS).filter(k => p.inv[k] > 0);
-    if (!carried.length) {
-      ctx.font = "13px system-ui, sans-serif"; ctx.fillStyle = "#6b6359";
-      ctx.fillText("vacía", x, 64); x += ctx.measureText("vacía").width + 14;
-    }
-    for (const k of carried) {
-      ctx.fillStyle = ITEMS[k].color; ctx.beginPath(); ctx.arc(x + 4, 64, 4, 0, Math.PI * 2); ctx.fill();
-      x += 12;
-      ctx.font = "13px system-ui, sans-serif"; ctx.fillStyle = "#e6e6e6";
-      const t = `${ITEMS[k].name} ${p.inv[k]}${k === "coca" && p.cut > 0 ? ` (${p.cut} cortada)` : ""}`; ctx.fillText(t, x, 64); x += ctx.measureText(t).width + 12;
-    }
-    const z = playerZone(p);
-    x += 10;
-    ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e"; ctx.fillText("Zona", x, 64);
-    x += ctx.measureText("Zona").width + 6;
-    ctx.font = "bold 13px system-ui, sans-serif"; ctx.fillStyle = "#e6e6e6"; ctx.fillText(z.name, x, 64);
-    x += ctx.measureText(z.name).width + 6;
-    if (z.district) {
-      ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e";
-      const d = `(${z.district})`; ctx.fillText(d, x, 64); x += ctx.measureText(d).width + 6;
-    }
-    ctx.font = "13px system-ui, sans-serif"; ctx.fillStyle = VIS[z.vis].color;
-    ctx.fillText(z.inside ? `· dentro, la patrulla no te ve` : `· visibilidad ${VIS[z.vis].label}`, x, 64);
-
-    // La patrulla más cercana de las que están en el barrio
-    let cop = null, best = Infinity;
-    const sp = streetPos(p);   // si estás dentro, cuenta desde la puerta
-    for (const c of world.cars) {
-      if (!c.police || c.hidden > 0) continue;
-      const d = dist(c, sp);
-      if (d < best) { best = d; cop = c; }
-    }
-    let pText = "Patrulla: lejos", pCol = "#958b7e";
-    if (!cop) { pText = "Patrulla: fuera del barrio"; pCol = "#7fe08a"; }
-    else if (policeSees(world, p)) { pText = "Patrulla: te puede ver"; pCol = "#ff6b6b"; }
-    else if (best < 300) { pText = "Patrulla: cerca"; pCol = "#ffb04d"; }
-    ctx.textAlign = "right"; ctx.font = "bold 13px system-ui, sans-serif"; ctx.fillStyle = pCol;
-    ctx.fillText(pText, canvas.width - 14, 64);
-  }
-
-  /* ---------- Diálogo y pantalla final ---------- */
-  function drawDialog(p) {
-    optRects = [];
-    const dialog = p.dialog;
-    if (!dialog) return;
-    // Opciones: en una fila; si no caben, en dos (el cuadro crece hacia arriba)
-    const bx = 40, bw = canvas.width - 80;
-    const layout = [];
-    if (dialog.options) {
-      ctx.font = "bold 14px system-ui, sans-serif";
-      let ox = bx + 20, row = 0;
-      dialog.options.forEach((o, i) => {
-        const label = `[${i + 1}] ${o.label}`;
-        const w = ctx.measureText(label).width + 24;
-        if (ox + w > bx + bw - 20 && ox > bx + 20) { row++; ox = bx + 20; }
-        layout.push({ label, w, ox, row });
-        ox += w + 10;
-      });
-    }
-    const rows = layout.length ? layout[layout.length - 1].row + 1 : 1;
-    ctx.font = "15px system-ui, sans-serif";
-    const lines = wrapText(ctx, dialog.text, bw - 40).slice(0, 6);   // textos largos: el cuadro crece
-    const bh = 150 + (rows - 1) * 34 + Math.max(0, lines.length - 3) * 20, by = canvas.height - bh - 16;
-    const col = dialog.speaker.color;
-
-    ctx.fillStyle = "rgba(22,19,16,.95)";
-    roundRect(ctx, bx, by, bw, bh, 10); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
-
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(bx + 26, by + 26, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.font = "bold 16px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.fillText(dialog.speaker.name, bx + 44, by + 26);
-
-    ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#7b7468"; ctx.textAlign = "right";
-    ctx.fillText(dialog.options ? `1-${dialog.options.length} / clic: elegir · Esc: salir` : "E / Espacio / clic para continuar", bx + bw - 16, by + 26);
-
-    ctx.textAlign = "left"; ctx.font = "15px system-ui, sans-serif"; ctx.fillStyle = "#ece6dc"; ctx.textBaseline = "top";
-    lines.forEach((l, i) => ctx.fillText(l, bx + 20, by + 46 + i * 20));
-
-    ctx.textBaseline = "middle";
-    if (dialog.options) {
-      layout.forEach(({ label, w, ox, row }, i) => {
-        ctx.font = "bold 14px system-ui, sans-serif";
-        const oy = by + bh - 38 - (rows - 1 - row) * 34;
-        ctx.fillStyle = i === 0 ? col : "#3d3730";
-        roundRect(ctx, ox, oy, w, 26, 6); ctx.fill();
-        ctx.fillStyle = i === 0 ? "#141414" : "#eee";
-        ctx.fillText(label, ox + 12, oy + 13);
-        optRects.push({ x: ox, y: oy, w, h: 26 });
-      });
-    }
-  }
-
   /* ---------- Interfaz pública ---------- */
   return {
-    reset() { floats = []; map.reset(); },
+    reset() { floats = []; map.reset(); hud.reset(); },
 
     // Recoge los eventos que ha generado la simulación
     consume(events) {
@@ -385,7 +231,7 @@ export function createOverlay(canvas) {
 
     // Animaciones puramente visuales (siguen aunque el mundo esté en pausa)
     update(dt) {
-      time += dt;
+      time += dt; lastDt = dt; hud.update(dt);
       for (const f of floats) { f.t += dt; f.rise += 22 * dt; }
       floats = floats.filter(f => f.t < f.life);
     },
@@ -397,9 +243,7 @@ export function createOverlay(canvas) {
       const area = { x: 0, y: HUD_H, w: canvas.width, h: canvas.height - HUD_H };
       if (map.open) map.drawFull(world, p, target, area);
       else map.drawMini(world, p, target);
-      drawHUD(world, p);
-      if (!map.open) drawMissionPanel(ctx, world, p, 14, HUD_H + 10);   // objetivo de la misión
-      drawDialog(p);
+      hud.draw(world, p, lastDt, { mapOpen: map.open, miniBottom: HUD_H + 240 });   // HUD, misión, avisos y diálogo
     },
     toggleMap() { map.toggle(); },
     get mapOpen() { return map.open; },
@@ -409,6 +253,6 @@ export function createOverlay(canvas) {
       const r = canvas.getBoundingClientRect();
       return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
     },
-    optionAt(sx, sy) { return optRects.findIndex(o => sx >= o.x && sx <= o.x + o.w && sy >= o.y && sy <= o.y + o.h); },
+    optionAt(sx, sy) { return hud.optionAt(sx, sy); },
   };
 }

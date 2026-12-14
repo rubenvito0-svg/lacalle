@@ -38,6 +38,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /* ---------- Mundo ---------- */
 const seed = Number(process.env.SEED) || (Date.now() | 0);
+// Versión publicada (Render da el commit). Si cambia, los navegadores se recargan solos.
+const VERSION = (process.env.RENDER_GIT_COMMIT || "").slice(0, 7) || "dev-" + Date.now().toString(36);
 const world = createWorld(seed);
 world.online = true;                 // el barrio no se para cuando alguien abre un diálogo
 const sessions = new Map();          // cuenta → { key, id, user, ws, offlineT, cache }
@@ -107,6 +109,7 @@ const onlineCount = () => [...sessions.values()].filter(s => s.ws).length;
 wss.on("connection", ws => {
   let sess = null, helloing = false, budget = MAX_MSGS_PER_S, lastRefill = Date.now();
   ws.alive = true;
+  ws.send(JSON.stringify({ t: "hi", version: VERSION }));   // lo primero: qué versión del juego tiene este servidor
   ws.on("pong", () => { ws.alive = true; });
 
   ws.on("message", raw => {
@@ -167,7 +170,7 @@ async function hello(ws, key, newChar) {
   if (p && newChar) { delete world.players[sess.id]; p = null; }
   if (p) { if (p.status === "offline") p.status = p.prevStatus || "playing"; }
   else { p = spawn(sess, newChar ? null : acc.player); save(sess); }
-  ws.send(JSON.stringify({ t: "welcome", id: sess.id, seed }));
+  ws.send(JSON.stringify({ t: "welcome", id: sess.id, seed, version: VERSION }));
   return sess;
 }
 
@@ -180,6 +183,20 @@ setInterval(() => {
     ws.ping();
   }
 }, 10000);
+
+// Al publicar una versión nueva, Render apaga este servidor (SIGTERM): se avisa a
+// todos para que vean la animación de actualización y se guarda a todo el mundo
+let closing = false;
+async function shutdown() {
+  if (closing) return;
+  closing = true;
+  const msg = JSON.stringify({ t: "update" });
+  for (const ws of wss.clients) if (ws.readyState === 1) ws.send(msg);
+  await Promise.race([Promise.all([...sessions.values()].map(s => save(s))), new Promise(r => setTimeout(r, 5000))]);
+  process.exit(0);
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
 
 /* ---------- Bucle ---------- */
 const DT = 1 / TICK_HZ;

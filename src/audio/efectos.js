@@ -92,16 +92,16 @@ const sil = (vs, d, ps) => vs.split("").map((v, i) => [v, d[i] ?? d[d.length - 1
 export const pregon = (m, pos) => voz(m, pos, m.rnd() < 0.5
   ? sil("oea", [0.16, 0.18, 0.7], [1, 1.25, 1.1])                  // "¡o-fer-taaa!"
   : sil("aaoaa", [0.14, 0.14, 0.16, 0.14, 0.6], [1, 1.1, 1.3, 1.2, 1]), // "¡a-cha-pre-ci-oo!"
-  { f0: r(m, 150, 230), gain: 0.55, grito: true, ref: 6, range: 45 });
+  { f0: r(m, 150, 230), gain: 0.8, grito: true, ref: 6, range: 45 });
 export const insulto = (m, pos, f0) => voz(m, pos, sil(["eaa", "ioa", "aeo"][Math.floor(m.rnd() * 3)], [0.11, 0.12, 0.3], [1.2, 1.4, 1.1]),
   { f0: f0 || r(m, 130, 210), gain: 0.7, grito: true, ref: 5, range: 35 });
 export const saludo = (m, pos, f0) => voz(m, pos, sil(m.rnd() < 0.5 ? "eu" : "oa", [0.12, 0.25], [1.1, 1.25]),
-  { f0: f0 || r(m, 130, 240), gain: 0.35, ref: 4, range: 25 });
+  { f0: f0 || r(m, 130, 240), gain: 0.7, ref: 4, range: 25 });
 export const grito = (m, pos, f0) => voz(m, pos, sil("aa", [0.15, 0.55], [1.4, 1.6]),
   { f0: f0 || r(m, 180, 280), gain: 0.75, grito: true, ref: 7, range: 50 });
 export function risa(m, pos) {
   const n = 3 + Math.floor(m.rnd() * 4), f0 = r(m, 140, 260);
-  voz(m, pos, Array.from({ length: n }, (_, i) => ["a", 0.13, 1.3 - i * 0.06]), { f0, gain: 0.3, ref: 4, range: 30 });
+  voz(m, pos, Array.from({ length: n }, (_, i) => ["a", 0.13, 1.3 - i * 0.06]), { f0, gain: 0.6, ref: 4, range: 30 });
 }
 
 /* ---------- Peleas ---------- */
@@ -130,7 +130,7 @@ export function caida(m, pos) {
 
 /* ---------- Animales ---------- */
 export function ladrido(m, pos, grande = m.rnd() < 0.5, veces = 1 + Math.floor(m.rnd() * 3)) {
-  const out = m.voice(pos, { life: veces * 0.45 + 0.5, gain: grande ? 0.7 : 0.5, ref: 4, range: 60 });
+  const out = m.voice(pos, { life: veces * 0.45 + 0.5, gain: grande ? 1.6 : 0.6, ref: 4, range: 60 });
   if (!out) return;
   const f = grande ? r(m, 170, 230) : r(m, 420, 560);
   for (let i = 0; i < veces; i++) {
@@ -139,8 +139,8 @@ export function ladrido(m, pos, grande = m.rnd() < 0.5, veces = 1 + Math.floor(m
     o.type = "sawtooth";
     o.frequency.setValueAtTime(f * 1.35, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
     o.frequency.exponentialRampToValueAtTime(f * 0.7, t + 0.16);
-    bp.type = "bandpass"; bp.frequency.value = grande ? 900 : 1500; bp.Q.value = 1.6;
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.012);
+    bp.type = "bandpass"; bp.frequency.value = grande ? 650 : 1500; bp.Q.value = grande ? 1 : 1.6;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1.8, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
     o.connect(bp); bp.connect(g); g.connect(out); o.start(t); o.stop(t + 0.2);
     m.burst(out, t, { freq: grande ? 1200 : 2200, q: 1, gain: 0.25, decay: 0.08 });
@@ -149,7 +149,7 @@ export function ladrido(m, pos, grande = m.rnd() < 0.5, veces = 1 + Math.floor(m
 
 export function paloma(m, pos) {
   // "ruu-cu-cuuu": tono grave con temblor
-  const out = m.voice(pos, { life: 1.6, gain: 0.45, ref: 3, range: 22 });
+  const out = m.voice(pos, { life: 1.6, gain: 0.8, ref: 3, range: 22 });
   if (!out) return;
   const ctx = m.ctx, base = r(m, 330, 420);
   let t = m.now;
@@ -166,13 +166,13 @@ export function paloma(m, pos) {
   }
 }
 export function aleteo(m, pos) {
-  const out = m.voice(pos, { life: 1.2, gain: 0.5, ref: 3, range: 25 });
+  const out = m.voice(pos, { life: 1.2, gain: 1.5, ref: 3, range: 25 });
   if (!out) return;
   const n = 7 + Math.floor(m.rnd() * 6);
   for (let i = 0; i < n; i++) m.burst(out, m.now + i * 0.075, { freq: r(m, 700, 1300), q: 0.8, gain: 0.35 * (1 - i / n), attack: 0.01, decay: 0.045 });
 }
 export function pajaro(m, pos) {
-  const out = m.voice(pos, { life: 1.2, gain: 0.18, ref: 3, range: 25 });
+  const out = m.voice(pos, { life: 1.2, gain: 0.9, ref: 3, range: 25 });
   if (!out) return;
   const n = 2 + Math.floor(m.rnd() * 5), f = r(m, 3200, 4800);
   for (let i = 0; i < n; i++) {
@@ -181,12 +181,12 @@ export function pajaro(m, pos) {
   }
 }
 export function gaviota(m, pos) {
-  const out = m.voice(pos, { life: 2, gain: 0.35, ref: 4, range: 60 });
+  const out = m.voice(pos, { life: 2, gain: 1.4, ref: 4, range: 60 });
   if (!out) return;
   const n = 2 + Math.floor(m.rnd() * 3), f = r(m, 1100, 1500);
   for (let i = 0; i < n; i++) {
     const t = m.now + i * 0.32, k = 1 - i * 0.06;
-    const o = m.tone(out, t, { type: "sawtooth", freq: f * k * 1.25, to: f * k * 0.75, glide: 0.25, gain: 0.25, attack: 0.03, decay: 0.24 });
+    const o = m.tone(out, t, { type: "sawtooth", freq: f * k * 1.25, to: f * k * 0.75, glide: 0.25, gain: 0.8, attack: 0.03, decay: 0.24 });
     const bp = m.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 2000; bp.Q.value = 1.5;
     o.gain.disconnect(); o.gain.connect(bp); bp.connect(out);
   }
@@ -194,7 +194,7 @@ export function gaviota(m, pos) {
 
 /* ---------- Tráfico ---------- */
 export function bocina(m, pos, tipo = "coche") {
-  const out = m.voice(pos, { life: 1.5, gain: tipo === "bus" ? 0.6 : 0.45, ref: 6, range: 60 });
+  const out = m.voice(pos, { life: 1.5, gain: tipo === "bus" ? 1.3 : 1, ref: 6, range: 60 });
   if (!out) return;
   const fs = tipo === "bus" ? [290, 350] : tipo === "moto" ? [620] : [415, 520];
   const lp = m.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2200; lp.connect(out);
@@ -202,8 +202,8 @@ export function bocina(m, pos, tipo = "coche") {
   for (const [t0, d] of toques) for (const f of fs) {
     const t = m.now + t0, o = m.ctx.createOscillator(), g = m.ctx.createGain();
     o.type = "square"; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.18, t + 0.01);
-    g.gain.setValueAtTime(0.18, t + d); g.gain.linearRampToValueAtTime(0.0001, t + d + 0.03);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.01);
+    g.gain.setValueAtTime(0.5, t + d); g.gain.linearRampToValueAtTime(0.0001, t + d + 0.03);
     o.connect(g); g.connect(lp); o.start(t); o.stop(t + d + 0.05);
   }
 }
@@ -267,16 +267,16 @@ export function barco(m, pos) {
 /* ---------- Ciudad ---------- */
 // Campana: parciales inarmónicos que se apagan a ritmos distintos (se oye de lejos)
 export function campana(m, pos, midi = 57, fuerza = 1) {
-  const out = m.voice(pos, { life: 5, gain: 0.5 * fuerza, ref: 14, range: 110, wet: 0.5 });
+  const out = m.voice(pos, { life: 5, gain: 0.9 * fuerza, ref: 14, range: 110, wet: 0.5 });
   if (!out) return;
   const f = mtof(midi), t = m.now;
   for (const [mul, a, d] of [[0.5, 0.35, 4], [1, 0.5, 3.2], [1.19, 0.25, 2.2], [1.5, 0.2, 1.8], [2, 0.18, 1.5], [2.52, 0.1, 1.0], [3.01, 0.06, 0.7]])
-    m.tone(out, t, { freq: f * mul, gain: a * 0.5, attack: 0.002, decay: d });
+    m.tone(out, t, { freq: f * mul, gain: a * 0.75, attack: 0.002, decay: d });
   m.burst(out, t, { freq: 3000, q: 1, gain: 0.1, decay: 0.02 });   // badajo
 }
 
 export function petardo(m, pos, traca = false) {
-  const out = m.voice(pos, { life: traca ? 5 : 2, gain: 0.8, ref: 8, range: 90, wet: 0.55 });
+  const out = m.voice(pos, { life: traca ? 5 : 2, gain: 1.4, ref: 14, range: 90, wet: 0.55 });
   if (!out) return;
   const bang = (t, g) => {
     m.burst(out, t, { type: "lowpass", freq: 3500, gain: g, attack: 0.0008, decay: 0.18 });
@@ -292,21 +292,21 @@ export function petardo(m, pos, traca = false) {
 }
 
 export function persiana(m, pos) {   // persiana metálica de un bajo que sube o baja
-  const out = m.voice(pos, { life: 2.2, gain: 0.35, ref: 4, range: 35 });
+  const out = m.voice(pos, { life: 2.2, gain: 1.2, ref: 4, range: 35 });
   if (!out) return;
   const dur = r(m, 1, 1.6), n = Math.floor(dur * 28);
-  for (let i = 0; i < n; i++) m.burst(out, m.now + i / 28 + r(m, 0, 0.01), { freq: r(m, 1800, 3200), q: 5, gain: r(m, 0.2, 0.4), decay: 0.035 });
-  m.burst(out, m.now, { type: "lowpass", freq: 300, gain: 0.3, attack: 0.2, decay: dur });
+  for (let i = 0; i < n; i++) m.burst(out, m.now + i / 28 + r(m, 0, 0.01), { freq: r(m, 1800, 3200), q: 5, gain: r(m, 0.4, 0.8), decay: 0.035 });
+  m.burst(out, m.now, { type: "bandpass", freq: 260, q: 0.8, gain: 0.12, attack: 0.2, decay: dur });
   m.burst(out, m.now + dur, { type: "lowpass", freq: 900, gain: 0.5, decay: 0.15 });   // tope
 }
 
 export function vasos(m, pos) {   // vasos, cucharillas y platos de una terraza o un bar
-  const out = m.voice(pos, { life: 1, gain: 0.25, ref: 3, range: 20 });
+  const out = m.voice(pos, { life: 1, gain: 0.6, ref: 3, range: 20 });
   if (!out) return;
   const n = 1 + Math.floor(m.rnd() * 3);
   for (let i = 0; i < n; i++) {
     const t = m.now + i * r(m, 0.05, 0.25), f = r(m, 2400, 4200);
-    m.tone(out, t, { freq: f, gain: 0.12, attack: 0.001, decay: r(m, 0.08, 0.25) });
+    m.tone(out, t, { freq: f, gain: 0.22, attack: 0.001, decay: r(m, 0.08, 0.25) });
     m.tone(out, t, { freq: f * 1.47, gain: 0.05, attack: 0.001, decay: 0.1 });
   }
 }
@@ -320,13 +320,13 @@ export function caja(m, pos) {   // caja de fruta que cae en el mercado
 
 // Guitarra del músico callejero (cuerda pulsada sencilla)
 export function punteo(m, pos, midi, fuerza = 1) {
-  const out = m.voice(pos, { life: 1.6, gain: 0.3 * fuerza, ref: 4, range: 28 });
+  const out = m.voice(pos, { life: 1.6, gain: 0.9 * fuerza, ref: 4, range: 28 });
   if (!out) return;
   const t = m.now, f = mtof(midi);
   const lp = m.ctx.createBiquadFilter(); lp.type = "lowpass";
   lp.frequency.setValueAtTime(f * 8, t); lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.6);
   lp.connect(out);
-  m.tone(lp, t, { type: "sawtooth", freq: f, gain: 0.25, attack: 0.002, decay: 1.2 });
+  m.tone(lp, t, { type: "sawtooth", freq: f, gain: 0.4, attack: 0.002, decay: 1.2 });
   m.tone(lp, t, { type: "triangle", freq: f * 2, gain: 0.1, attack: 0.002, decay: 0.6, detune: 4 });
 }
 export { clamp };

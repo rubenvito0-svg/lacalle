@@ -16,7 +16,8 @@ const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints"
 const SNAP_DIST = 160;      // si algo salta más que esto (puerta, teletransporte), no se suaviza
 const SMOOTH = 14;          // cuanto mayor, antes alcanza la posición del servidor
 
-export function connectOnline({ url, token, newChar = false, onStatus = () => {} }) {
+export function connectOnline({ url, token, newChar = false, onStatus = () => {}, onUpdate = () => {} }) {
+  let version = null, updating = false;
   let ws = null, world = null, myId = null, index = {}, ready = null;
   let lastMove = "", lastMoveAt = 0, closedByUs = false;
   // token: la ficha de la cuenta (ver src/net/login.js). Una cuenta = un personaje.
@@ -95,6 +96,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     if (s.shopCd) world.shopCd = s.shopCd;
     if (s.stashes) world.stashes = s.stashes;
     if (s.homes) world.homes = s.homes;
+    if (s.hustleSpots) world.hustleSpots = s.hustleSpots;
     for (const col in s.ents) {
       for (const o of s.ents[col]) {
         let e = index[col].get(o.id);
@@ -122,22 +124,28 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     };
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
-      if (m.t === "welcome") {
-        if (!world || myId !== m.id) {
+      if (m.t === "hi" || m.t === "welcome") {
+        // Servidor con otra versión del juego: hay que recargar la página
+        if (version && m.version !== version) { updating = true; closedByUs = true; ws.close(); onUpdate("ready"); return; }
+        version = m.version;
+        if (m.t === "hi") return;
+        if (!world || myId !== m.id || world.seed !== m.seed) {
           world = createWorld(m.seed);
           world.online = true;
+          world.seed = m.seed;
           indexWorld();
         }
         myId = m.id;
         onStatus("conectado");
       } else if (m.t === "snap" && world) onSnap(m);
       else if (m.t === "pong") rtt = rtt * 0.8 + Math.min(1, (performance.now() - m.c) / 1000) * 0.2;
+      else if (m.t === "update") { updating = true; onUpdate("start"); }
       else if (m.t === "full" || m.t === "kicked" || m.t === "auth") { closedByUs = true; onStatus(m.t, m.reason); }
     };
     ws.onclose = () => {
       if (closedByUs) return;
-      onStatus("desconectado");
-      setTimeout(open, 2000);      // reintento automático; el servidor guarda tu personaje unos minutos
+      if (!updating) onStatus("desconectado");
+      setTimeout(open, updating ? 3000 : 2000);   // durante una actualización se reintenta hasta que el servidor nuevo conteste      // reintento automático; el servidor guarda tu personaje unos minutos
     };
   }
   open();

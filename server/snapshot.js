@@ -86,7 +86,7 @@ export function buildSnapshot(world, pid, cache) {
   if (!cache.has("me")) cache.set("me", {});
   const me = diff(p, cache.get("me")) || { id: pid };
   const g = cache.get("g") || {}; cache.set("g", g);
-  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {} }, g) || {};
+  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {}, hustleSpots: world.hustleSpots || [] }, g) || {};
 
   return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob };
 }
