@@ -34,6 +34,7 @@ import { createChunkCache, CHUNK } from "./groundChunks.js";
 import { buildInterior3D } from "./interior3d.js";
 import { shade } from "./util.js";
 import { HUD_H, jobGuide } from "./overlay.js";
+import { visionCones, paintCone } from "./vision.js";
 
 const TILT = 55 * Math.PI / 180;   // inclinación de la cámara (90° = cenital pura)
 const VIEW_H = 13;                 // metros de mundo visibles en vertical
@@ -1720,20 +1721,24 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   }
 
   /* ---------- Marcadores ---------- */
-  // Alcance de las patrullas (una malla por patrulla, se crean al verlas)
-  const rangeDiscGeo = new THREE.CircleGeometry(1, 48), rangeEdgeGeo = new THREE.RingGeometry(0.97, 1, 64);
-  const rangeDiscMat = new THREE.MeshBasicMaterial({ color: "#4d8dff", transparent: true, opacity: 0.08, depthWrite: false });
-  const rangeEdgeMat = new THREE.MeshBasicMaterial({ color: "#4d8dff", transparent: true, opacity: 0.45, depthWrite: false });
-  const ranges = new Map();
-  function rangeFor(id) {
-    if (ranges.has(id)) return ranges.get(id);
-    const g = new THREE.Group();
-    for (const [geo, m] of [[rangeDiscGeo, rangeDiscMat], [rangeEdgeGeo, rangeEdgeMat]]) {
-      const mesh = new THREE.Mesh(geo, m); mesh.rotation.x = -Math.PI / 2; g.add(mesh);
-    }
-    scene.add(g);
-    ranges.set(id, g);
-    return g;
+  // Conos de visión de la Local (render/vision.js): una textura blanca del cono y otra del
+  // círculo entero; el color de la alerta lo pone el material. Una malla por cono, reutilizadas.
+  function coneTex(full) {
+    const c = document.createElement("canvas"); c.width = c.height = 512;
+    const g = c.getContext("2d"); g.translate(256, 256);
+    paintCone(g, 250, "#ffffff", { full, line: 5 });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  }
+  const coneTexs = { cone: coneTex(false), full: coneTex(true) };
+  const coneGeo = new THREE.PlaneGeometry(2, 2); coneGeo.rotateX(-Math.PI / 2);
+  const cones = [];
+  function coneMesh(i) {
+    if (cones[i]) return cones[i];
+    const m = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ map: coneTexs.cone, transparent: true, depthWrite: false, toneMapped: false }));
+    m.renderOrder = 2;
+    scene.add(m); cones[i] = m;
+    return m;
   }
 
   // Objetivo del encargo: aro pulsante y flecha en el suelo
@@ -1910,18 +1915,20 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       }
     }
 
-    // Alcance de las patrullas cercanas (según la visibilidad de la zona del jugador)
-    for (const g of ranges.values()) g.visible = false;
-    if (street) {
-      const R = u(VIS[playerZone(p).vis].policeR);
-      for (const c of activeCars(world)) {
-        if (!c.police || !nearCam(c, ACTOR_R + R)) continue;
-        const g = rangeFor(c.id);
-        g.visible = true;
-        g.position.set(u(c.x), 0.03, u(c.y));
-        g.scale.set(R, 1, R);
-      }
+    // Conos de visión de la Local (según la visibilidad de la zona del jugador y la alerta)
+    let nc = 0;
+    if (street) for (const v of visionCones(world, p, time, (e, r) => nearCam(e, ACTOR_R + u(r)))) {
+      const m = coneMesh(nc++);
+      m.visible = true;
+      m.material.map = v.full ? coneTexs.full : coneTexs.cone;
+      m.material.color.set(v.color);
+      const pulse = v.state === "sees" || v.state === "chase" ? 0.75 + 0.25 * Math.sin(time * 9) : 0.85;
+      m.material.opacity = pulse;
+      m.position.set(u(v.x), 0.035 + nc * 0.0005, u(v.y));
+      m.rotation.y = -v.ang;
+      m.scale.setScalar(u(v.R) * 1.024);      // el cono de la textura llega a 250 de 256 px
     }
+    for (let i = nc; i < cones.length; i++) cones[i].visible = false;
 
     // Objetivo del encargo (o la puerta / la salida por la que se llega a él)
     const target = jobGuide(world, p);
