@@ -14,6 +14,7 @@ import { enterBuilding, leaveBuilding } from "./areas.js";
 import { policeSees, startCacheo } from "./police.js";
 import { talkHome } from "./properties.js";
 import { missionInteract } from "./missions.js";
+import { talkGangLeader, talkGangMember, talkGangSpot, gangJobIntercept } from "./gangs.js";
 
 export function interact(world, p, n) {
   if (missionInteract(world, p, n)) return;   // misiones de introducción (sim/missions.js)
@@ -23,10 +24,14 @@ export function interact(world, p, n) {
   if (n.kind === "stash") return talkStash(world, p, n);
   if (n.kind === "spot") return interactSpot(world, p, n);
   if (n.kind === "walker") return talkWalker(world, p, n);
+  if (n.kind === "gspot") return talkGangSpot(world, p, n);                      // bandas (sim/gangs.js)
+  if (n.kind === "local" && n.gang) return talkGangMember(world, p, n);
   if (n.kind === "local") return talkLocal(world, p, n);
   if (n.kind === "hspot") return talkHustleSpot(world, p, n);
   if (n.kind === "home") return talkHome(world, p, n);
+  if (gangJobIntercept(world, p, n)) return;
   if (jobTargetId(p) === n.id) { advanceJob(world, p, n); return; }
+  if (n.gang) return talkGangLeader(world, p, n);
   switch (n.id) {
     case "lola":  return talkLola(world, p);
     case "ramon": return talkRamon(world, p);

@@ -16,6 +16,7 @@ import { areaZone } from "./areas.js";
 import { crimeCheck, witnesses } from "./police.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { random, randInt } from "./random.js";
+import { gangPerk } from "./gangs.js";
 import { homeStashDef } from "../data/properties.js";
 
 // Escondites fijos del barrio y los de las casas que se compran (data/properties.js)
@@ -242,7 +243,7 @@ export function tickStashes(world, dt) {
     s.suspicion = Math.max(0, s.suspicion - SUSPICION_DECAY * dt);
     // Las plantas crecen... y huelen
     if (s.grow && s.grow.left > 0) {
-      s.grow.left -= dt;
+      s.grow.left -= dt * (p ? gangPerk(p, "grow") : 1);   // Les Granotes: mà verda (sim/gangs.js)
       s.suspicion = Math.min(100, s.suspicion + CRAFT.grow.smell * def.risk * dt + SUSPICION_DECAY * dt * 0.5);
       if (s.grow.left <= 0) notify(p, { name: def.name, color: def.color }, "Las plantas de maría ya están para cosechar.");
     }

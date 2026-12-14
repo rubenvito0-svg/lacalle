@@ -9,6 +9,7 @@ import { playerZone, invList, invTotal, invSeverity, nightNow } from "./player.j
 import { openDialog } from "./dialog.js";
 import { isInside, sameArea } from "./areas.js";
 import { policeStop, startChase } from "./persecucion.js";
+import { gangPerk } from "./gangs.js";
 
 // De noche se ve menos: la patrulla te distingue desde más cerca y hay menos testigos atentos
 export const NIGHT_POLICE_R = 0.75, NIGHT_THEFT_BONUS = 0.08;
@@ -44,7 +45,7 @@ export const FINE_PER_SEV = 8;
 export function confiscate(p, baseFine) {
   const lost = invList(p);
   const had = invTotal(p) > 0;
-  const fine = Math.round(baseFine + invSeverity(p.inv) * FINE_PER_SEV);
+  const fine = Math.round((baseFine + invSeverity(p.inv) * FINE_PER_SEV) * gangPerk(p, "fine"));
   p.inv = emptyInv();
   const paid = Math.min(p.money, fine);
   p.money -= paid;
@@ -113,7 +114,7 @@ export function witnesses(world, p, victim) {
 
 export function theftChance(world, p, base, victim, mod = 0) {
   const night = !isInside(p) && nightNow(world) ? NIGHT_THEFT_BONUS : 0;   // en la calle, de noche
-  const c = base + VIS[playerZone(p).vis].theft + mod + night - 0.08 * Math.min(4, witnesses(world, p, victim));
+  const c = base + VIS[playerZone(p).vis].theft + mod + night + gangPerk(p, "theft") - 0.08 * Math.min(4, witnesses(world, p, victim));
   return clamp(c, 0.05, 0.95);
 }
 

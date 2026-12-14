@@ -19,6 +19,7 @@ import { createChunkCache, CHUNK } from "./groundChunks.js";
 import { shade, roundRect } from "./util.js";
 import { drawInterior2D } from "./interior2d.js";
 import { HUD_H, jobGuide } from "./overlay.js";
+import { GANGS } from "../data/gangs.js";
 
 export function createRenderer2D(canvas, overlay) {
   const ctx = canvas.getContext("2d");
@@ -158,7 +159,8 @@ export function createRenderer2D(canvas, overlay) {
     for (const e of people) {
       if (e.player) {
         const q = e.player, me = q === p;
-        drawPerson(q.x, q.y, (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), 11, me ? "#1fd6c4" : "#ffffff");
+        const gang = q.gang && !q.gangHide && GANGS[q.gang];   // colores de su banda (sim/gangs.js)
+        drawPerson(q.x, q.y, gang ? gang.colors.shirt : (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), 11, me ? "#1fd6c4" : "#ffffff");
         ctx.fillStyle = "#ffffff";
         ctx.beginPath(); ctx.arc(q.x + q.fx * 8, q.y + q.fy * 8, 3, 0, Math.PI * 2); ctx.fill();
         continue;

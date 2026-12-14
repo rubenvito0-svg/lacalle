@@ -112,6 +112,9 @@ export const ROLES = {
                lines: ["Si la gente no tirara tanta mierda al suelo...", "Turno de mañana, turno de tarde. Siempre igual."] },
   aguador:   { names: ["Aguador", "Vigía"], colors: ["#2a2a2a", "#4a3a5a", "#3a4a3a"],
                lines: ["¡Agua, agua! ...Ah, no, falsa alarma.", "Yo aquí miro. Si viene la Local, silbo.", "No te pares aquí mucho rato, que cantas."] },
+  // miembros de las bandas de barrio (nombre, color y frases salen de data/gangs.js)
+  banda:     { names: ["Miembro de la banda"], colors: ["#3a3a3a"],
+               lines: ["Este barrio tiene dueño.", "¿Buscas algo? Pregunta al jefe."] },
   colgado:   { names: ["Colgado", "Tipo con chándal"], colors: ["#6a6a4a", "#5a4a4a", "#4a5a6a"],
                lines: ["Eh, tú, ¿tienes algo? Lo que sea.", "Tengo un móvil que me he encontrado. Te lo dejo baratito.", "No he dormido desde el jueves, tío."] },
   // dentro de los locales

@@ -28,6 +28,7 @@ import { GIG_OPTIONS } from "./gigs.js";
 import { HOME_OPTIONS } from "./properties.js";
 import { playerPunch } from "./brawl.js";
 import { ditchGoods } from "./persecucion.js";
+import { GANG_OPTIONS } from "./gangs.js";
 import { MISSION_OPTIONS, missionBefore, missionAfterChoose, missionEvent } from "./missions.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
@@ -47,6 +48,7 @@ const OPTIONS = {
   ...GIG_OPTIONS,
   ...HOME_OPTIONS,
   ...MISSION_OPTIONS,
+  ...GANG_OPTIONS,
 };
 
 export function dispatch(world, playerId, action) {

@@ -23,6 +23,7 @@ import { tickHomes } from "./properties.js";
 import { openDialog } from "./dialog.js";
 import { tickBrawl, isDown } from "./brawl.js";
 import { tickMissions } from "./missions.js";
+import { tickGangs, gangHeatMult } from "./gangs.js";
 
 export const carRect = c => c.axis === "h"
   ? { x: c.x - 23, y: c.y - 11, w: 46, h: 22 }
@@ -172,7 +173,7 @@ export function tick(world, dt) {
   for (const p of players) {
     p.playTime += dt;
     if (p.job) p.job.time += dt;
-    p.heat = Math.max(0, p.heat - HEAT_DECAY * dt);
+    p.heat = Math.max(0, p.heat - HEAT_DECAY * gangHeatMult(p) * dt);
     if (p.cacheoCd > 0) p.cacheoCd -= dt;
   }
 
@@ -206,6 +207,7 @@ export function tick(world, dt) {
   tickHomes(world, dt);
   for (const p of players) { tickDeals(world, p, dt); tickMissions(world, p); }
   tickBrawl(world, dt);
+  tickGangs(world, dt);
 
   const cars = activeCars(world);
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);

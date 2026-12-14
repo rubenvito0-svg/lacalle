@@ -23,6 +23,7 @@ import { rand, pick } from "./random.js";
 import { openDialog } from "./dialog.js";
 import { ensureHomes } from "./properties.js";
 import { startMissions } from "./missions.js";
+import { ensureGangs } from "./gangs.js";
 
 export function createWorld(seed = Date.now()) {
   const world = {
@@ -101,6 +102,7 @@ export function createWorld(seed = Date.now()) {
     if (a !== STREET) ensureInteriorPeople(world, getInterior(Number(a.slice(1))));
   }
   ensureHomes(world);   // casas en venta, sus camas y sus escondites (ver sim/properties.js)
+  ensureGangs(world);   // bandas de barrio: líderes, miembros, paredes y esquinas (ver sim/gangs.js)
 
   return world;
 }
@@ -123,6 +125,7 @@ export function addPlayer(world, id) {
     cut: 0,           // cuántos gramos de coca de la mochila están cortados
     manta: null,      // puesto de manta montado: { spotId, t, sold }
     gig: null, delivery: null, gigStats: { fightWins: 0, raceWins: 0 }, gigBan: {},   // curros (sim/gigs.js)
+    gang: null, gangRep: {},   // bandas de barrio (ver sim/gangs.js)
   };
   world.players[id] = p;
   openDialog(p, NARRATOR,
@@ -149,6 +152,7 @@ export function entityById(world, id) {
       || world.stashPoints.find(s => s.id === id)
       || world.hustleSpots.find(s => s.id === id)
       || (world.homePoints || []).find(s => s.id === id)
+      || (world.gangSpots || []).find(s => s.id === id)
       || null;
 }
 
@@ -163,6 +167,7 @@ export function interactables(world, area = STREET) {
     ...world.stashPoints.filter(s => inArea(s, area)),
     ...world.hustleSpots.filter(s => inArea(s, area)),
     ...(world.homePoints || []).filter(s => inArea(s, area)),
+    ...(world.gangSpots || []).filter(s => inArea(s, area)),
   ];
   if (area === STREET) list.push(...world.walkers, ...world.spots, ...DOORS);
   else { const I = getInterior(Number(area.slice(1))); if (I) list.push(I.exit); }

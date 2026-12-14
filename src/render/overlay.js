@@ -27,6 +27,8 @@ import { createMapUI } from "./mapa/index.js";
 import { createHUD, DISPLAY, keycap } from "./hud.js";
 import { missionTarget } from "../sim/missions.js";
 import { DOORS } from "../data/interiorgen.js";
+import { hostileTo, isRival } from "../sim/gangs.js";
+import { GANGS } from "../data/gangs.js";
 
 export const HUD_H = 0;    // ya no hay barra superior: el HUD flota sobre el mundo (render/hud.js)
 
@@ -34,6 +36,7 @@ export const HUD_H = 0;    // ya no hay barra superior: el HUD flota sobre el mu
 export function npcIcon(n, target, p) {
   if (target === n) return ["!", "#ffd34d"];
   if (!p.job && (n.id === "lola" || (n.id === "ramon" && p.rep >= RAMON_REP))) return ["$", "#ffd34d"];
+  if (n.gang && GANGS[n.gang]) return !p.job && !hostileTo(p, n.gang) && (!p.gang || p.gang === n.gang) ? ["$", GANGS[n.gang].colors.accent] : null;   // líder de banda
   if (canSellTo(n, p)) return ["€", "#7fe08a"];          // te compra algo que llevas
   if (sellsTo(n, p) && p.known[n.id]) return ["€", "#9fd6c0"];   // te vende (si ya lo conoces)
   return null;
@@ -59,7 +62,7 @@ export function dealsSummary(world, p) {
 }
 
 // Sin encargo, guía hacia el objetivo de la misión de introducción (sim/missions.js)
-export const jobTarget = (world, p) => { const id = jobTargetId(p); return id ? npcById(world, id) : deliveryTarget(p) || missionTarget(world, p); };
+export const jobTarget = (world, p) => { const id = jobTargetId(p); return id ? npcById(world, id) || entityById(world, id) : deliveryTarget(p) || missionTarget(world, p); };
 // Un reparto en marcha (sim/gigs.js) guía hacia la puerta de destino
 const deliveryTarget = p => p.delivery ? DOORS[p.delivery.bid] || null : null;
 
@@ -182,6 +185,23 @@ export function createOverlay(canvas) {
       smallLabel(f.x, f.y, homeLabel(pt, p), homeLabelColor(pt, p));
     }
 
+    // Bandas (sim/gangs.js): sus miembros cerca, con el color de la banda (en rojo si van a por ti),
+    // y las paredes y esquinas de los encargos
+    for (const l of world.locals) {
+      if (!l.gang || !sameArea(l, p) || dist(l, p) >= 90) continue;
+      const f = view.foot(l);
+      smallLabel(f.x, f.y, l.name, hostileTo(p, l.gang) ? "#ff6b6b" : GANGS[l.gang].colors.accent);
+    }
+    for (const s of world.gangSpots || []) {
+      if (!sameArea(s, p)) continue;
+      const d = dist(s, p);
+      if (target === s && d < 500) { const h = view.head(s); drawBubble(h.x, h.y + Math.sin(time * 3) * 2, "!", "#ffd34d", "#1a1a1a"); }
+      if (d >= 100 || (target !== s && !(s.type === "wall" && p.gang && isRival(p.gang, s.district)))) continue;
+      const tag = world.graffiti && world.graffiti[s.id];
+      const f = view.foot(s);
+      smallLabel(f.x, f.y, tag && GANGS[tag.gang] ? `${s.name} · firma de ${GANGS[tag.gang].tag}` : s.name, tag && GANGS[tag.gang] ? GANGS[tag.gang].colors.accent : "#d8d0c4");
+    }
+
     // Indicador "E" sobre lo que tienes a tu alcance
     const near = p.nearId && entityById(world, p.nearId);
     if (near && !p.dialog && p.status === "playing") {
@@ -196,7 +216,7 @@ export function createOverlay(canvas) {
       if (near.kind === "door" || near.kind === "exit") {
         const f = view.foot(near);
         smallLabel(f.x, f.y, near.kind === "door" ? `Entrar: ${near.name}` : near.name, "#f2e6c9");
-      } else if (near.kind === "local" || near.kind === "walker" || near.kind === "hspot" || (near.kind === "home" && near.use === "bed")) {
+      } else if ((near.kind === "local" && !near.gang) || near.kind === "walker" || near.kind === "hspot" || (near.kind === "home" && near.use === "bed")) {
         const f = view.foot(near);
         smallLabel(f.x, f.y, near.name, "#d8d0c4");
       }

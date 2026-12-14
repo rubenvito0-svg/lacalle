@@ -7,6 +7,7 @@ import { npcById, addFloat } from "./world.js";
 import { checkGoal } from "./player.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { pick, randInt } from "./random.js";
+import { gangJobDone } from "./gangs.js";
 
 // id del NPC al que hay que ir ahora (o null)
 export const jobTargetId = p => p.job ? p.job.steps[p.job.step].npc : null;
@@ -26,7 +27,7 @@ export function talkLola(world, p) {
   const lola = npcById(world, "lola");
   if (p.job) {
     if (p.job.giver === "lola") say(p, lola, `¿Todavía aquí? ${npcById(world, p.job.steps[0].npc).name} está esperando el periódico.`);
-    else say(p, lola, "Vas cargado, nene. Termina lo de Don Ramón y luego hablamos.");
+    else say(p, lola, p.job.giver === "ramon" ? "Vas cargado, nene. Termina lo de Don Ramón y luego hablamos." : "Vas cargado, nene. Termina lo que llevas entre manos y luego hablamos.");
     return;
   }
   const t = npcById(world, pickRecipient(world, p));
@@ -41,7 +42,7 @@ export function talkRamon(world, p) {
   const ramon = npcById(world, "ramon");
   if (p.job) {
     if (p.job.giver === "ramon") say(p, ramon, "No te entretengas. Lo que te pedí no se entrega solo.");
-    else say(p, ramon, "Primero cumple con Lola. Aquí se valora a quien termina lo que empieza.");
+    else say(p, ramon, p.job.giver === "lola" ? "Primero cumple con Lola. Aquí se valora a quien termina lo que empieza." : "Primero termina lo que llevas. Aquí se valora a quien acaba lo que empieza.");
     return;
   }
   if (p.rep < RAMON_REP) {
@@ -88,6 +89,7 @@ export function advanceJob(world, p, n) {
   const tip = job.time <= job.limit ? 5 : 0;
   const total = job.reward + tip;
   p.money += total; p.rep += job.rep; p.jobsDone++;
+  if (job.gang) gangJobDone(world, p, job);   // encargo de banda (sim/gangs.js)
   addFloat(world, n, -26, `+${total} €`, "#ffd34d");
   addFloat(world, n, -44, `+${job.rep} reputación`, "#c3a9ff");
   say(p, n, step.say + (tip ? " Y toma 5 € más, qué rápido." : ""));

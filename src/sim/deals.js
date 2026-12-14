@@ -12,6 +12,7 @@ import { npcById, addFloat } from "./world.js";
 import { sellPrice, checkGoal } from "./player.js";
 import { speakerOf } from "./dialog.js";
 import { random, rand, randInt, pick } from "./random.js";
+import { gainGangRep, districtIdOf } from "./gangs.js";
 
 /* ---------- Relación con cada contacto ---------- */
 export function relOf(p, npcId) {
@@ -41,6 +42,8 @@ export function addSale(world, p, npcId, n = 1) {
   const r = relOf(p, npcId);
   const before = loyalty(p, npcId);
   r.sales += n;
+  const npc = npcById(world, npcId);
+  if (npc && !npc.gang) gainGangRep(world, p, districtIdOf(npc), 0.5 * Math.min(n, 4));   // la banda del barrio se entera
   const after = loyalty(p, npcId);
   if (after > before) {
     const who = npcById(world, npcId);

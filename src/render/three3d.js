@@ -35,6 +35,7 @@ import { buildInterior3D } from "./interior3d.js";
 import { shade } from "./util.js";
 import { HUD_H, jobGuide } from "./overlay.js";
 import { visionCones, paintCone } from "./vision.js";
+import { GANGS } from "../data/gangs.js";
 
 const TILT = 55 * Math.PI / 180;   // inclinación de la cámara (90° = cenital pura)
 const VIEW_H = 13;                 // metros de mundo visibles en vertical
@@ -408,6 +409,13 @@ function looksFor(key, e) {
   };
   const L = e.look ? { ...base, skirt: false, top: "tee", apron: null, ...e.look } : base;   // aspecto elegido en "Crear personaje"
   if (!HAIR_STYLES.includes(L.hairStyle)) L.hairStyle = base.hairStyle;
+  // Colores de banda (data/gangs.js): chaqueta, sudadera o chaleco, gorra y, si no es el jugador, pantalón
+  const gang = e.gang && !e.gangHide && GANGS[e.gang];
+  if (gang) {
+    const c = gang.colors;
+    Object.assign(L, { top: c.top, jacket: c.jacket, vestColor: c.jacket, capColor: c.cap, skirt: false, apron: null });
+    if (!e.look) { L.pants = c.pants; if (h(20) < 0.55 && !L.old) L.hairStyle = "cap"; }
+  }
   const [w, belly] = BUILDS[L.build] || BUILDS.normal;
   L.width = w * (L.kid ? 0.85 : 1); L.belly = belly;
   L.height = clamp(+L.height || 1, 0.6, 1.2);
@@ -1345,7 +1353,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       const j = add(new THREE.Mesh(vestGeo, outer), body); j.position.y = 0.53 + lift; j.scale.set(1.04, 1.15, 1.04);
       add(new THREE.Mesh(hoodGeo, outer), body).position.set(0, 0.69 + lift, -0.06);
     }
-    if (look.top === "vest") { const v = add(new THREE.Mesh(vestGeo, mat("#f28a1e")), body); v.position.y = 0.545 + lift; v.scale.set(1.04, 1, 1.04); }
+    if (look.top === "vest") { const v = add(new THREE.Mesh(vestGeo, mat(look.vestColor || "#f28a1e")), body); v.position.y = 0.545 + lift; v.scale.set(1.04, 1, 1.04); }
     if (look.apron) add(new THREE.Mesh(apronGeo, mat(look.apron)), body).position.set(0, 0.44 + lift, 0.115);
     if (look.skirt && !sit) add(new THREE.Mesh(skirtGeo, pants), body).position.y = hipY - 0.06;
     else add(new THREE.Mesh(hipsGeo, pants), body).position.y = hipY + 0.01;
@@ -1894,8 +1902,9 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     for (const k of world.cops || []) syncActor(`cop:${k.id}`, k, k.color, null, street);   // agentes de la Local a pie (sim/persecucion.js)
     for (const q of Object.values(world.players)) {
       const me = q === p;
-      const lk = q.look ? ":" + Object.values(q.look).join("") : "";   // si cambia el aspecto, se rehace el muñeco
-      syncActor(`player:${q.id}${lk}`, q, (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), me ? "#1fd6c4" : "#d6a21f", here(q),
+      const gang = q.gang && !q.gangHide && GANGS[q.gang];          // con los colores de su banda (sim/gangs.js)
+      const lk = (q.look ? ":" + Object.values(q.look).join("") : "") + (gang ? ":" + q.gang : "");   // si cambia el aspecto, se rehace el muñeco
+      syncActor(`player:${q.id}${lk}`, q, gang ? gang.colors.shirt : (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), me ? "#1fd6c4" : "#d6a21f", here(q),
         q.fx || q.fy ? q.fx : 0, q.fx || q.fy ? q.fy : 1);
     }
     for (const [key, a] of actors) if (!a.seen) { scene.remove(a.obj); actors.delete(key); }
@@ -1922,7 +1931,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       m.visible = true;
       m.material.map = v.full ? coneTexs.full : coneTexs.cone;
       m.material.color.set(v.color);
-      const pulse = v.state === "sees" || v.state === "chase" ? 0.75 + 0.25 * Math.sin(time * 9) : 0.85;
+      const pulse = v.state === "sees" || v.state === "chase" ? 0.8 + 0.2 * Math.sin(time * 9) : 1;
       m.material.opacity = pulse;
       m.position.set(u(v.x), 0.035 + nc * 0.0005, u(v.y));
       m.rotation.y = -v.ang;

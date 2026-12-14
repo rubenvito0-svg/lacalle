@@ -19,6 +19,8 @@ import { dist } from "../util.js";
 import { ITEMS } from "../data/economy.js";
 import { npcById } from "../sim/world.js";
 import { repTitle, invTotal, playerZone, nightNow, hourOf } from "../sim/player.js";
+import { districtIdOf, hostileTo, repWith } from "../sim/gangs.js";
+import { GANGS } from "../data/gangs.js";
 import { dayOf, clockText } from "../sim/clock.js";
 import { policeSees } from "../sim/police.js";
 import { CHASE } from "../sim/persecucion.js";
@@ -164,6 +166,7 @@ export function createHUD(canvas) {
       orders: new Set((p.orders || []).map(o => o.id ?? `${o.npc}${o.item}`)),
       debts: new Set(Object.keys(p.debts || {})), job: p.job ? p.job.steps[p.job.step].text : null,
       full: invTotal(p) >= INV_CAP, day: dayOf(world), night: nightNow(world), title: repTitle(p),
+      gang: p.gang || null, turf: p.area === "street" || !p.area ? districtIdOf(p) : null,   // bandas (sim/gangs.js)
     };
     if (money == null) money = p.money;
     if (prev) {
@@ -187,6 +190,15 @@ export function createHUD(canvas) {
       if (now.job && now.job !== prev.job) toast(prev.job ? "Siguiente paso" : "Encargo nuevo", { color: NEON.gold, icon: "▶", sub: now.job, life: 4.5 });
       if (!now.job && prev.job) toast("Encargo cumplido", { color: NEON.green, icon: "✔" });
       if (now.full && !prev.full) toast("Mochila llena", { color: NEON.orange, icon: "▣" });
+      if (now.gang !== prev.gang) {
+        if (now.gang) showBanner(GANGS[now.gang].name.toUpperCase(), "ya eres de la banda", GANGS[now.gang].colors.accent);
+        else showBanner("SIN BANDA", `has dejado ${GANGS[prev.gang].name}`, NEON.red);
+      }
+      if (now.turf !== prev.turf && now.turf && GANGS[now.turf]) {
+        const G = GANGS[now.turf];
+        const sub = p.gang === now.turf ? "estás en casa" : hostileTo(p, now.turf) ? "zona rival: ojo con sus colores" : repWith(p, now.turf) >= 10 ? "aquí ya te conocen" : `líder: ${G.leader.name}`;
+        toast(`Territorio de ${G.name}`, { color: G.colors.accent, icon: "⚑", sub, life: 3.5 });
+      }
       if (now.day !== prev.day) showBanner(`DÍA ${now.day}`, "otro día en el barrio", NEON.amber);
       else if (now.night && !prev.night) showBanner("CAE LA NOCHE", "menos ojos, más fiesta", NEON.cyan);
       else if (!now.night && prev.night) showBanner("AMANECE", "la calle se despierta", NEON.gold);
@@ -199,7 +211,7 @@ export function createHUD(canvas) {
     const x = 16, y = 14, w = 312, h = 112;
     panel(ctx, x, y, w, h, { k: 12, edge: "rgba(255,106,61,.55)", glow: 8 });
     // franja de color del jugador
-    const shirt = (p.look && p.look.shirt) || NEON.cyan;
+    const shirt = p.gang && GANGS[p.gang] ? GANGS[p.gang].colors.accent : (p.look && p.look.shirt) || NEON.cyan;   // con banda, su color
     ctx.save(); skew(ctx, x, y, w, h, 12); ctx.clip();
     ctx.fillStyle = shirt; ctx.globalAlpha = 0.9; ctx.fillRect(x, y, 5 + 12, h); ctx.globalAlpha = 1;
     ctx.restore();

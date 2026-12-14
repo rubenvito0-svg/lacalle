@@ -114,6 +114,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
       const old = new Map((world.cops || []).map(k => [k.id, k]));
       world.cops = s.cops.map(o => { const k = old.get(o.id) || {}; apply(k, o); return k; });
     }
+    if (s.graffiti) world.graffiti = s.graffiti;
     for (const col in s.ents) {
       for (const o of s.ents[col]) {
         let e = index[col].get(o.id);

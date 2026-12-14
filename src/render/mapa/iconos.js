@@ -12,11 +12,14 @@ import { npcById } from "../../sim/world.js";
 import { getStash, stashDef } from "../../sim/stashes.js";
 import { streetPos, isInside } from "../../sim/areas.js";
 import { dist } from "../../util.js";
+import { GANGS, GANG_REP } from "../../data/gangs.js";
+import { repWith, repLabel, hostileTo } from "../../sim/gangs.js";
 
 // Categorías (se pueden ocultar desde la leyenda del mapa)
 export const CATS = [
   { id: "encargos",   label: "Encargos y pedidos" },
   { id: "contactos",  label: "Contactos" },
+  { id: "bandas",     label: "Bandas" },
   { id: "tiendas",    label: "Tiendas" },
   { id: "casas",      label: "Casas" },
   { id: "escondites", label: "Escondites y mantas" },
@@ -78,6 +81,13 @@ export function collectMarkers(world, p, target, fog, { mini = false } = {}) {
   for (const n of world.npcs) {
     if (special.has(n.id)) continue;
     const pos = streetPos(n);
+    if (n.gang && GANGS[n.gang]) {   // líderes de banda: si has pasado por allí o ya te conocen
+      const G = GANGS[n.gang], r = repWith(p, n.gang);
+      if (!fog.seenAt(pos.x, pos.y) && r < GANG_REP.known && p.gang !== n.gang) continue;
+      out.push({ cat: "bandas", type: "gang", glyph: G.tag[0], name: `${n.name} · ${G.name}`, x: pos.x, y: pos.y, color: G.colors.accent,
+        dark: G.colors.shirt, sub: p.gang === n.gang ? "Tu banda" : `Reputación ${Math.floor(r)}: ${repLabel(r)}${hostileTo(p, n.gang) ? " · ¡van a por ti!" : ""}` });
+      continue;
+    }
     if (TRADERS.has(n.id)) {
       if (!p.known[n.id]) continue;
       const S = SELLERS[n.id], B = BUYERS[n.id];
@@ -214,6 +224,14 @@ export function drawIcon(ctx, m, x, y, r, t, hot = false) {
       else if (m.glyph === "gem") { ctx.beginPath(); ctx.moveTo(x, y - s * 0.28); ctx.lineTo(x + s * 0.25, y); ctx.lineTo(x, y + s * 0.28); ctx.lineTo(x - s * 0.25, y); ctx.closePath(); ctx.fill(); }
       else if (m.glyph === "wrench") { ctx.beginPath(); ctx.moveTo(x - s * 0.25, y + s * 0.25); ctx.lineTo(x + s * 0.15, y - s * 0.15); ctx.stroke(); ctx.beginPath(); ctx.arc(x + s * 0.17, y - s * 0.17, s * 0.13, 0, Math.PI * 2); ctx.stroke(); }
       else glyphText(ctx, m.glyph, x, y, s * 0.62);
+      break;
+    }
+    case "gang": {   // escudo con la inicial de la banda
+      const s = r * 1.25;
+      ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y - s); ctx.lineTo(x + s, y + s * 0.2);
+      ctx.quadraticCurveTo(x + s * 0.6, y + s * 0.9, x, y + s * 1.25); ctx.quadraticCurveTo(x - s * 0.6, y + s * 0.9, x - s, y + s * 0.2); ctx.closePath();
+      ctx.fillStyle = m.dark || "#222"; ctx.fill(); ctx.strokeStyle = m.color; ctx.lineWidth = Math.max(1.5, r * 0.28); ctx.stroke();
+      glyphText(ctx, m.glyph, x, y - s * 0.05, r * 1.15, m.color);
       break;
     }
     case "player": {

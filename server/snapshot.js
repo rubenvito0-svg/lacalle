@@ -47,6 +47,7 @@ const publicPlayer = q => ({
   move: q.move, status: q.status, dialog: q.dialog ? { speaker: q.dialog.speaker } : null,
   act: q.act || null, say: q.say || null, hp: q.hp == null ? null : Math.round(q.hp),   // peleas y bocadillos (sim/brawl.js)
   wanted: q.wanted ? q.wanted.kind : null,                                              // le persigue la Local (sim/persecucion.js)
+  gang: q.gang && !q.gangHide ? q.gang : null,                                          // colores de su banda (sim/gangs.js)
 });
 
 export function buildSnapshot(world, pid, cache) {
@@ -96,7 +97,7 @@ export function buildSnapshot(world, pid, cache) {
   const hadCops = cache.get("cops");
   cache.set("cops", copsNear.length > 0);
   const g = cache.get("g") || {}; cache.set("g", g);
-  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {}, hustleSpots: world.hustleSpots || [] }, g) || {};
+  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {}, hustleSpots: world.hustleSpots || [], graffiti: world.graffiti || {} }, g) || {};
 
   const copsOut = copsNear.length || hadCops ? { cops: copsNear } : {};
   return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob, ...copsOut };

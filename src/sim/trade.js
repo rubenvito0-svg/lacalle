@@ -6,6 +6,7 @@
    comprar o vender varias unidades seguidas.
    ===================================================================== */
 import { INV_CAP } from "../config.js";
+import { gangPerk } from "./gangs.js";
 import { VIS } from "../data/map.js";
 import { LINES } from "../data/characters.js";
 import { ITEMS, SELLERS, BUYERS, TIPS, DEALS, BULK } from "../data/economy.js";
@@ -56,7 +57,7 @@ function mood(world, item) {
 }
 
 // Precio de compra/venta con esta persona (mercado × su trato × confianza y regateo)
-const buyUnit = (world, p, n, k) => Math.max(1, Math.round(buyPrice(world, k, SELLERS[n.id].sells[k]) * dealMult(p, n.id, false)));
+const buyUnit = (world, p, n, k) => Math.max(1, Math.round(buyPrice(world, k, SELLERS[n.id].sells[k]) * dealMult(p, n.id, false) * gangPerk(p, "buy")));
 const sellUnit = (world, p, n, k) => Math.max(1, Math.round(sellPrice(world, k, BUYERS[n.id].wants[k]) * dealMult(p, n.id, true)));
 
 // Lote al por mayor: varias unidades con descuento

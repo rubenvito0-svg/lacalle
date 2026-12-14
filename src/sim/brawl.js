@@ -28,6 +28,7 @@ import { relOf } from "./deals.js";
 import { openDialog } from "./dialog.js";
 import { isInside, sameArea, STREET } from "./areas.js";
 import { random, rand, randInt, pick } from "./random.js";
+import { gangPerk, onGangPunch } from "./gangs.js";
 
 const PID = "p:";
 const now = world => world.time;
@@ -297,7 +298,8 @@ export function playerPunch(world, p) {
   const first = !fair;
   if (f && !fair) endFight(world, f);   // cambias de rival
 
-  landHit(world, p, target, false, randInt(world, BRAWL.playerDmg[0], BRAWL.playerDmg[1]));
+  landHit(world, p, target, false, Math.round(randInt(world, BRAWL.playerDmg[0], BRAWL.playerDmg[1]) * gangPerk(p, "punch")));
+  if (target.gang) onGangPunch(world, p, target, target.hp <= 0);   // bandas (sim/gangs.js)
 
   // Consecuencias de empezar tú (o de pegar a alguien que no se defiende)
   const witnessN = witnesses(world, p, target);
@@ -355,6 +357,21 @@ function playerBeaten(world, p, by) {
   if (lost && by) setSay(world, by, "¡Esto me lo quedo!", "fight", 0.6);
   p.notices.push({ speaker: NARRATOR, text: `Te han dejado tirado en la acera${by ? ` (${by.name})` : ""}. ` +
     (lost ? `Al levantarte te faltan ${lost} €` : "Por suerte no llevabas un duro") + " y en el barrio se comenta (−1 reputación)." });
+}
+
+/* ---------- Bandas (sim/gangs.js) ---------- */
+// Uno de una banda va a por el jugador
+export function gangAttack(world, e, p) {
+  if (fightOf(world, refOf(p, true)) || isDown(world, p)) return null;
+  e.fought = true;
+  return startFight(world, e, false, p, true, 0.8);
+}
+// Alguien de la banda del jugador se mete: el rival de la pelea sale por patas
+export function scareOff(world, f, foe) {
+  endFight(world, f);
+  setSay(world, foe, pick(world, ["¡Vale, vale, que sois muchos!", "¡Me piro!", "¡Esto no queda así!"]), "help", 0.4);
+  if (foe.kind === "walker") { setAct(world, foe, "flee", BRAWL.fleeT, null); foe.robbedCd = 60; }
+  else setAct(world, foe, "scared", 3, null);
 }
 
 /* ---------- Avance ---------- */

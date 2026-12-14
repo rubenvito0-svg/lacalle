@@ -218,6 +218,36 @@ devuelven. Consecuencias: calor (más cuantos más testigos), detención y multa
 reputación (+1 o +2 si ganas una pelea justa, −1 o −2 si pegas a quien no se defiende), los contactos
 a los que pegas no te venden durante un buen rato, y si te dan una paliza pierdes parte del dinero.
 
+## Bandas de barrio
+
+Cada barrio tiene su banda (todas inventadas). Datos en `src/data/gangs.js`, lógica en `src/sim/gangs.js`.
+
+| Barrio | Banda | Colores | Líder | Ventaja de sus miembros |
+|---|---|---|---|---|
+| Ciutat Vella | Els Gats del Carreró | negro y amarillo | Quimet «el Gat» | +12 % en hurtos y al mangar |
+| L'Eixample | Club Quadrat | azul marino y blanco | Borja «el Notari» | la parte del día ×2,5 |
+| Sant Vicent | Els Rajolers | chándal verde y naranja | La Nena Puri | proveedores un 15 % más baratos |
+| Barri del Teatre | La Butaca Roja | rojo y negro | Tino «Teló» | puñetazos un 35 % más fuertes |
+| La Sèquia | Les Granotes | verde lima | Neus «Granota» | las plantas crecen el doble de rápido |
+| El Port | Salnitre | marino y chaleco reflectante | Ximo «Àncora» | multas un 40 % más baratas |
+
+Rivalidades: Quadrat contra Rajolers y Gats, Butaca contra Granotes y Salnitre contra Gats (aliados: Gats-Rajolers y Quadrat-Salnitre).
+
+- **Reputación con cada banda** (`player.gangRep`, de −50 a 100): sube con sus encargos y con cada trato con los
+  contactos de su barrio (`addSale` en `deals.js`; los curros de `sim/gigs.js` llaman a `gainGangRep`). Trabajar para una
+  banda baja la reputación con sus rivales.
+- **Encargos de banda** (`GANG_JOBS`): llevar un paquete, cobrar una deuda (a veces hay que apretar), pintar la firma
+  en una pared de territorio rival y vigilar una esquina. Usan `p.job` (giver `gang:<barrio>`), así que salen en el HUD,
+  la flecha y el mapa.
+- **Unirse**: con 35 de reputación con la banda y 6 en el barrio, el líder te ofrece entrar. Llevas sus colores (3D y 2D),
+  cobras la parte cada día según tu rango (Novato, Soldado, Mano derecha), en tu barrio el calor baja más rápido y los
+  tuyos te cubren si te pegas. Puedes quitarte los colores o dejar la banda (y te la guardan).
+- **Territorio**: con los colores de una banda rival, o si una banda te la tiene jurada (−15), sus miembros te avisan,
+  te piden peaje y, si te niegas, van a por ti. Pegar a uno de una banda baja la reputación con ella.
+- **Mapa**: debajo de cada barrio sale de qué banda es el territorio, y los líderes salen con su escudo (categoría "Bandas").
+- **Online**: todo vive en el jugador (`gang`, `gangRep`...) y se guarda en la cuenta; los demás ven tus colores
+  (`gang` en `publicPlayer` de `server/snapshot.js`) y las firmas pintadas viajan en `graffiti`.
+
 ## Interfaz ("neón de barrio")
 
 La interfaz de partida sigue el estilo del menú de inicio: Bungee con degradado naranja-rosa, firmas en
@@ -262,6 +292,7 @@ src/
     police.js        patrulla, cacheos, testigos y riesgo
     stashes.js       escondites: acceso, alijo, sospecha, alquiler
     properties.js    casas: comprar, entrar, dormir, alquilar a inquilinos y vender
+    gangs.js         bandas de barrio: reputación, encargos, pertenencia y territorio
     random.js        azar con semilla guardada en world.rng
     clock.js         hora del día, luz del sol y número de día (a partir de world.time)
   render/            dibuja el mundo; solo lee "world"

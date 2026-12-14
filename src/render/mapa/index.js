@@ -24,6 +24,15 @@ import { planoImage, PALETTE, mix, S } from "./plano.js";
 import { createFog } from "./niebla.js";
 import { findRoute, nearestOnRoute, remainingRoute, snapTile } from "./ruta.js";
 import { CATS, collectMarkers, drawIcon, drawMe, drawPin } from "./iconos.js";
+import { GANGS } from "../../data/gangs.js";
+
+// Color del territorio de una banda sobre el plano: de día, oscurecido para que se lea sobre el papel
+function shadeTerritory(hex, night) {
+  if (night) return hex;
+  const n = parseInt(hex.slice(1), 16), k = 0.55;
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(v * k));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
 
 const METERS = 3;               // metros por casilla (para las distancias)
 const SERIF = "Georgia, 'Times New Roman', serif";
@@ -401,6 +410,15 @@ export function createMapUI(canvas, { top = 0 } = {}) {
       const name = d.name.toUpperCase().split("").join(" ");
       ctx.globalAlpha = seenAny ? 0.42 * dAlpha : 0;
       ctx.fillStyle = ink; if (seenAny) ctx.fillText(name, x, y);
+      // territorio de su banda (data/gangs.js), debajo del nombre del barrio
+      const G = GANGS[d.id];
+      if (G && seenAny) {
+        ctx.font = `italic bold ${Math.round(clamp(s * 1.3, 10, 17))}px ${SERIF}`;
+        ctx.globalAlpha = 0.75 * dAlpha;
+        ctx.fillStyle = G.colors.accent === "#f2f2f2" ? ink : shadeTerritory(G.colors.accent, night);
+        ctx.fillText(`territori de ${G.name}${p.gang === d.id ? " · el teu" : ""}`, x, y + clamp(s * 2.3, 14, 30));
+        ctx.font = `bold ${Math.round(clamp(s * 2.3, 14, 30))}px ${SERIF}`;
+      }
       ctx.globalAlpha = 1;
       if (!seenAny && (!dragons || d.w * d.h > dragons.d.w * dragons.d.h)) dragons = { d, x, y };
     }
@@ -512,7 +530,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     ctx.font = `bold 12px ${SERIF}`; ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle";
     ctx.fillText("Llegenda", lx + 10, ly0 + 13);
     ctx.font = "8px system-ui, sans-serif"; ctx.globalAlpha = 0.7; ctx.textAlign = "right"; ctx.fillText("toca para ocultar", lx + 182, ly0 + 13); ctx.globalAlpha = 1;
-    const sample = { encargos: { type: "job", color: "#ffd34d" }, contactos: { type: "proveedor", color: "#3fb6a8" }, tiendas: { type: "shop", glyph: "cup", color: "#b5532e" },
+    const sample = { encargos: { type: "job", color: "#ffd34d" }, contactos: { type: "proveedor", color: "#3fb6a8" }, bandas: { type: "gang", glyph: "B", color: "#ff4a55", dark: "#141414" }, tiendas: { type: "shop", glyph: "cup", color: "#b5532e" },
       casas: { type: "sale", color: "#ff9f43" }, escondites: { type: "stash", color: "#8fbf6a" }, gente: { type: "vecino", color: "#e86f9a" } };
     CATS.forEach((c, k) => {
       const y = ly0 + 31 + k * 19, off = hiddenCats.has(c.id);

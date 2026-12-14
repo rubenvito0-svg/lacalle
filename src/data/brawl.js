@@ -43,7 +43,7 @@ export const TEMPER = {
   "Jubilado": 0, "Vecina": 0, "Señora con carro": 0, "Madre con carrito": 0, "Turista": 0, "Señora bien": 0,
   "Paseante con perro": 0.05, "Barrendero": 0.3, "Vecina con carro": 0, "Señora": 0, "Vecino del 3º": 0.15,
   // gente parada (por rol)
-  chavales: 0.8, aguador: 0.6, colgado: 0.35, fumador: 0.3, terraza: 0.15, parada: 0.1,
+  chavales: 0.8, banda: 0.9, aguador: 0.6, colgado: 0.35, fumador: 0.3, terraza: 0.15, parada: 0.1,
   banco: 0, crio: 0, perro: 0.05, mecanico: 0.5, mecanicoIn: 0.5, operario: 0.45, barrendero: 0.3, camarero: 0.3,
   musico: 0.05, feligres: 0, mossen: 0, dependiente: 0.15, cliente: 0.15, jugador: 0.4, vendedor: 0.25, vecino: 0.15,
 };

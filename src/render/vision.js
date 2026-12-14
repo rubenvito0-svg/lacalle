@@ -54,7 +54,8 @@ export function paintCone(ctx, R, color, { full = false, near = CONE.near, alpha
   const rgba = a => color.startsWith("#") ? hexA(color, a) : color;
   // relleno con degradado: fuerte cerca, se desvanece hacia el borde
   const g = ctx.createRadialGradient(0, 0, R * 0.05, 0, 0, R);
-  g.addColorStop(0, rgba(0.34)); g.addColorStop(0.55, rgba(0.16)); g.addColorStop(0.92, rgba(0.07)); g.addColorStop(1, rgba(0));
+  const f = full ? 0.6 : 1;     // el círculo de persecución es enorme: más suave
+  g.addColorStop(0, rgba(0.5 * f)); g.addColorStop(0.5, rgba(0.32 * f)); g.addColorStop(0.85, rgba(0.2 * f)); g.addColorStop(1, rgba(0.08 * f));
   ctx.fillStyle = g;
   ctx.beginPath();
   if (full) ctx.arc(0, 0, R, 0, Math.PI * 2);
