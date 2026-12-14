@@ -366,7 +366,7 @@ const PANTS = ["#2b3a55", "#3a3a3a", "#5a5048", "#2a2a2a", "#4a5a6a", "#6b5a3a",
 function looksFor(key, e) {
   const k = key.length * 31 + [...key].reduce((s, ch) => s + ch.charCodeAt(0) * 7, 0);
   const old = /Jubil|Señora|Feligr|Mossén|banco/.test(e.name || "") || e.role === "banco";
-  return {
+  return e.look ? { ...looksFor(key, {}), ...e.look } : {   // aspecto elegido en "Crear personaje"
     skin: SKINS[Math.floor(hash(k, 1) * SKINS.length)],
     hair: old ? (hash(k, 2) < 0.6 ? "#c9c9c9" : "#9a9a9a") : HAIRS[Math.floor(hash(k, 3) * HAIRS.length)],
     pants: PANTS[Math.floor(hash(k, 4) * PANTS.length)],
@@ -1488,7 +1488,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     for (const w of world.walkers) syncActor(`walker:${w.id}`, w, w.color, null, street);
     for (const q of Object.values(world.players)) {
       const me = q === p;
-      syncActor(`player:${q.id}`, q, me ? "#1fd6c4" : "#d6a21f", me ? "#1fd6c4" : "#d6a21f", here(q),
+      const lk = q.look ? ":" + Object.values(q.look).join("") : "";   // si cambia el aspecto, se rehace el muñeco
+      syncActor(`player:${q.id}${lk}`, q, (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), me ? "#1fd6c4" : "#d6a21f", here(q),
         q.fx || q.fy ? q.fx : 0, q.fx || q.fy ? q.fy : 1);
     }
     for (const [key, a] of actors) if (!a.seen) { scene.remove(a.obj); actors.delete(key); }

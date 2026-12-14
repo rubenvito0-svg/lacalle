@@ -154,7 +154,7 @@ export function createRenderer2D(canvas, overlay) {
     for (const e of people) {
       if (e.player) {
         const q = e.player, me = q === p;
-        drawPerson(q.x, q.y, me ? "#1fd6c4" : "#d6a21f", 11, "#ffffff");
+        drawPerson(q.x, q.y, (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), 11, me ? "#1fd6c4" : "#ffffff");
         ctx.fillStyle = "#ffffff";
         ctx.beginPath(); ctx.arc(q.x + q.fx * 8, q.y + q.fy * 8, 3, 0, Math.PI * 2); ctx.fill();
         continue;

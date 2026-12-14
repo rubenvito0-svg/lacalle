@@ -42,7 +42,7 @@ function diff(e, prev) {
 
 // Lo que los demás ven de otro jugador (no su dinero ni su mochila)
 const publicPlayer = q => ({
-  id: q.id, name: q.name, area: q.area, x: q.x, y: q.y, fx: q.fx, fy: q.fy,
+  id: q.id, name: q.name, look: q.look, area: q.area, x: q.x, y: q.y, fx: q.fx, fy: q.fy,
   move: q.move, status: q.status, dialog: q.dialog ? { speaker: q.dialog.speaker } : null,
 });
 
