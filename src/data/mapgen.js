@@ -413,7 +413,7 @@ function generateMap() {
       });
     }
   });
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 6; k++) {          // 6 zetas de la Local (ver sim/persecucion.js)
     const li = Math.floor(hh(k, 909) * out.lanes.length);
     const L = out.lanes[li];
     const pos = hh(k, 910) * (L.axis === "h" ? COLS : ROWS) * T;

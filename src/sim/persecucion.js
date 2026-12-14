@@ -310,7 +310,7 @@ export function alertPolice(world, p, crime, chance = 0.75) {
   for (const c of world.cars) {
     if (!c.police || c.hidden > 0 || c.mode) continue;
     const d = dist(c, at);
-    if (d < bd && d < 70 * T) { bd = d; best = c; }
+    if (d < bd && d < 45 * T) { bd = d; best = c; }
   }
   if (!best) return;
   crewOf(best);
