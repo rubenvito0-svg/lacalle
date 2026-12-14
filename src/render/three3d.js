@@ -25,6 +25,8 @@ import { SCENE_PROPS } from "../data/scenes.js";
 import { activeCars, interactables } from "../sim/world.js";
 import { playerZone } from "../sim/player.js";
 import { getStash } from "../sim/stashes.js";
+import { createHomeSigns3D } from "./homeSigns.js";
+import { listingById } from "../data/properties.js";
 import { hitsMap, tileAt } from "../sim/map.js";
 import { STREET, interiorOf, areaOfEntity } from "../sim/areas.js";
 import { drawBuilding } from "./mapLayer.js";
@@ -360,19 +362,55 @@ function buildingGeometry(b, h, doorOn) {
   return geo;
 }
 
-// Aspecto de cada persona: piel, pelo y pantalón fijos según su id
+// Aspecto de cada persona, fijo según su id: piel, pelo, ropa, peinado, complexión...
+// El jugador puede elegir parte en "Crear personaje" (p.look: shirt, skin, hair, pants,
+// height, build, hairStyle, beard, eye).
 const SKINS = ["#d9a77f", "#c68e62", "#e8bf9a", "#a8724a", "#8d5a3b", "#f0c9a8"];
 const HAIRS = ["#3a2a20", "#1a1a1a", "#6b4a2e", "#a07a4a", "#d9b56a", "#7a3a2a"];
 const PANTS = ["#2b3a55", "#3a3a3a", "#5a5048", "#2a2a2a", "#4a5a6a", "#6b5a3a", "#3a4a3a"];
+const EYES = ["#4a2e1a", "#4a2e1a", "#3a2412", "#2a6fa0", "#4a8a5a", "#6a4a2a"];
+const JACKETS = ["#2a2a2e", "#4a3a2a", "#2a3a5a", "#6a2a2a", "#3a4a3a", "#7a6a4a", "#8a8a8a"];
+const CAPS = ["#c43b3b", "#1d1d1d", "#2a4f8a", "#e9e9e9", "#3a6a3a"];
+const FEM = /Jubilada|Vecina|Señora|Dependienta|Camarera|Feligresa|Vendedora|^(Lola|Tía Carmen|Marta|Amparo|Mari|Alba|Pili|Carla|Paqui)\b/;
+const BUILDS = { delgado: [0.9, false], normal: [1, false], fuerte: [1.12, false], barriga: [1.08, true] };
+const HAIR_STYLES = ["short", "buzz", "long", "bun", "ponytail", "curly", "bald", "cap"];
 function looksFor(key, e) {
   const k = key.length * 31 + [...key].reduce((s, ch) => s + ch.charCodeAt(0) * 7, 0);
-  const old = /Jubil|Señora|Feligr|Mossén|banco/.test(e.name || "") || e.role === "banco";
-  return e.look ? { ...looksFor(key, {}), ...e.look } : {   // aspecto elegido en "Crear personaje"
-    skin: SKINS[Math.floor(hash(k, 1) * SKINS.length)],
-    hair: old ? (hash(k, 2) < 0.6 ? "#c9c9c9" : "#9a9a9a") : HAIRS[Math.floor(hash(k, 3) * HAIRS.length)],
-    pants: PANTS[Math.floor(hash(k, 4) * PANTS.length)],
-    shoes: ["#1d1d1d", "#f0f0f0", "#5a3a22", "#2a3a5a", "#d0d0d0"][Math.floor(hash(k, 5) * 5)],
+  const h = n => hash(k, n);
+  const pick = (arr, n) => arr[Math.floor(h(n) * arr.length)];
+  const name = e.name || "", role = e.role || "";
+  const old = /Jubil|Señora|Feligr|Mossén|banco/.test(name) || role === "banco" || role === "feligres";
+  const kid = role === "crio";
+  const first = name.split(" ")[0] || "";
+  const fem = FEM.test(name) || (!/(o|or|és|Don|Sr\.)$/.test(first) && h(10) < 0.45);
+  let hairStyle = fem ? pick(["long", "long", "bun", "ponytail", "curly", "short"], 11) : pick(["short", "short", "buzz", "curly", "bald", "cap"], 11);
+  if (old) hairStyle = fem ? pick(["bun", "short", "curly"], 12) : pick(["bald", "short", "buzz"], 12);
+  if (kid) hairStyle = pick(["short", "cap", "curly", fem ? "ponytail" : "buzz"], 12);
+  if (/mecanico|barrendero|chavales|aguador/.test(role) && h(13) < 0.5) hairStyle = "cap";
+  const top = /aguador|chavales|colgado/.test(role) ? (h(14) < 0.7 ? "hoodie" : "jacket")
+    : role === "barrendero" ? "vest" : h(14) < 0.25 ? "jacket" : h(14) < 0.35 ? "hoodie" : "tee";
+  const build = kid ? "normal" : old ? pick(["normal", "barriga", "delgado"], 15) : pick(["delgado", "normal", "normal", "fuerte", "barriga"], 15);
+  const base = {
+    skin: pick(SKINS, 1),
+    hair: old ? (h(2) < 0.6 ? "#c9c9c9" : "#9a9a9a") : pick(HAIRS, 3),
+    pants: pick(PANTS, 4),
+    shoes: ["#1d1d1d", "#f0f0f0", "#5a3a22", "#2a3a5a", "#d0d0d0"][Math.floor(h(5) * 5)],
+    eye: pick(EYES, 6),
+    jacket: pick(JACKETS, 7),
+    capColor: pick(CAPS, 8),
+    tights: h(9) < 0.5 ? "#2a2a2a" : pick(SKINS, 1),
+    hairStyle, top, build, old, kid,
+    skirt: fem && !kid && h(16) < (old ? 0.6 : 0.3),
+    beard: !fem && !kid && h(17) < 0.3 ? (h(18) < 0.5 ? "full" : "mustache") : "none",
+    apron: /camarero|vendedor/.test(role) ? (role === "camarero" ? "#1d1d1d" : "#e9e2d0") : null,
+    height: kid ? 0.72 : 0.94 + h(19) * 0.12,
   };
+  const L = e.look ? { ...base, skirt: false, top: "tee", apron: null, ...e.look } : base;   // aspecto elegido en "Crear personaje"
+  if (!HAIR_STYLES.includes(L.hairStyle)) L.hairStyle = base.hairStyle;
+  const [w, belly] = BUILDS[L.build] || BUILDS.normal;
+  L.width = w * (L.kid ? 0.85 : 1); L.belly = belly;
+  L.height = clamp(+L.height || 1, 0.6, 1.2);
+  return L;
 }
 
 /* ===================================================================== */
@@ -1149,25 +1187,115 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   }
 
   /* ---------- Personajes ---------- */
-  // Cuerpo articulado: piernas y brazos cuelgan de un pivote (cadera y hombro) para
-  // poder balancearlos al andar. El frente es +z.
+  // Cuerpo articulado: piernas y brazos cuelgan de un pivote (cadera y hombro) y la
+  // cabeza va en su propio grupo, para poder animarlos. El frente es +z.
+  // Las partes rígidas se funden (bake) en una malla con color por vértice; la cara
+  // es una textura aparte para poder cambiar la expresión (parpadeo, enfado...).
   const torsoGeo = new THREE.CylinderGeometry(0.15, 0.12, 0.3, 12); torsoGeo.scale(1, 1, 0.72);
+  const bellyGeo = new THREE.SphereGeometry(0.13, 10, 8); bellyGeo.scale(1, 0.9, 0.85);
   const hipsGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12); hipsGeo.scale(1, 1, 0.75);
+  const skirtGeo = new THREE.CylinderGeometry(0.12, 0.17, 0.22, 12); skirtGeo.scale(1, 1, 0.8);
+  const beltGeo = new THREE.CylinderGeometry(0.123, 0.123, 0.025, 12); beltGeo.scale(1, 1, 0.75);
+  const jacketGeo = new THREE.CylinderGeometry(0.158, 0.13, 0.31, 14, 1, true, Math.PI * 0.14, Math.PI * 1.72); jacketGeo.scale(1, 1, 0.75);
+  const hoodGeo = new THREE.TorusGeometry(0.09, 0.035, 6, 12, Math.PI * 1.3); hoodGeo.rotateZ(-Math.PI * 0.15); hoodGeo.rotateX(Math.PI / 2 - 0.4);
+  const apronGeo = new THREE.BoxGeometry(0.2, 0.32, 0.01);
+  const vestGeo = new THREE.CylinderGeometry(0.155, 0.128, 0.26, 12); vestGeo.scale(1, 1, 0.74);
   const shoulderGeo = new THREE.SphereGeometry(0.047, 8, 6);
   const legGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.3, 8); legGeo.translate(0, -0.15, 0);
   const shoeGeo = new THREE.BoxGeometry(0.08, 0.05, 0.14); shoeGeo.translate(0, -0.315, 0.025);
   const armGeo2 = new THREE.CylinderGeometry(0.042, 0.035, 0.27, 8); armGeo2.translate(0, -0.135, 0);
   const handGeo = new THREE.SphereGeometry(0.038, 8, 6); handGeo.translate(0, -0.29, 0);
   const neckGeo = new THREE.CylinderGeometry(0.045, 0.05, 0.06, 8);
-  const headGeoP = new THREE.SphereGeometry(0.13, 16, 12);
-  const hairGeo = new THREE.SphereGeometry(0.138, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
-  const noseGeo = new THREE.BoxGeometry(0.04, 0.045, 0.05);
-  const eyeGeo = new THREE.SphereGeometry(0.016, 6, 4);
+  const headGeoP = new THREE.SphereGeometry(0.13, 18, 14);
+  const earGeo = new THREE.SphereGeometry(0.03, 6, 5); earGeo.scale(0.5, 1, 0.8);
+  const noseGeo = new THREE.BoxGeometry(0.035, 0.045, 0.045);
+  // pelos: casquete con la frente despejada, melena, moño, rizos, rapado y gorra
+  const capHair = new THREE.SphereGeometry(0.138, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.42);
+  const buzzHair = new THREE.SphereGeometry(0.133, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.36);
+  const longBack = new THREE.CylinderGeometry(0.132, 0.15, 0.26, 12, 1, true, Math.PI * 0.42, Math.PI * 1.16);
+  const bunGeo = new THREE.SphereGeometry(0.06, 8, 6);
+  const curlGeo = new THREE.IcosahedronGeometry(0.05, 0);
+  const capCrown = new THREE.SphereGeometry(0.142, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.4);
+  const capVisor = new THREE.CylinderGeometry(0.1, 0.1, 0.015, 12, 1, false, -Math.PI / 2, Math.PI); capVisor.scale(1, 1, 0.9);
+  const beardGeo = new THREE.SphereGeometry(0.105, 10, 6, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.55, Math.PI * 0.3);
+  const mustacheGeo = new THREE.BoxGeometry(0.07, 0.016, 0.02);
   const ringGeo = new THREE.RingGeometry(0.3, 0.38, 28);
   const dogBody = new THREE.CapsuleGeometry(0.08, 0.24, 4, 8); dogBody.rotateX(Math.PI / 2);
   const dogHead = new THREE.SphereGeometry(0.075, 10, 8), dogLeg = new THREE.CylinderGeometry(0.022, 0.022, 0.14, 6);
   const dogEar = new THREE.ConeGeometry(0.03, 0.06, 4);
   const cartGeo = new THREE.BoxGeometry(0.3, 0.32, 0.3), cartWheel = new THREE.CylinderGeometry(0.06, 0.06, 0.03, 10);
+
+  /* Caras: textura que envuelve la cabeza (la cara está centrada en u = 0.25, que en una
+     SphereGeometry es la dirección +z). Una por piel, ojos y expresión, compartidas. */
+  const FACE_W = 128, FACE_H = 64, FX = 32, EYE_Y = 29;
+  const faceMats = new Map();
+  function faceMat(skin, eye, expr) {
+    const key = skin + eye + expr;
+    let m = faceMats.get(key);
+    if (m) return m;
+    const c = document.createElement("canvas"); c.width = FACE_W; c.height = FACE_H;
+    const g = c.getContext("2d");
+    g.fillStyle = skin; g.fillRect(0, 0, FACE_W, FACE_H);
+    g.fillStyle = "rgba(220,90,80,.18)";                                   // colorete
+    for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(FX + sx * 10, EYE_Y + 8, 3.5, 2.2, 0, 0, Math.PI * 2); g.fill(); }
+    const brow = shade(eye === "#2a6fa0" || eye === "#4a8a5a" ? "#5a4030" : "#2a1d15", 0);
+    g.strokeStyle = brow; g.lineWidth = 1.6; g.lineCap = "round";
+    const eyes = (h, pupil = true) => {
+      for (const sx of [-1, 1]) {
+        const x = FX + sx * 6.5;
+        g.fillStyle = "#f6f2ea"; g.beginPath(); g.ellipse(x, EYE_Y, 2.6, h, 0, 0, Math.PI * 2); g.fill();
+        if (pupil) {
+          g.fillStyle = eye; g.beginPath(); g.ellipse(x, EYE_Y + 0.3, 1.7, Math.min(h, 2), 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#111"; g.beginPath(); g.arc(x, EYE_Y + 0.3, 0.9, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#fff"; g.fillRect(x + 0.3, EYE_Y - 1.2, 0.9, 0.9);   // brillo
+        }
+      }
+    };
+    const browLine = (inner, outer) => { for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(FX + sx * 3.5, EYE_Y - 4.5 + inner); g.lineTo(FX + sx * 9.5, EYE_Y - 4.5 + outer); g.stroke(); } };
+    const mouth = (draw) => { g.strokeStyle = "#7a3a30"; g.fillStyle = "#5a1f1a"; g.lineWidth = 1.3; draw(); };
+    const MY = EYE_Y + 12;
+    if (expr === "blink") {
+      for (const sx of [-1, 1]) { g.strokeStyle = "#3a2a20"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(FX + sx * 4, EYE_Y + 0.5); g.lineTo(FX + sx * 9, EYE_Y + 0.5); g.stroke(); }
+      g.strokeStyle = brow; g.lineWidth = 1.6; browLine(0, 0);
+      mouth(() => { g.beginPath(); g.moveTo(FX - 3.5, MY); g.lineTo(FX + 3.5, MY); g.stroke(); });
+    } else if (expr === "smile" || expr === "talk2") {
+      eyes(expr === "smile" ? 1.8 : 2.4); g.strokeStyle = brow; browLine(-0.5, 0.5);
+      mouth(() => { g.beginPath(); g.moveTo(FX - 5, MY - 1); g.quadraticCurveTo(FX, MY + 4.5, FX + 5, MY - 1); g.closePath(); g.fill(); g.stroke(); });
+    } else if (expr === "angry") {
+      eyes(2); g.strokeStyle = brow; g.lineWidth = 2; browLine(2.5, -1);
+      mouth(() => { g.beginPath(); g.moveTo(FX - 4.5, MY + 1.5); g.quadraticCurveTo(FX, MY - 2.5, FX + 4.5, MY + 1.5); g.stroke();
+        g.fillStyle = "#f0ece4"; g.fillRect(FX - 3, MY - 0.5, 6, 1.2); });
+    } else if (expr === "shout") {
+      eyes(2.2); g.strokeStyle = brow; g.lineWidth = 2; browLine(2.5, -1);
+      mouth(() => { g.beginPath(); g.ellipse(FX, MY + 1, 4, 3.2, 0, 0, Math.PI * 2); g.fill(); });
+    } else if (expr === "surprised") {
+      eyes(3); g.strokeStyle = brow; browLine(-2, -2);
+      mouth(() => { g.beginPath(); g.ellipse(FX, MY + 1, 2.2, 2.8, 0, 0, Math.PI * 2); g.fill(); });
+    } else if (expr === "hurt") {
+      for (const sx of [-1, 1]) {   // ojos apretados > <
+        const x = FX + sx * 6.5; g.strokeStyle = "#2a1d15"; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(x - 2.5 * sx, EYE_Y - 1.8); g.lineTo(x + 2 * sx, EYE_Y); g.lineTo(x - 2.5 * sx, EYE_Y + 1.8); g.stroke();
+      }
+      g.strokeStyle = brow; browLine(-1.5, 1.5);
+      mouth(() => { g.beginPath(); g.moveTo(FX - 4, MY + 1); for (let k = 1; k <= 4; k++) g.lineTo(FX - 4 + k * 2, MY + (k % 2 ? -1 : 1)); g.stroke(); });
+    } else if (expr === "ko") {
+      for (const sx of [-1, 1]) {   // ojos en X
+        const x = FX + sx * 6.5; g.strokeStyle = "#2a1d15"; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(x - 2, EYE_Y - 2); g.lineTo(x + 2, EYE_Y + 2); g.moveTo(x + 2, EYE_Y - 2); g.lineTo(x - 2, EYE_Y + 2); g.stroke();
+      }
+      mouth(() => { g.beginPath(); g.ellipse(FX, MY + 1, 2.5, 1.6, 0, 0, Math.PI * 2); g.fill(); });
+    } else if (expr === "sad") {
+      eyes(2); g.strokeStyle = brow; browLine(-2, 1);
+      mouth(() => { g.beginPath(); g.moveTo(FX - 4, MY + 2); g.quadraticCurveTo(FX, MY - 2, FX + 4, MY + 2); g.stroke(); });
+    } else {   // neutral / talk (boca entreabierta)
+      eyes(2.2); g.strokeStyle = brow; browLine(0, 0.5);
+      if (expr === "talk") mouth(() => { g.beginPath(); g.ellipse(FX, MY + 0.5, 3, 1.8, 0, 0, Math.PI * 2); g.fill(); });
+      else mouth(() => { g.beginPath(); g.moveTo(FX - 3.5, MY); g.quadraticCurveTo(FX, MY + 1.2, FX + 3.5, MY); g.stroke(); });
+    }
+    m = new THREE.MeshStandardMaterial({ map: canvasTexture(c, renderer), roughness: 0.7 });
+    faceMats.set(key, m);
+    return m;
+  }
 
   function makePerson(color, ring, look, opts = {}) {
     const g = new THREE.Group();
@@ -1176,20 +1304,55 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     const sit = !!opts.sit, lift = sit ? 0.1 : 0;   // sentado: cadera a la altura del asiento (0.45)
     if (sit) body.position.z = 0.03;
     const hipY = 0.37 + lift, shY = 0.66 + lift, headY = 0.84 + lift;
-    const shirt = mat(color), pants = mat(look.pants), skin = mat(look.skin);
+    const shirt = mat(color), pants = mat(look.pants), skin = mat(look.skin), hairM = mat(look.hair);
+    const outer = look.top === "jacket" || look.top === "hoodie" ? mat(look.jacket) : shirt;   // mangas
     add(new THREE.Mesh(torsoGeo, shirt), body).position.y = 0.53 + lift;
-    add(new THREE.Mesh(hipsGeo, pants), body).position.y = hipY + 0.01;
+    if (look.belly) add(new THREE.Mesh(bellyGeo, shirt), body).position.set(0, 0.48 + lift, 0.03);
+    if (look.top === "jacket") { const j = add(new THREE.Mesh(jacketGeo, outer), body); j.position.y = 0.535 + lift; }
+    if (look.top === "hoodie") {
+      const j = add(new THREE.Mesh(vestGeo, outer), body); j.position.y = 0.53 + lift; j.scale.set(1.04, 1.15, 1.04);
+      add(new THREE.Mesh(hoodGeo, outer), body).position.set(0, 0.69 + lift, -0.06);
+    }
+    if (look.top === "vest") { const v = add(new THREE.Mesh(vestGeo, mat("#f28a1e")), body); v.position.y = 0.545 + lift; v.scale.set(1.04, 1, 1.04); }
+    if (look.apron) add(new THREE.Mesh(apronGeo, mat(look.apron)), body).position.set(0, 0.44 + lift, 0.115);
+    if (look.skirt && !sit) add(new THREE.Mesh(skirtGeo, pants), body).position.y = hipY - 0.06;
+    else add(new THREE.Mesh(hipsGeo, pants), body).position.y = hipY + 0.01;
+    add(new THREE.Mesh(beltGeo, mat("#2a2420")), body, false).position.y = hipY + 0.05;
     add(new THREE.Mesh(neckGeo, skin), body, false).position.y = 0.71 + lift;
-    add(new THREE.Mesh(headGeoP, skin), body).position.y = headY;
-    const hair = add(new THREE.Mesh(hairGeo, mat(look.hair)), body);
-    hair.position.set(0, headY + 0.015, -0.015); hair.rotation.x = -0.25;
-    add(new THREE.Mesh(noseGeo, mat(shade(look.skin, -0.12))), body, false).position.set(0, headY - 0.01, 0.13);
-    for (const sx of [-1, 1]) add(new THREE.Mesh(eyeGeo, mat("#1a1a1a")), body, false).position.set(sx * 0.048, headY + 0.025, 0.118);
+
+    // Cabeza: grupo propio (mira a los lados, asiente); la cara, malla aparte
+    const head = new THREE.Group();
+    head.position.y = headY;
+    body.add(head);
+    const face = new THREE.Mesh(headGeoP, faceMat(look.skin, look.eye, "neutral"));
+    face.castShadow = true; head.add(face);
+    for (const sx of [-1, 1]) add(new THREE.Mesh(earGeo, skin), head, false).position.set(sx * 0.128, -0.005, -0.005);
+    add(new THREE.Mesh(noseGeo, mat(shade(look.skin, -0.1))), head, false).position.set(0, -0.02, 0.128);
+    const hs = look.hairStyle;
+    const hairAt = (geo, x, y, z, rx = 0) => { const h = add(new THREE.Mesh(geo, hairM), head); h.position.set(x, y, z); h.rotation.x = rx; return h; };
+    if (hs === "cap") {
+      const cm = mat(look.capColor);
+      add(new THREE.Mesh(capCrown, cm), head).position.set(0, 0.012, -0.005);
+      add(new THREE.Mesh(capVisor, cm), head).position.set(0, 0.035, 0.085);
+    } else if (hs === "buzz") hairAt(buzzHair, 0, 0.008, -0.01, -0.3);
+    else if (hs !== "bald") hairAt(capHair, 0, 0.012, -0.012, -0.32);
+    if (hs === "bald") hairAt(new THREE.TorusGeometry(0.12, 0.022, 5, 14, Math.PI * 1.2), 0, -0.01, -0.01, Math.PI / 2).rotation.z = Math.PI * 1.4;
+    if (hs === "long") hairAt(longBack, 0, -0.09, -0.012);
+    if (hs === "bun") hairAt(bunGeo, 0, 0.11, -0.09);
+    if (hs === "ponytail") { hairAt(bunGeo, 0, 0.05, -0.14).scale.set(0.7, 0.7, 0.7); hairAt(longBack, 0, -0.05, -0.04).scale.set(0.35, 0.8, 0.5); }
+    if (hs === "curly") for (let k = 0; k < 9; k++) {
+      const a = k / 9 * Math.PI * 2;
+      hairAt(curlGeo, Math.cos(a) * 0.11, 0.06 + (k % 2) * 0.03, Math.sin(a) * 0.11 - 0.02).rotation.y = a;
+      if (k < 3) hairAt(curlGeo, (k - 1) * 0.06, 0.13, -0.02);
+    }
+    if (look.beard === "full") add(new THREE.Mesh(beardGeo, hairM), head).position.set(0, 0.01, 0.005);
+    if (look.beard === "full" || look.beard === "mustache") add(new THREE.Mesh(mustacheGeo, hairM), head, false).position.set(0, -0.052, 0.118);
+
     const legs = [], arms = [];
     for (const sx of [-1, 1]) {
       const leg = new THREE.Group();
       leg.position.set(sx * 0.065, hipY, 0);
-      add(new THREE.Mesh(legGeo, pants), leg);
+      add(new THREE.Mesh(legGeo, look.skirt && !sit ? mat(look.tights) : pants), leg);
       if (sit) {
         // muslo hacia delante; la espinilla baja desde la rodilla hasta el suelo con el pie
         leg.rotation.x = -Math.PI / 2;
@@ -1201,14 +1364,18 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       } else add(new THREE.Mesh(shoeGeo, mat(look.shoes)), leg, false);
       body.add(leg); legs.push(leg);
       const arm = new THREE.Group();
-      arm.position.set(sx * 0.17, shY - 0.01, 0);
+      arm.position.set(sx * 0.17 * (look.belly ? 1.06 : 1), shY - 0.01, 0);
       arm.rotation.z = sx * 0.08;
-      add(new THREE.Mesh(shoulderGeo, shirt), arm, false);
-      add(new THREE.Mesh(armGeo2, shirt), arm);
+      add(new THREE.Mesh(shoulderGeo, outer), arm, false);
+      add(new THREE.Mesh(armGeo2, outer), arm);
       add(new THREE.Mesh(handGeo, skin), arm, false);
       if (sit) { arm.rotation.x = -0.6; arm.rotation.z = -sx * 0.12; }   // manos hacia la mesa o el regazo
       body.add(arm); arms.push(arm);
     }
+    // complexión y estatura de cada uno (los críos, pequeños; los mayores, algo encorvados)
+    body.scale.set(look.width, look.height, look.width);
+    if (look.old && !sit) { body.rotation.x = 0.1; head.rotation.x = -0.12; }
+
     if (opts.dog) {   // perro a un lado, un poco por detrás
       const d = new THREE.Group();
       const fur = mat("#7a5a3a");
@@ -1228,13 +1395,14 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       r.rotation.x = -Math.PI / 2; r.position.y = 0.02;
       g.add(r);
     }
-    // Cada parte rígida (cuerpo, cada pierna, cada brazo, perro, carro) se funde en UNA malla
-    // con el color en los vértices: de ~25 llamadas de dibujo por persona se pasa a 5-7
+    // Cada parte rígida (cuerpo, cabeza sin la cara, cada pierna, cada brazo, perro, carro)
+    // se funde en UNA malla con el color en los vértices: 8 llamadas de dibujo por persona
     bake(body, m => m.parent === body);
+    bake(head, m => m !== face);
     for (const x of [...legs, ...arms]) bake(x, () => true);
     if (opts.dog) bake(g.children.find(c => c.isGroup && c !== body), () => true);
     if (opts.cart) bake(g, m => m.parent === g);
-    g.userData = { body, legs, arms, sit };
+    g.userData = { body, head, face, legs, arms, sit, look, rest: { bodyRx: body.rotation.x, headRx: head.rotation.x, armRz: arms.map(a => a.rotation.z), armRx: arms.map(a => a.rotation.x) } };
     scene.add(g);
     return g;
   }
@@ -1253,6 +1421,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     if (!geo) {
       geo = mergeGeometries(meshes.map(m => {
         const gg = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(_m.copy(_inv).multiply(m.matrixWorld));
+        for (const k of Object.keys(gg.attributes)) if (!["position", "normal", "uv"].includes(k)) gg.deleteAttribute(k);
         const n = gg.attributes.position.count, col = new Float32Array(n * 3), c = m.material.color;
         for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
         gg.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -1267,17 +1436,152 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     root.add(merged);
   }
 
-  // Balanceo de brazos y piernas según lo que se ha movido desde el fotograma anterior
-  function animateWalk(a, moved) {
-    const u2 = a.obj.userData;
-    if (u2.sit) return;
-    const goal = Math.min(1, moved / 2.2);   // px por fotograma ≈ velocidad
+  /* ---------- Animación de las personas ----------
+     Cada fotograma: andar (según lo que se ha movido), gestos en reposo (respirar,
+     mirar alrededor, cambiar el peso, parpadear), hablar con el jugador y, si la
+     simulación lo pide (sim/brawl.js), la acción de e.act = { type, until, fx, fy, hitAt }:
+       greet (saluda), insult (amenaza), fight (guardia; puñetazo hacia hitAt),
+       punch (pega), hurt (encaja), down (cae y se queda en el suelo), flee (huye)
+     y la cara de e.say.mood: "angry" | "happy" | "scared" | "sad". */
+  const ANIM_LEN = { punch: 0.4, hit: 0.45, fall: 0.6 };
+  const ACT_POSE = { greet: "wave", insult: "insult", fight: "guard", punch: "punch", hurt: "hit", down: "fall", scared: "scared" };
+  const actOf = (e, now) => e.act && e.act.type && (e.act.until == null || now < e.act.until) ? e.act : null;
+  const MOOD_FACE = { angry: "angry", happy: "smile", scared: "surprised", sad: "sad", greet: "smile", insult: "angry", fight: "angry", help: "surprised" };
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const easeOut = k => 1 - (1 - k) * (1 - k);
+
+  function animatePerson(a, e, moved, talking) {
+    const U = a.obj.userData, { body, head, face, legs, arms, rest, look } = U;
+    a.seed = a.seed ?? hash(a.x * 0.37, a.y * 0.11) * 100;
+    const T = time + a.seed;
+    // --- andar ---
+    const goal = U.sit ? 0 : Math.min(1, moved / 2.2);   // px por fotograma ≈ velocidad
     a.amp = (a.amp || 0) + (goal - (a.amp || 0)) * 0.2;
     a.phase = (a.phase || 0) + moved * 0.05;
-    const sw = Math.sin(a.phase) * 0.55 * a.amp;
-    u2.legs[0].rotation.x = sw; u2.legs[1].rotation.x = -sw;
-    u2.arms[0].rotation.x = -sw * 0.8; u2.arms[1].rotation.x = sw * 0.8;
-    u2.body.position.y = Math.abs(Math.cos(a.phase)) * 0.025 * a.amp;
+    const sw = Math.sin(a.phase) * 0.55 * a.amp, idle = 1 - a.amp;
+    // pose base (se rehace cada fotograma)
+    body.rotation.set(rest.bodyRx, 0, 0);
+    body.position.y = 0;
+    head.rotation.set(rest.headRx, 0, 0);
+    arms.forEach((arm, i) => { arm.rotation.set(rest.armRx[i], 0, rest.armRz[i]); });
+    if (!U.sit) {
+      legs[0].rotation.set(sw, 0, 0); legs[1].rotation.set(-sw, 0, 0);
+      arms[0].rotation.x = -sw * 0.8; arms[1].rotation.x = sw * 0.8;
+      body.position.y = Math.abs(Math.cos(a.phase)) * 0.025 * a.amp;
+      // en reposo: respiración y cambio de peso de una pierna a otra
+      body.rotation.z = Math.sin(T * 0.45) * 0.025 * idle;
+      body.position.y += Math.sin(T * 1.7) * 0.004 * idle;
+      arms[0].rotation.z = rest.armRz[0] - Math.sin(T * 1.7) * 0.03 * idle;
+      arms[1].rotation.z = rest.armRz[1] + Math.sin(T * 1.7) * 0.03 * idle;
+    }
+    // mirar alrededor de vez en cuando
+    const look2 = Math.sin(T * 0.31) * Math.sin(T * 0.17 + 1);
+    head.rotation.y = (Math.abs(look2) > 0.55 ? Math.sign(look2) * 0.45 : look2 * 0.3) * (0.4 + idle * 0.6);
+    head.rotation.x += Math.sin(T * 0.23) * 0.06;
+
+    const nowW = curWorld ? curWorld.time : time;
+    const sayOn = e.say && (e.say.at == null || nowW >= e.say.at) && (e.say.until == null || nowW < e.say.until);
+    const mood = (sayOn && e.say.mood) || e.mood;
+    let expr = MOOD_FACE[mood] || "neutral";
+    // hablando con el jugador: boca que se mueve y manos que gesticulan
+    if (talking) {
+      expr = Math.floor(time * 7 + a.seed) % 3 === 0 ? "neutral" : (MOOD_FACE[mood] === "smile" ? "talk2" : "talk");
+      if (!U.sit) {
+        arms[1].rotation.x = -0.9 + Math.sin(time * 4.2) * 0.35; arms[1].rotation.z = 0.25;
+        arms[0].rotation.x = -0.3 + Math.sin(time * 3.1 + 1) * 0.2;
+      }
+      head.rotation.x += Math.sin(time * 5) * 0.05;
+    }
+    // acción pedida por la simulación
+    const now = curWorld ? curWorld.time : time;
+    const act = actOf(e, now);
+    if (act) {
+      if (a.actType !== act.type) { a.actType = act.type; a.actT0 = now; }
+      const t = now - a.actT0;
+      let kind = ACT_POSE[act.type], tt = t;
+      if (act.type === "fight" && act.hitAt != null && Math.abs(now - act.hitAt) < 0.25) { kind = "punch"; tt = now - act.hitAt + 0.15; }
+      if (act.type === "down" && t >= ANIM_LEN.fall) kind = "down";
+      if (act.hurtAt != null && now - act.hurtAt >= 0 && now - act.hurtAt < 0.3 && act.type !== "down") { kind = "hit"; tt = now - act.hurtAt; }
+      if (act.type === "flee") {   // corre: brazos doblados y cara de susto
+        arms[0].rotation.x = -sw * 1.3 - 0.3; arms[1].rotation.x = sw * 1.3 - 0.3;
+        body.rotation.x += 0.15 * a.amp;
+        expr = "surprised";
+      } else if (kind) {
+        const len = ANIM_LEN[kind], once = kind === "punch" || kind === "hit" || kind === "fall";
+        expr = poseAction(U, kind, once ? Math.min(tt, len) : tt, len || 1) || expr;
+      }
+    } else a.actType = null;
+    // parpadeo cada pocos segundos
+    if (expr === "neutral" && (T * 0.37) % 4 < 0.12) expr = "blink";
+    if (a.expr !== expr) { a.expr = expr; face.material = faceMat(look.skin, look.eye, expr); }
+  }
+
+  // Poses de las acciones (devuelven la expresión de la cara). R = brazo derecho (el que pega).
+  function poseAction(U, kind, t, len) {
+    const { body, head, legs, arms } = U, R = arms[0], L = arms[1];
+    const k = Math.min(1, t / len);
+    if (kind === "wave") {
+      const up = Math.min(1, t / 0.2);
+      L.rotation.z = lerp(L.rotation.z, 2.5, up); L.rotation.x = lerp(L.rotation.x, -0.3, up);
+      L.rotation.z += Math.sin(t * 14) * 0.3 * up;
+      head.rotation.z = 0.12 * up;
+      return "smile";
+    }
+    if (kind === "insult") {
+      body.rotation.x += 0.15;
+      R.rotation.x = -1.4 + Math.sin(t * 18) * 0.18; R.rotation.z = -0.1;   // señala con el dedo, temblando de rabia
+      L.rotation.z = 0.7; L.rotation.x = 0.35;                              // la otra mano a la cintura
+      head.rotation.x += 0.1 + Math.sin(t * 9) * 0.06;
+      return Math.floor(t * 6) % 2 ? "shout" : "angry";
+    }
+    if (kind === "guard" || kind === "cheer") {
+      const bob = Math.abs(Math.sin(t * 6)) * 0.03;
+      body.position.y += bob;
+      if (kind === "guard") {
+        legs[0].rotation.x = -0.25; legs[1].rotation.x = 0.25;
+        R.rotation.x = -1.3; R.rotation.z = 0.35; L.rotation.x = -1.5; L.rotation.z = -0.35;
+        body.rotation.x += 0.12;
+        return "angry";
+      }
+      R.rotation.z = -2.6 + Math.sin(t * 9) * 0.25; L.rotation.z = 2.6 + Math.sin(t * 9 + 1) * 0.25;
+      return "shout";
+    }
+    if (kind === "punch") {
+      // carga (0-30%), golpe (30-55%) y vuelta a la guardia
+      const wind = Math.min(1, k / 0.3), hit = Math.max(0, Math.min(1, (k - 0.3) / 0.25)), back = Math.max(0, (k - 0.55) / 0.45);
+      const ext = easeOut(hit) * (1 - back);
+      R.rotation.x = lerp(lerp(-1.2, 0.4, wind), -1.65, ext); R.rotation.z = lerp(0.35, -0.05, ext);
+      L.rotation.x = -1.4; L.rotation.z = -0.4;
+      body.rotation.y = lerp(0.35 * wind, -0.35, ext);
+      body.rotation.x += 0.1 + 0.15 * ext;
+      legs[0].rotation.x = -0.3; legs[1].rotation.x = 0.3;
+      return "shout";
+    }
+    if (kind === "hit") {
+      const s = Math.sin(Math.min(1, k) * Math.PI);
+      body.rotation.x -= 0.35 * s; body.position.y += 0.02 * s;
+      head.rotation.x -= 0.5 * s; head.rotation.z = 0.25 * s;
+      R.rotation.x = -0.9 * s; R.rotation.z = -0.6 * s; L.rotation.x = -0.9 * s; L.rotation.z = 0.6 * s;
+      return "hurt";
+    }
+    if (kind === "scared") {   // encogido, tapándose la cara con los brazos
+      body.rotation.x += 0.25; head.rotation.x += 0.3;
+      R.rotation.x = -2.1; R.rotation.z = 0.5; L.rotation.x = -2.1; L.rotation.z = -0.5;
+      legs[0].rotation.x = 0.15; legs[1].rotation.x = -0.1;
+      body.position.x = Math.sin(t * 30) * 0.004;   // tiembla
+      return "surprised";
+    }
+    if (kind === "fall" || kind === "down") {
+      // cae de lado y se queda tumbado (de lado se lee mejor desde arriba que de espaldas)
+      const f = kind === "down" ? 1 : easeOut(k);
+      body.rotation.z = lerp(0, Math.PI / 2 - 0.06, f);
+      body.position.y = 0.11 * f; body.position.x = -0.06 * f;
+      legs[0].rotation.x = 0.15 * f; legs[1].rotation.x = -0.1 * f;
+      R.rotation.z = -1.2 * f; L.rotation.z = 1.3 * f; R.rotation.x = 0; L.rotation.x = 0;
+      head.rotation.y = 0.5 * f;
+      return f > 0.6 ? "ko" : "hurt";
+    }
+    return null;
   }
 
   const actors = new Map();   // "npc:lola" / "walker:walker-0" / "player:local" → { obj, x, y, area }
@@ -1294,10 +1598,13 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     a.obj.position.set(u(e.x), bob, u(e.y));
     // orientación: la indicada, o la del movimiento desde el fotograma anterior (si no ha "saltado")
     let fx = faceX, fy = faceY;
+    const act = actOf(e, curWorld ? curWorld.time : time);
+    if (act && (act.fx || act.fy)) { fx = act.fx; fy = act.fy; }   // mira a quien saluda, insulta o pega
     if (fx == null) { fx = e.x - a.x; fy = e.y - a.y; if (Math.abs(fx) + Math.abs(fy) > 40) fx = fy = 0; }
     if (Math.abs(fx) + Math.abs(fy) > 0.01) a.obj.rotation.y = Math.atan2(fx, fy);
     const moved = Math.hypot(e.x - a.x, e.y - a.y);
-    animateWalk(a, moved > 40 ? 0 : moved);
+    const talking = !!(curPlayer && curPlayer.dialog && e !== curPlayer && curPlayer.dialog.speaker && curPlayer.dialog.speaker === e.name);
+    animatePerson(a, e, moved > 40 ? 0 : moved, talking);
     a.x = e.x; a.y = e.y;
   }
 
@@ -1442,6 +1749,9 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     return m;
   }
 
+  // Carteles de las casas en venta / compradas (ver render/homeSigns.js)
+  const updateHomeSigns = createHomeSigns3D({ THREE, add, u, canvasTexture: c => canvasTexture(c, renderer) });
+
   /* ---------- Proyección mundo → pantalla (para la interfaz y el clic) ---------- */
   const v3 = new THREE.Vector3();
   function project(xpx, ypx, h) {
@@ -1520,7 +1830,9 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     }
   }
 
+  let curWorld = null, curPlayer = null;   // para la animación (hora de las acciones y diálogo abierto)
   function syncWorld(world, p, area) {
+    curWorld = world; curPlayer = p;
     const street = area === STREET;
     const here = e => (e.area || STREET) === area;
     for (const a of actors.values()) a.seen = false;
@@ -1593,6 +1905,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       m.visible = here(pt);
       m.material.color.set(!s ? "#6b6359" : s.suspicion >= 50 ? "#ff6b6b" : s.suspicion >= 20 ? "#ffb04d" : "#8fbf6a");
     }
+    updateHomeSigns(world, p, pt => here(pt) && nearCam(pt, 40), id => (listingById(id) || { sign: {} }).sign.side);
   }
 
   /* ---------- Interfaz pública ---------- */

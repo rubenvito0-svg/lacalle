@@ -13,6 +13,9 @@ import { T } from "../config.js";
 import { hash } from "../util.js";
 import { BUILDINGS, ZONES, ZONE_GRID } from "./map.js";
 import { ITEM_LOOK, interiorSize, templateFor } from "./interiors.js";
+import { HOME_LOOKS, HOME_TEMPLATES, TIERS, isHomeBid, listingByHomeBid } from "./properties.js";
+
+Object.assign(ITEM_LOOK, HOME_LOOKS);   // muebles de las casas que se compran (ver data/properties.js)
 
 export const STREET = "street";
 export const areaOf = bid => `b${bid}`;
@@ -59,9 +62,50 @@ const cache = new Map();
 
 export function getInterior(bid) {
   if (cache.has(bid)) return cache.get(bid);
+  if (isHomeBid(bid)) return homeInterior(bid);
   const b = BUILDINGS[bid];
   if (!b) return null;
   const [w, h, floor, wall, vis] = interiorSize(b.kind);
+  const { solid, items, people, anchors, door, spawn } = buildRoom(bid, w, h, templateFor(b.kind));
+
+  const keeperRole = b.kind in KEEPER_ROLE ? KEEPER_ROLE[b.kind] : "dependiente";
+  if (anchors.keeper && keeperRole) people.push({ role: keeperRole, x: anchors.keeper[0], y: anchors.keeper[1], face: [0, 1], keeper: true });
+
+  const area = areaOf(bid);
+  const interior = {
+    id: area, bid, kind: b.kind, w, h, solid, floor, wall, vis, items, people, anchors, door, spawn,
+    light: LIGHT[b.kind] || "#fff2dc",
+    name: b.name || `Portal, ${streetName(b)}`,
+    district: b.district,
+    exit: { id: `exit-${bid}`, kind: "exit", area, bid, x: (door[0] + 0.5) * T, y: (h - 1) * T - 2, name: "Salir a la calle" },
+  };
+  cache.set(bid, interior);
+  return interior;
+}
+
+// Casa comprable (ver data/properties.js): índice virtual a partir de HOME_BID_BASE
+function homeInterior(bid) {
+  const L = listingByHomeBid(bid);
+  if (!L) return null;
+  const t = TIERS[L.tier];
+  const [w, h] = t.size;
+  const room = buildRoom(bid, w, h, HOME_TEMPLATES[L.tier]);
+  const bed = room.items.find(it => it.t === "bed" || it.t === "mattress");
+  if (bed) room.anchors.bed = [(bed.x + bed.w / 2) * T, (bed.y + bed.h) * T + 6];
+  const area = areaOf(bid);
+  const interior = {
+    id: area, bid, kind: "hogar", tier: L.tier, home: L.id, w, h, ...room,
+    floor: t.floor, wall: t.wall, vis: "baja", light: t.light,
+    name: `${t.name}, ${streetName(BUILDINGS[L.bid])}`,
+    district: L.district,
+    exit: { id: `exit-${bid}`, kind: "exit", area, bid, x: (room.door[0] + 0.5) * T, y: (h - 1) * T - 2, name: "Salir a la calle" },
+  };
+  cache.set(bid, interior);
+  return interior;
+}
+
+// Paredes, muebles y gente de una habitación a partir de su plantilla
+function buildRoom(bid, w, h, template) {
   const solid = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (i === 0 || j === 0 || i === w - 1 || j === h - 1) solid[j * w + i] = 1;
   const door = [Math.floor(w / 2), h - 1], spawn = [door[0], h - 2];
@@ -85,22 +129,9 @@ export function getInterior(bid) {
     back(x, y) { anchors.back = [(x + 0.5) * T, (y + 0.5) * T]; },
     r: k => hash(bid * 17 + k, 911),
   };
-  templateFor(b.kind)(R, w, h);
-
-  const keeperRole = b.kind in KEEPER_ROLE ? KEEPER_ROLE[b.kind] : "dependiente";
-  if (anchors.keeper && keeperRole) people.push({ role: keeperRole, x: anchors.keeper[0], y: anchors.keeper[1], face: [0, 1], keeper: true });
+  template(R, w, h);
   if (!anchors.back) anchors.back = [(1 + 0.5) * T, (1 + 0.5) * T];
-
-  const area = areaOf(bid);
-  const interior = {
-    id: area, bid, kind: b.kind, w, h, solid, floor, wall, vis, items, people, anchors, door, spawn,
-    light: LIGHT[b.kind] || "#fff2dc",
-    name: b.name || `Portal, ${streetName(b)}`,
-    district: b.district,
-    exit: { id: `exit-${bid}`, kind: "exit", area, bid, x: (door[0] + 0.5) * T, y: (h - 1) * T - 2, name: "Salir a la calle" },
-  };
-  cache.set(bid, interior);
-  return interior;
+  return { solid, items, people, anchors, door, spawn };
 }
 
 // ¿Choca un rectángulo (centrado en cx,cy, medio lado hs) con las paredes o muebles?

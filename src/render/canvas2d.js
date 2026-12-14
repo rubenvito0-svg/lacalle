@@ -12,6 +12,7 @@ import { daylight } from "../sim/clock.js";
 import { activeCars, interactables } from "../sim/world.js";
 import { playerZone } from "../sim/player.js";
 import { getStash, stashTotal } from "../sim/stashes.js";
+import { drawHomeSign2D } from "./homeSigns.js";
 import { STREET, interiorOf, areaOfEntity } from "../sim/areas.js";
 import { createChunkCache, CHUNK } from "./groundChunks.js";
 import { shade, roundRect } from "./util.js";
@@ -113,6 +114,8 @@ export function createRenderer2D(canvas, overlay) {
 
     // Escondites de la calle
     for (const pt of world.stashPoints) if (pt.area === STREET && inView(pt)) drawStashBox(world, p, pt);
+    // Carteles de "SE VENDE" / "TU CASA" (ver sim/properties.js)
+    for (const pt of world.homePoints || []) if (pt.use === "sign" && inView(pt)) drawHomeSign2D(ctx, pt, p);
 
     // Alcance de la patrulla (según la visibilidad de la zona en la que está el jugador)
     const R = VIS[playerZone(p).vis].policeR;

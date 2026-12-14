@@ -55,6 +55,11 @@ function markers(world, p, target) {
   for (const pt of world.stashPoints) {
     if (getStash(world, pt.id, p.id)) at(pt, { color: "#8fbf6a", r: 3, square: true });
   }
+  // Casas: verde = en venta, azul = tuyas (ver sim/properties.js)
+  for (const pt of world.homePoints || []) {
+    if (pt.use !== "sign" || (!pt.forSale && pt.owner !== p.id)) continue;
+    at(pt, { color: pt.forSale ? "#2e9d57" : "#4fc3f7", r: pt.forSale ? 2.5 : 3.5, house: true });
+  }
   for (const q of Object.values(world.players)) {
     at(q, { color: q === p ? "#1fd6c4" : "#d6a21f", r: 4, ring: true });
   }
@@ -63,6 +68,11 @@ function markers(world, p, target) {
 
 function drawMarker(ctx, m, sx, sy) {
   ctx.fillStyle = m.color; ctx.strokeStyle = "#111"; ctx.lineWidth = 1;
+  if (m.house) {   // casita: tejado y cuerpo
+    ctx.beginPath(); ctx.moveTo(sx, sy - m.r * 1.5); ctx.lineTo(sx + m.r * 1.3, sy - m.r * 0.2); ctx.lineTo(sx + m.r, sy - m.r * 0.2);
+    ctx.lineTo(sx + m.r, sy + m.r); ctx.lineTo(sx - m.r, sy + m.r); ctx.lineTo(sx - m.r, sy - m.r * 0.2); ctx.lineTo(sx - m.r * 1.3, sy - m.r * 0.2);
+    ctx.closePath(); ctx.fill(); ctx.stroke(); return;
+  }
   if (m.square) { ctx.fillRect(sx - m.r, sy - m.r, m.r * 2, m.r * 2); ctx.strokeRect(sx - m.r, sy - m.r, m.r * 2, m.r * 2); return; }
   if (m.diamond) {   // contacto de compraventa
     ctx.beginPath(); ctx.moveTo(sx, sy - m.r); ctx.lineTo(sx + m.r, sy); ctx.lineTo(sx, sy + m.r); ctx.lineTo(sx - m.r, sy); ctx.closePath();
@@ -148,6 +158,6 @@ export function drawFullMap(ctx, world, p, target, area) {
   ctx.font = "bold 16px system-ui, sans-serif"; ctx.fillStyle = "#f2e6c9"; ctx.textAlign = "left";
   ctx.fillText("El barri", area.x + 20, area.y + 22);
   ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#958b7e"; ctx.textAlign = "right";
-  ctx.fillText("Tú  ·  vecinos  ·  ◆ contactos  ·  ■ tus escondites  ·  zona azulada = poco vigilada  ·  M: cerrar", area.x + area.w - 20, area.y + 22);
+  ctx.fillText("Tú  ·  vecinos  ·  ◆ contactos  ·  ■ tus escondites · ⌂ casas (verde: en venta)  ·  zona azulada = poco vigilada  ·  M: cerrar", area.x + area.w - 20, area.y + 22);
   ctx.restore();
 }

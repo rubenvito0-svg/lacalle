@@ -21,6 +21,14 @@ import { STREET_OPTIONS } from "./street.js";
 import { STASH_OPTIONS } from "./stashes.js";
 import { TRADE_OPTIONS } from "./trade.js";
 import { HUSTLE_OPTIONS } from "./hustle.js";
+import { HOME_OPTIONS } from "./properties.js";
+
+// Formas permitidas en el aspecto del personaje (las lee el render 3D)
+export const LOOK_CHOICES = {
+  build: ["delgado", "normal", "fuerte", "barriga"],
+  hairStyle: ["short", "buzz", "long", "bun", "ponytail", "curly", "bald", "cap"],
+  beard: ["none", "mustache", "full"],
+};
 
 const OPTIONS = {
   none: () => {},
@@ -29,6 +37,7 @@ const OPTIONS = {
   ...STASH_OPTIONS,
   ...TRADE_OPTIONS,
   ...HUSTLE_OPTIONS,
+  ...HOME_OPTIONS,
 };
 
 export function dispatch(world, playerId, action) {
@@ -72,11 +81,13 @@ export function dispatch(world, playerId, action) {
 
     case "look": {
       // Solo colores "#rrggbb" y un nombre corto: el servidor no se fía de lo que llegue
-      const look = {};
-      for (const k of ["shirt", "skin", "hair", "pants"]) {
-        const c = action.look && action.look[k];
-        if (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) look[k] = c.toLowerCase();
+      const look = {}, a = action.look || {};
+      for (const k of ["shirt", "skin", "hair", "pants", "eye"]) {
+        if (typeof a[k] === "string" && /^#[0-9a-f]{6}$/i.test(a[k])) look[k] = a[k].toLowerCase();
       }
+      const h = Number(a.height);
+      if (Number.isFinite(h)) look.height = Math.round(Math.min(1.15, Math.max(0.85, h)) * 100) / 100;
+      for (const k in LOOK_CHOICES) if (LOOK_CHOICES[k].includes(a[k])) look[k] = a[k];
       p.look = look;
       if (typeof action.name === "string" && !world.online) {
         const name = action.name.replace(/[^\p{L}\p{N} ._'-]/gu, "").trim().slice(0, 16);

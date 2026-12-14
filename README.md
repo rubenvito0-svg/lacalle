@@ -88,6 +88,30 @@ Más formas de producir y vender:
 - **Reventar pisos**: en los portales hay puertas de pisos; de día hay menos gente en casa.
 - **Hora del día** (`DAY_LENGTH`, `TIME_DEMAND`): de noche la droga se paga más; de día, lo demás.
 
+## Propiedades
+
+Ya no hay meta de dinero, así que el gran objetivo es tener casa (o casas). Datos en
+`src/data/properties.js`, lógica en `src/sim/properties.js`, carteles en `src/render/homeSigns.js`.
+
+- **18 casas en venta** repartidas por los portales del mapa, en seis categorías: Pisucho (~500 €),
+  Estudio (~1.300 €), Piso (~4.000 €), Piso reformado (~10.000 €), Ático (~22.000 €) y Gran apartamento
+  (~50.000 €). El precio cambia según el barrio (L'Eixample, más caro; La Sèquia, más barato) y las buenas
+  piden reputación. Se eligen siempre igual a partir del mapa (sin azar): si cambia el mapa, cambia la lista.
+- **Cartel en la acera** junto al portal: verde "SE VENDE", azul "TU CASA". En el mapa (M) salen como casitas.
+- **Interior propio** amueblado según la categoría (del colchón en el suelo al jacuzzi y el billar). Son
+  interiores "virtuales": zona `b<100000 + n>` (`HOME_BID_BASE`), generados en `data/interiorgen.js`.
+- **Escondite de la casa** (acceso `owner` en `sim/stashes.js`): más sitio y menos sospecha cuanto mejor es
+  la casa. Desde el estudio se puede cultivar (las grandes rinden más por cosecha) y desde el piso hay caja
+  fuerte: si encuentran el alijo, el dinero no se lo llevan.
+- **Cama**: "Echar una cabezadita" pone el calor a cero y guarda la partida (evento `{ type: "save" }` que
+  recoge `main.js`). En local, además, "Dormir hasta las 8:00" adelanta el reloj (las plantas crecen mientras).
+- **Alquilarla** a inquilinos: cobras un 3 % del precio por día de juego, pero no puedes entrar.
+- **Vender**: te dan el 80 % de lo que pagaste (hay que vaciarla antes).
+- Comprar da reputación; pagar las caras en billetes sube el calor.
+- Estado: `world.homes` (dueños), `world.homePoints` (carteles y camas) y `player.homes`. En online viajan
+  `homePoints` (colección) y `homes` (global) en `server/snapshot.js`. Si el dueño desaparece del servidor,
+  la casa vuelve a estar en venta. Las partidas guardadas de antes se actualizan solas al cargarlas.
+
 ## Día y noche
 
 Un día dura `DAY_LENGTH` segundos (10 minutos) y la partida empieza a las 17:00 (`START_HOUR`).
@@ -111,6 +135,7 @@ src/
     names.js         nombres de tiendas y callejones, colores, tipos de peatón
     map.js           punto de acceso único a los datos del mapa
     scenes.js        ambientación de los sitios de trapicheo (decoración y gente)
+    properties.js    casas en venta: categorías, precios, interiores y escondites
   sim/               la lógica del juego (sin dibujo, sin teclado)
     world.js         crea el estado "world" (todo serializable a JSON)
     actions.js       dispatch(world, playerId, acción): única entrada desde fuera
@@ -123,6 +148,7 @@ src/
     street.js        hurtos (tirones, terraza, escaparate)
     police.js        patrulla, cacheos, testigos y riesgo
     stashes.js       escondites: acceso, alijo, sospecha, alquiler
+    properties.js    casas: comprar, entrar, dormir, alquilar a inquilinos y vender
     random.js        azar con semilla guardada en world.rng
     clock.js         hora del día, luz del sol y número de día (a partir de world.time)
   render/            dibuja el mundo; solo lee "world"

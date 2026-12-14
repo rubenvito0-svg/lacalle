@@ -99,6 +99,7 @@ function loop(now) {
   send({ type: "move", ...input.moveVector() });
   if (net) { world = net.world; LOCAL_ID = net.id; net.frame(dt); }   // en online el servidor simula; aquí solo se suaviza
   else tick(world, dt);
+  if (world.events.some(e => e.type === "save")) autosave();   // p. ej. al dormir en tu casa (sim/properties.js)
   overlay.consume(world.events);
   world.events.length = 0;
   overlay.update(dt);

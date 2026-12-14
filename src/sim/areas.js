@@ -10,6 +10,7 @@ import { DISTRICTS, BUILDINGS } from "../data/map.js";
 import { ROLES } from "../data/names.js";
 import { STREET, getInterior, bidOf, areaOf, DOORS, doorFront, hitsInterior } from "../data/interiorgen.js";
 import { zoneAt, hitsMap } from "./map.js";
+import { isHomeBid, listingByHomeBid } from "../data/properties.js";
 
 export { STREET };
 export const areaOfEntity = e => (e && e.area) || STREET;
@@ -35,6 +36,7 @@ export function areaZone(area, x, y) {
 // Dónde está algo visto desde la calle: si está dentro de un edificio, en su puerta
 export function streetPos(e) {
   const bid = bidOf(areaOfEntity(e));
+  if (bid >= 0 && isHomeBid(bid)) { const L = listingByHomeBid(bid); return L ? { x: L.sign.x, y: L.sign.y } : e; }   // casa comprada: su cartel
   return bid < 0 ? e : DOORS[bid];
 }
 
@@ -80,6 +82,11 @@ export function enterBuilding(world, p, bid) {
 export function leaveBuilding(world, p) {
   const bid = bidOf(areaOfEntity(p));
   if (bid < 0) return;
+  if (isHomeBid(bid)) {               // casa comprada (ver sim/properties.js): sales junto a su cartel
+    const L = listingByHomeBid(bid);
+    p.area = STREET; p.x = L.sign.x; p.y = L.sign.y + 4; p.fx = 0; p.fy = 1;
+    return;
+  }
   const b = BUILDINGS[bid];
   const [i, j] = doorFront(b);
   p.area = STREET;

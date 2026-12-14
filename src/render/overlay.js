@@ -22,6 +22,7 @@ import { canSellTo, sellsTo } from "../sim/trade.js";
 import { getStash, stashDef, stashContents } from "../sim/stashes.js";
 import { sameArea, interiorOf, streetPos, areaOfEntity } from "../sim/areas.js";
 import { roundRect, wrapText } from "./util.js";
+import { homeLabel, homeLabelColor } from "./homeSigns.js";
 import { drawMinimap, drawFullMap } from "./minimap.js";
 
 export const HUD_H = 80;   // alto de la barra superior de interfaz
@@ -118,6 +119,13 @@ export function createOverlay(canvas) {
       smallLabel(f.x, f.y, s ? `${pt.name}: ${stashContents(s)}${rent}` : pt.name, "#f2e6c9");
     }
 
+    // Carteles de las casas en venta (o ya compradas) cercanas: ver sim/properties.js
+    for (const pt of world.homePoints || []) {
+      if (pt.use !== "sign" || !sameArea(pt, p) || dist(pt, p) >= 110) continue;
+      const f = view.foot(pt);
+      smallLabel(f.x, f.y, homeLabel(pt, p), homeLabelColor(pt, p));
+    }
+
     // Indicador "E" sobre lo que tienes a tu alcance
     const near = p.nearId && entityById(world, p.nearId);
     if (near && !p.dialog && p.status === "playing") {
@@ -128,7 +136,7 @@ export function createOverlay(canvas) {
       if (near.kind === "door" || near.kind === "exit") {
         const f = view.foot(near);
         smallLabel(f.x, f.y, near.kind === "door" ? `Entrar: ${near.name}` : near.name, "#f2e6c9");
-      } else if (near.kind === "local" || near.kind === "walker" || near.kind === "hspot") {
+      } else if (near.kind === "local" || near.kind === "walker" || near.kind === "hspot" || (near.kind === "home" && near.use === "bed")) {
         const f = view.foot(near);
         smallLabel(f.x, f.y, near.name, "#d8d0c4");
       }

@@ -12,7 +12,7 @@ import { createWorld } from "../sim/world.js";
 import { hitsArea } from "../sim/areas.js";
 import { PLAYER_SPEED, PH } from "../config.js";
 
-const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints"];
+const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints", "homePoints"];
 const SNAP_DIST = 160;      // si algo salta más que esto (puerta, teletransporte), no se suaviza
 const SMOOTH = 14;          // cuanto mayor, antes alcanza la posición del servidor
 
@@ -100,6 +100,7 @@ export function connectOnline({ url, name, newChar = false, onStatus = () => {} 
     if (s.market) world.market = s.market;
     if (s.shopCd) world.shopCd = s.shopCd;
     if (s.stashes) world.stashes = s.stashes;
+    if (s.homes) world.homes = s.homes;
     for (const col in s.ents) {
       for (const o of s.ents[col]) {
         let e = index[col].get(o.id);
