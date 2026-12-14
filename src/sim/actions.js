@@ -30,6 +30,7 @@ import { GIG_OPTIONS } from "./gigs.js";
 import { HOME_OPTIONS } from "./properties.js";
 import { playerPunch } from "./brawl.js";
 import { ditchGoods } from "./persecucion.js";
+import { JAIL_OPTIONS, jailPunch } from "./jail.js";
 import { GANG_OPTIONS } from "./gangs.js";
 import { MISSION_OPTIONS, missionBefore, missionAfterChoose, missionEvent } from "./missions.js";
 import { SOCIAL_OPTIONS, openSocial, chat } from "./social.js";
@@ -52,6 +53,7 @@ const OPTIONS = {
   ...GIG_OPTIONS,
   ...HOME_OPTIONS,
   ...MISSION_OPTIONS,
+  ...JAIL_OPTIONS,
   ...GANG_OPTIONS,
   ...SOCIAL_OPTIONS,   // entre jugadores (sim/social.js)
   ...CHARLA_OPTIONS,   // charlar con la gente y sobornos (sim/charla.js)
@@ -96,6 +98,7 @@ export function dispatch(world, playerId, action) {
 
     case "punch":
       playerPunch(world, p);
+      if (p.jail) jailPunch(world, p);      // pegarse en el calabozo: más tiempo dentro
       if (p.act && p.act.type === "punch") missionEvent(world, p, { type: "punch" });
       return;
 

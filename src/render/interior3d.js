@@ -96,6 +96,18 @@ function buildItem(THREE, group, it, box, mat, own, items = []) {
     return;
   }
 
+  // Rejas del calabozo (data/jail.js): barrotes finos con un larguero arriba y otro abajo
+  if (L.bars) {
+    const iron = mat(L.color, { metalness: 0.6, roughness: 0.4 });
+    const horiz = it.w >= it.h, len = horiz ? it.w : it.h;
+    for (const yy of [0.08, h - 0.05]) box(horiz ? len : 0.06, 0.07, horiz ? 0.06 : len, iron, x, yy, z);
+    for (let k = 0.1; k < len; k += 0.2) {
+      const bx = horiz ? it.x + k : x, bz = horiz ? z : it.y + k;
+      box(0.035, h, 0.035, iron, bx, h / 2, bz, false);
+    }
+    return;
+  }
+
   // Silla: asiento a 0.45, cuatro patas y respaldo en el lado contrario a la mesa más cercana
   if (it.t === "chair") {
     const cz = it.y + it.h / 2;

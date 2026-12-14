@@ -10,6 +10,7 @@ import { openDialog, opt } from "./dialog.js";
 import { BRIBE } from "../data/charla.js";
 import { isInside, sameArea } from "./areas.js";
 import { policeStop, startChase } from "./persecucion.js";
+import { jailPlayer, jailGameTime } from "./jail.js";
 import { gangPerk } from "./gangs.js";
 
 // De noche se ve menos: la patrulla te distingue desde más cerca y hay menos testigos atentos
@@ -55,16 +56,19 @@ export function confiscate(p, baseFine) {
 
 // Pillado en plena faena por un secreta (la patrulla ya no te pilla al momento: te persigue)
 export function caught(world, p, byUndercover = false) {
+  const sev = invSeverity(p.inv);
   const { lost, had, paid } = confiscate(p, 45);
   p.rep = Math.max(0, p.rep - 3);
   p.heat = 30; p.cacheoCd = 20;
+  p.arrests = (p.arrests || 0) + 1;
   addFloat(world, p, -26, "¡Pillado!", "#ff6b6b");
   const cop = policeSees(world, p);
   if (cop) cop.hold = 2.5;
+  const secs = jailPlayer(world, p, { crime: "trapicheo", sev });     // ¡al calabozo! (sim/jail.js)
   openDialog(p, POLICE,
     (byUndercover ? "Un agente de paisano lo ha visto todo. " : "Te han visto desde la patrulla. ") +
     (had ? `Te requisan ${lost}` : "No llevabas nada encima") +
-    ` y te cae una multa de ${paid} €. En el barrio se comenta (−3 reputación).`);
+    ` y te cae una multa de ${paid} € (−3 reputación). Te llevan a la comisaría: ${jailGameTime(secs)} de calabozo.`);
 }
 
 export const COP_SIGHT = 130;

@@ -9,7 +9,7 @@
 import { DISPLAY } from "./hud.js";
 
 const CSS = `
-.soc-log { position:absolute; right:14px; bottom:14px; width:min(360px,40vw); display:flex; flex-direction:column; gap:3px;
+.soc-log { position:absolute; right:14px; bottom:46px; width:min(360px,40vw); display:flex; flex-direction:column; gap:3px;
   pointer-events:none; font:13px system-ui,sans-serif; z-index:6; }
 .soc-line { background:rgba(10,12,16,.72); color:#e9fffb; padding:4px 9px; border-radius:8px; border-left:3px solid #4fe0d0;
   transform:skewX(-4deg); transition:opacity .6s; word-wrap:break-word; }
@@ -20,7 +20,7 @@ const CSS = `
 .soc-in.on { display:flex; gap:8px; align-items:center; }
 .soc-in span { font-family:${DISPLAY}; color:#ffb347; font-size:13px; letter-spacing:.5px; }
 .soc-in input { flex:1; background:transparent; border:0; outline:0; color:#fff; font:15px system-ui,sans-serif; }
-.soc-hint { position:absolute; left:50%; bottom:12px; transform:translateX(-50%) skewX(-6deg); display:none; z-index:6;
+.soc-hint { position:absolute; left:50%; bottom:44px; transform:translateX(-50%) skewX(-6deg); display:none; z-index:6;
   background:rgba(10,12,16,.78); color:#e9fffb; padding:5px 12px; border-radius:8px; font:12px system-ui,sans-serif; pointer-events:none;
   border:1px solid rgba(79,224,208,.6); }
 .soc-hint kbd { font-family:${DISPLAY}; color:#4fe0d0; font-size:12px; margin-right:4px; }

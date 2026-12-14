@@ -1639,7 +1639,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     if (a && !!a.obj.userData.sit !== !!e.sit) { scene.remove(a.obj); actors.delete(key); a = null; }
     if (!a) {
       if (!visible || !nearCam(e)) return;          // no se crea hasta que hace falta
-      a = { obj: makePerson(color, ring, looksFor(key, e), { sit: e.sit, dog: e.dog, cart: e.cart, cop: e.kind === "cop" }), x: e.x, y: e.y }; actors.set(key, a);
+      a = { obj: makePerson(color, ring, looksFor(key, e), { sit: e.sit, dog: e.dog, cart: e.cart, cop: e.kind === "cop" || e.role === "guardia" }), x: e.x, y: e.y }; actors.set(key, a);
     }
     a.seen = true;
     a.obj.visible = visible && nearCam(e);

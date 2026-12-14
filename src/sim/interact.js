@@ -13,10 +13,12 @@ import { tryDeliver } from "./gigs.js";
 import { enterBuilding, leaveBuilding } from "./areas.js";
 import { policeSees, startCacheo } from "./police.js";
 import { talkHome } from "./properties.js";
+import { jailInteract } from "./jail.js";
 import { missionInteract } from "./missions.js";
 import { talkGangLeader, talkGangMember, talkGangSpot, gangJobIntercept } from "./gangs.js";
 
 export function interact(world, p, n) {
+  if (p.jail && jailInteract(world, p, n)) return;   // en el calabozo (sim/jail.js)
   if (missionInteract(world, p, n)) return;   // misiones de introducción (sim/missions.js)
   if (n.kind === "door" && tryDeliver(world, p, n)) return;   // reparto entregado (sim/gigs.js)
   if (n.kind === "door") return useDoor(world, p, n);

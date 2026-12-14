@@ -63,6 +63,12 @@ function drawItem(g, it) {
     if (it.t === "plant") { g.fillStyle = "#4e8a3e"; g.beginPath(); g.arc(x + w / 2 - 3, y + h / 2 - 3, r * 0.6, 0, Math.PI * 2); g.fill(); }
     return;
   }
+  if (L.bars) {   // rejas: larguero y barrotes vistos desde arriba
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(x + 2, y + 3, w, h);
+    g.fillStyle = L.color; g.fillRect(x, y + h / 2 - 1.5, w, 3);
+    g.fillStyle = L.top; for (let k = 3; k < w; k += 6) { g.beginPath(); g.arc(x + k, y + h / 2, 2.2, 0, Math.PI * 2); g.fill(); }
+    return;
+  }
   if (L.h > 0.4) { g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(x + 3, y + 4, w, h); }
   g.fillStyle = L.color; g.fillRect(x + 1, y + 1, w - 2, h - 2);
   g.fillStyle = L.top; g.fillRect(x + 3, y + 3, w - 6, h - 6);

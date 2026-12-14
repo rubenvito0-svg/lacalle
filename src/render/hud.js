@@ -162,7 +162,7 @@ export function createHUD(canvas) {
     const sees = !p.dialog && policeSees(world, p);
     const now = {
       money: p.money, rep: p.rep, heatHigh: p.heat >= CACHEO_HEAT, sees,
-      wanted: p.wanted ? p.wanted.kind : null, fichado: p.fichado > 0,
+      wanted: p.wanted ? p.wanted.kind : null, fichado: p.fichado > 0, jail: !!p.jail,
       orders: new Set((p.orders || []).map(o => o.id ?? `${o.npc}${o.item}`)),
       debts: new Set(Object.keys(p.debts || {})), job: p.job ? p.job.steps[p.job.step].text : null,
       full: invTotal(p) >= INV_CAP, day: dayOf(world), night: nightNow(world), title: repTitle(p),
@@ -181,6 +181,8 @@ export function createHUD(canvas) {
       if (now.wanted === "chase" && prev.wanted !== "chase") showBanner("¡PERSECUCIÓN!", "corre y escóndete", NEON.red);
       if (now.wanted === "stop" && !prev.wanted) toast("¡Alto! Te van a registrar", { color: NEON.blue, icon: "🚨", sub: "quieto y te cachean... o corre", life: 3.5 });
       if (!now.wanted && prev.wanted === "chase" && now.fichado) showBanner("¡ESQUINAZO!", "les has dado esquinazo", NEON.green);
+      if (now.jail && !prev.jail) showBanner("AL CALABOZO", "a la sombra una temporada", NEON.blue);
+      if (!now.jail && prev.jail) showBanner("¡LIBRE!", "otra vez en la calle", NEON.green);
       if (now.fichado && !prev.fichado && !now.wanted) toast("Te tienen fichado", { color: NEON.orange, icon: "👁", sub: "si otra patrulla te ve, va a por ti", life: 4.5 });
       for (const o of p.orders || []) if (!prev.orders.has(o.id ?? `${o.npc}${o.item}`)) {
         const n = npcById(world, o.npc);
@@ -570,6 +572,7 @@ export function createHUD(canvas) {
   function drawChase(world, p) {
     const w = p.wanted;
     const cx = canvas.width / 2, y = 104;
+    if (p.jail) { drawJail(p, cx, y); return; }
     if (!w) {
       if (!(p.fichado > 0)) return;
       // fichado: chip pequeño bajo el reloj
@@ -620,6 +623,34 @@ export function createHUD(canvas) {
     keycap(ctx, x + pw - 104, by - 4, "G");
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.font = `bold 10px ${UI}`; ctx.fillStyle = NEON.ink;
     ctx.fillText("tirar género", x + pw - 80, by + 8);
+  }
+
+  /* ---------- Calabozo (sim/jail.js) ---------- */
+  function drawJail(p, cx, y) {
+    const j = p.jail;
+    const pw = 360, ph = 78, x = cx - pw / 2;
+    panel(ctx, x, y, pw, ph, { k: 12, fill: "rgba(14,16,26,.92)", edge: NEON.blue, glow: 10 });
+    // barrotes de adorno
+    ctx.fillStyle = "rgba(90,168,255,.5)";
+    for (let k = 0; k < 4; k++) ctx.fillRect(x + 24 + k * 7, y + 12, 3, 24);
+    ctx.fillRect(x + 22, y + 12, 26, 3); ctx.fillRect(x + 22, y + 33, 26, 3);
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.font = `20px ${DISPLAY}`;
+    inked(ctx, "CALABOZO", x + 60, y + 32, hot(ctx, x + 60, x + 220), 4);
+    const left = Math.max(0, j.left);
+    const min = Math.round(left / 600 * 24 * 60), hh = Math.floor(min / 60), mm = min % 60;
+    ctx.font = `16px ${DISPLAY}`; ctx.textAlign = "right"; ctx.fillStyle = NEON.ink;
+    ctx.fillText(mmss(left), x + pw - 22, y + 30);
+    ctx.font = `bold 11px ${UI}`; ctx.fillStyle = NEON.dim;
+    ctx.fillText(`${hh ? hh + " h " : ""}${mm} min de juego`, x + pw - 22, y + 46);
+    ctx.textAlign = "left";
+    ctx.fillText(`por ${j.crime}`, x + 26, y + 46);
+    const bx = x + 26, by = y + 54, bw = pw - 52, bh = 7;
+    const k = 1 - left / Math.max(1, j.total);
+    ctx.fillStyle = "rgba(244,234,216,.12)"; ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = NEON.blue; ctx.fillRect(bx, by, bw * k, bh);
+    ctx.font = `bold 10px ${UI}`; ctx.fillStyle = NEON.dim;
+    ctx.fillText("Habla con los presos y el guardia · el catre, a la izquierda", bx, by + 19);
   }
 
   /* ---------- Bordes de la pantalla: calor alto o patrulla mirando ---------- */

@@ -87,7 +87,7 @@ const sessions = new Map();          // cuenta → { key, id, user, ws, offlineT
 const SAVE_EVERY_S = 60;
 
 // Campos del jugador que no se guardan (son del momento)
-const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name", "invisible",
+const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name", "invisible", "wanted",
   "offer", "five", "chatAt", "waypoint", "cacheoPend", "charlaMsgs"]);   // ofertas, chat y charla (sim/social.js, sim/charla.js)
 const playerSave = p => Object.fromEntries(Object.entries(p).filter(([k]) => !TRANSIENT.has(k)));
 

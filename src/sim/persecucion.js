@@ -35,7 +35,8 @@ import { dist } from "../util.js";
 import { hitsMap } from "./map.js";
 import { addFloat, emptyInv } from "./world.js";
 import { isInside, STREET, streetPos } from "./areas.js";
-import { playerZone, nightNow, invTotal } from "./player.js";
+import { playerZone, nightNow, invTotal, invSeverity } from "./player.js";
+import { jailPlayer, jailGameTime } from "./jail.js";
 import { openDialog } from "./dialog.js";
 import { confiscate, doCacheo, inCone } from "./police.js";
 import { random, rand, pick } from "./random.js";
@@ -334,21 +335,22 @@ function release(world, p) {
 function arrest(world, p, by) {
   const w = p.wanted;
   const extra = w.t > 4 ? CHASE.fineRun : 0;
+  const sev = invSeverity(p.inv);
   const { lost, had, paid } = confiscate(p, CHASE.fineBase + extra);
   p.rep = Math.max(0, p.rep - 3);
   p.heat = 40; p.cacheoCd = 30; p.fichado = 0;
   p.arrests = (p.arrests || 0) + 1;
-  p.act = { type: "down", until: world.time + 2.2, fx: p.fx || 0, fy: p.fy || 1 };   // reducido en el suelo
   if (p.move) { p.move.dx = 0; p.move.dy = 0; }
   if (by) shout(world, by, "¡Al suelo! ¡Las manos donde las vea!");
   addFloat(world, p, -26, "¡Detenido!", "#ff6b6b");
   world.events.push({ type: "chaseEnd", id: p.id, how: "caught", x: p.x, y: p.y, area: STREET });
   const crime = w.crime || "un delito";
   release(world, p);
+  const secs = jailPlayer(world, p, { crime, sev, ran: !!extra });     // ¡al calabozo! (sim/jail.js)
   openDialog(p, POLICE,
     `Te reducen contra el capó del zeta. Detenido por ${crime}${extra ? " y resistencia a la autoridad" : ""}. ` +
-    (had ? `Te requisan ${lost}` : "No llevabas nada encima") + ` y te cae una multa de ${paid} €. ` +
-    `Después de unas horas en el calabozo, te sueltan (−3 reputación).`);
+    (had ? `Te requisan ${lost}` : "No llevabas nada encima") + ` y te cae una multa de ${paid} € (−3 reputación). ` +
+    `Te llevan a la comisaría: ${jailGameTime(secs)} de calabozo.`);
 }
 
 // Les has dado esquinazo

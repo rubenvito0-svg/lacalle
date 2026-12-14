@@ -150,7 +150,8 @@ function rumorHome(world, p, e) {
   if (!free.length) return null;
   const h = free[0], L = listingById(h.id);
   setWaypoint(p, h, `${TIERS[L.tier].name} en venta`);
-  return { text: `Venden un ${TIERS[L.tier].name.toLowerCase()} ${dist(h, at) < 25 * T ? "aquí al lado" : "no muy lejos"}, ${L.label}. (Te lo marca en el mapa.)` };
+  const tier = TIERS[L.tier].name.toLowerCase(), label = L.label && L.label !== tier ? `, ${L.label}` : "";
+  return { text: `Venden un ${tier} ${dist(h, at) < 25 * T ? "aquí al lado" : "no muy lejos"}${label}. (Te lo marca en el mapa.)` };
 }
 export function makeRumor(world, p, e) {
   const g = e ? groupOf(e) : "calle";

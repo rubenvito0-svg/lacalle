@@ -10,6 +10,7 @@ import { hitsArea, isInside, sameArea, reachDist, STREET } from "./areas.js";
 import { npcById, activeCars, interactables, addFloat } from "./world.js";
 import { policeSees, startCacheo } from "./police.js";
 import { tickPolice, updatePoliceCar } from "./persecucion.js";
+import { tickJail } from "./jail.js";
 import { rand, random, randInt } from "./random.js";
 
 // Solo se comparan entidades cercanas (el mapa es grande): margen en píxeles
@@ -177,6 +178,7 @@ export function tick(world, dt) {
     if (p.job) p.job.time += dt;
     p.heat = Math.max(0, p.heat - HEAT_DECAY * gangHeatMult(p) * dt);
     if (p.cacheoCd > 0) p.cacheoCd -= dt;
+    if (p.jail) tickJail(world, p, dt);     // cumpliendo condena en el calabozo (sim/jail.js)
   }
 
   // El mercado se mueve un poco cada cierto tiempo

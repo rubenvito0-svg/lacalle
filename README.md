@@ -18,6 +18,7 @@ Al usar módulos JavaScript ya no funciona abriendo `index.html` con doble clic.
 
 Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir opciones,
 **M** para el mapa completo del barrio, **V** para cambiar entre vista 3D (por defecto) y 2D,
+**T** para tratar con otro jugador, **Enter** para chatear,
 R para reiniciar, **N** para silenciar el sonido y **− / +** para el volumen.
 
 El barrio mide 160 × 120 casillas. El trazado (calles, avenidas, plazas, mercado, jardín,
@@ -247,6 +248,38 @@ Rivalidades: Quadrat contra Rajolers y Gats, Butaca contra Granotes y Salnitre c
 - **Mapa**: debajo de cada barrio sale de qué banda es el territorio, y los líderes salen con su escudo (categoría "Bandas").
 - **Online**: todo vive en el jugador (`gang`, `gangRep`...) y se guarda en la cuenta; los demás ven tus colores
   (`gang` en `publicPlayer` de `server/snapshot.js`) y las firmas pintadas viajan en `graffiti`.
+
+## Charlar con la gente y tratar con otros jugadores
+
+**Con la gente del barrio** (peatones y gente parada): al hablarles sale **"Charlar…"** (`src/sim/charla.js`,
+textos en `src/data/charla.js`). Cada persona recuerda cómo le caes (`p.charla[id].like`).
+
+- **Darle palique**: frases según quién es (mayores, curritos, chavales, pijos, turistas, gente de la calle...),
+  la hora, tu calor, tu fama y tus colores.
+- **Fuego o un cigarro**: si fuma, te da (y te calmas un poco). Si llevas tabaco, le invitas tú y le caes mejor.
+- **Preguntar por un sitio**: dónde pillar, quién compra, pisos en venta, quién manda, dónde sacar un dinerillo.
+  Te lo marca en el mapa (`p.waypoint`, que `render/mapa` convierte en destino con ruta).
+- **Rumores y chivatazos**: por dónde ronda la patrulla, contactos nuevos (salen en el mapa), qué se paga bien,
+  cómo te ven las bandas. Si no te conoce, cobra 5 €.
+- **Más…**: **ligar** (si sale bien te da su número, +1 reputación las primeras veces, y luego te escribe con
+  algún chivatazo), **hacerle un favor** (le caes bien, a veces propina, y cada 3 favores +1 reputación) y
+  **amenazarle** (los tranquilos sueltan pasta, los de mecha corta te la devuelven; calor, −1 reputación y a
+  veces llaman a la Local).
+- **Sobornar en el cacheo**: si llevas algo cuando el agente te registra, puedes ofrecerle 20, 50 o 120 €
+  «para un café». Cuanto más, más fácil; si sale mal, multa doble y −2 de reputación (`BRIBE` en `data/charla.js`).
+
+**Entre jugadores (online)** (`src/sim/social.js`, interfaz en `src/render/social.js`):
+
+- **T** junto a otro jugador abre el menú: gestos (saludar, chocar esos cinco, abrazo, peineta), frases rápidas,
+  darle dinero, venderle o regalarle género, avalarle para tu banda (hay que ser Soldado) o invitarle a tu casa.
+- Lo que necesita su sí va como **oferta** (`q.offer`): le sale un diálogo con 30 s para aceptar. Al aceptar se
+  comprueba todo en el servidor (distancia, dinero, sitio en la mochila). Vender en plena calle con la patrulla
+  mirando es delito.
+- Los **invitados** entran a tu casa por el cartel de la puerta (`world.homes[id].guests`), pero no tocan tu
+  escondite ni tu cama.
+- **Enter** abre el chat: lo que escribes sale en bocadillo y en el registro de abajo a la derecha. Solo lo oyen
+  los que están cerca (`server/snapshot.js`).
+- **Espacio** también pega a otros jugadores. Si le tumbas, te quedas parte de su cartera.
 
 ## Policía y persecuciones
 

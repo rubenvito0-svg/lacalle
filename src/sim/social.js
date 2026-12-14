@@ -313,7 +313,7 @@ export function guestHomeOptions(world, p, L, h) {
 /* ---------- Chat (Enter) ---------- */
 export function chat(world, p, raw) {
   if (typeof raw !== "string") return;
-  const text = raw.replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, SOCIAL.chatMax);
+  const text = raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, SOCIAL.chatMax);
   if (!text || (p.chatAt != null && p.chatAt <= world.time && world.time - p.chatAt < SOCIAL.chatGap)) return;
   p.chatAt = world.time;
   p.say = { text, mood: "chat", at: world.time, until: world.time + 3 + text.length * 0.06 };
