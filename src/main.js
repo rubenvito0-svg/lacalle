@@ -23,7 +23,9 @@ import { saveGame, loadGame, deleteSave } from "./menu/save.js";
 // Con &nombre=Pepe eliges cómo te ven los demás (también se puede poner en "Crear personaje").
 // La conexión se abre al elegir en el menú de inicio.
 const params = new URLSearchParams(location.search);
-const ONLINE = params.has("online");
+// En la web del servidor (lacalle.onrender.com) se juega online sin poner nada en la
+// dirección: el servidor marca la página con window.LACALLE_ONLINE. Con ?local se juega solo.
+const ONLINE = params.has("online") || (window.LACALLE_ONLINE === true && !params.has("local"));
 if (ONLINE && params.get("nombre")) localStorage.setItem("lacalle.nombre", params.get("nombre"));
 let net = null;
 function connect(name, newChar) {
@@ -40,6 +42,30 @@ let LOCAL_ID = "local";
 const stage = document.getElementById("stage");
 const canvas = document.getElementById("game");
 const glCanvas = document.getElementById("gl");
+
+// El juego ocupa toda la ventana: la interfaz se dibuja siempre a 720 px de alto (mínimo
+// 960 de ancho) y el ancho sigue la proporción de la ventana. Los canvas se estiran con CSS.
+function fitCanvas() {
+  const r = stage.getBoundingClientRect();
+  const a = r.width / Math.max(1, r.height);
+  let w = Math.round(720 * a), h = 720;
+  if (w < 960) { w = 960; h = Math.round(960 / a); }
+  if (canvas.width === w && canvas.height === h) return false;
+  canvas.width = w; canvas.height = h;
+  return true;
+}
+fitCanvas();
+window.addEventListener("resize", () => {
+  if (!fitCanvas()) return;
+  view2D.resize();
+  if (view3D) view3D.resize();
+});
+// F: pantalla completa (no cuenta si estás escribiendo, p. ej. el nombre en el menú)
+window.addEventListener("keydown", e => {
+  if (e.code !== "KeyF" || e.repeat || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+});
 
 const overlay = createOverlay(canvas);
 const view2D = createRenderer2D(canvas, overlay);

@@ -23,7 +23,7 @@ import { getStash, stashDef, stashContents } from "../sim/stashes.js";
 import { sameArea, interiorOf, streetPos, areaOfEntity } from "../sim/areas.js";
 import { roundRect, wrapText } from "./util.js";
 import { homeLabel, homeLabelColor } from "./homeSigns.js";
-import { drawMinimap, drawFullMap } from "./minimap.js";
+import { createMapUI } from "./mapa/index.js";
 
 export const HUD_H = 80;   // alto de la barra superior de interfaz
 
@@ -70,7 +70,7 @@ export function createOverlay(canvas) {
   let floats = [];       // textos flotantes (solo visuales, no son estado del juego)
   let time = 0;          // reloj de animación
   let optRects = [];     // dónde están los botones del diálogo (para el clic)
-  let mapOpen = false;   // mapa completo del barrio (tecla M)
+  const map = createMapUI(canvas, { top: HUD_H });   // minimapa y mapa completo (tecla M): ver render/mapa/
 
   function drawBubble(x, y, text, bg, fg) {
     ctx.font = "bold 12px system-ui, sans-serif";
@@ -267,7 +267,7 @@ export function createOverlay(canvas) {
       }
     }
     ctx.textAlign = "right"; ctx.fillStyle = "#6b6359"; ctx.font = "12px system-ui, sans-serif";
-    ctx.fillText("WASD · E/clic: usar · Espacio: pegar · M: mapa · V: vista 2D/3D · R: reiniciar", canvas.width - 14, 40);
+    ctx.fillText("WASD · E/clic: usar · Espacio: pegar · M: mapa · V: vista 2D/3D · F: pantalla completa · R: reiniciar", canvas.width - 14, 40);
 
     // --- Línea 3: mochila, zona y patrulla
     x = 14;
@@ -371,7 +371,7 @@ export function createOverlay(canvas) {
 
   /* ---------- Interfaz pública ---------- */
   return {
-    reset() { floats = []; },
+    reset() { floats = []; map.reset(); },
 
     // Recoge los eventos que ha generado la simulación
     consume(events) {
@@ -392,12 +392,12 @@ export function createOverlay(canvas) {
     drawUI(world, p) {
       const target = jobTarget(world, p);
       const area = { x: 0, y: HUD_H, w: canvas.width, h: canvas.height - HUD_H };
-      if (mapOpen) drawFullMap(ctx, world, p, target, area);
-      else drawMinimap(ctx, world, p, target, { x: canvas.width - 192, y: HUD_H + 12, w: 180, h: 135 });
+      if (map.open) map.drawFull(world, p, target, area);
+      else map.drawMini(world, p, target);
       drawHUD(world, p); drawDialog(p);
     },
-    toggleMap() { mapOpen = !mapOpen; },
-    get mapOpen() { return mapOpen; },
+    toggleMap() { map.toggle(); },
+    get mapOpen() { return map.open; },
 
     // Coordenadas del evento de ratón → coordenadas del canvas (960×720)
     eventToCanvas(e) {

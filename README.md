@@ -177,10 +177,11 @@ Así, el paso a 3D es cambiar `src/render`, y el online es ejecutar `src/sim` en
 Un servidor (`server/`) ejecuta la misma simulación (`src/sim`) para todos: es la única autoridad.
 Los navegadores solo mandan acciones y dibujan lo que reciben (`src/net/client.js`).
 
-- Jugar online: abre la página del servidor con `?online`, por ejemplo
-  `https://lacalle.onrender.com/?online&nombre=Pepe`. Sin `?online` el juego sigue siendo local.
+- Jugar online: basta con abrir `https://lacalle.onrender.com` y elegir "Crear personaje"
+  (el nombre se pone ahí). La página que sirve el servidor entra sola en modo online; con
+  `?local` se juega solo. En otras webs (Vite, el lanzador) el juego es local salvo con `?online`.
 - Probar en tu PC (con Node instalado): `cd server`, `npm install`, `npm start` y abre
-  `http://localhost:8080/?online` en dos pestañas.
+  `http://localhost:8080` en dos pestañas.
 - El servidor también sirve los ficheros del juego, así que no hace falta Vite ni compilar nada.
 - Cada jugador recibe solo lo que tiene cerca y solo lo que ha cambiado (`server/snapshot.js`).
   Si un render empieza a leer un campo que está en `SERVER_ONLY`, hay que quitarlo de esa lista.

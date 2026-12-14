@@ -43,7 +43,11 @@ export const MENU_CSS = `
 
 /* ---------- Título ---------- */
 .lc-center {
-  position: absolute; inset: 0; z-index: 2;
+  /* caja 4:3 centrada: así título y "Crear personaje" caben igual en pantallas anchas o altas
+     (dentro, cqw/cqh se miden sobre esta caja) */
+  position: absolute; inset: 0; margin: auto; z-index: 2;
+  width: min(100cqw, 133.333cqh); height: min(100cqh, 75cqw);
+  container-type: size;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2cqh;
 }
@@ -160,6 +164,30 @@ export const MENU_CSS = `
 .lc-row .lc-btn:hover { transform: scale(1.04); }
 .lc-note { font-size: 1.1cqw; opacity: .6; }
 
+.lc-btn.lc-small { min-width: 20cqw; font-size: 1.6cqw; padding: 1cqh 2cqw; }
+
+/* ---------- Créditos (rótulo que sube, como en el cine) ---------- */
+.lc-credits {
+  display: none; position: absolute; inset: 6cqh 0; z-index: 4; overflow: hidden; cursor: pointer;
+  background: rgba(8, 5, 10, .82);
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+.lc-menu.step-credits .lc-credits { display: block; }
+.lc-menu.step-credits .lc-titlebox { opacity: 0; }
+.lc-roll { position: absolute; left: 0; right: 0; text-align: center; animation: lc-roll 26s linear infinite; }
+@keyframes lc-roll { from { transform: translateY(90cqh); } to { transform: translateY(-100%); } }
+.lc-cr-title {
+  font-family: "Bungee", "Impact", sans-serif; font-size: 7cqw; color: #ffb347;
+  text-shadow: .3cqw .3cqw 0 #5b1630, 0 0 2cqw rgba(255, 110, 60, .45);
+}
+.lc-cr-by { font-family: "Permanent Marker", cursive; font-size: 2.4cqw; color: #2ef2dc; margin-bottom: 7cqh;
+  text-shadow: 0 0 1cqw rgba(46, 242, 220, .6); }
+.lc-cr-role { font-size: 1.3cqw; letter-spacing: .3em; text-transform: uppercase; opacity: .6; margin-top: 4.5cqh; }
+.lc-cr-who { font-family: "Bungee", "Impact", sans-serif; font-size: 2.6cqw; color: #f4ead8; margin-top: .6cqh; }
+.lc-cr-end { margin-top: 12cqh; font-family: "Permanent Marker", cursive; font-size: 3cqw; color: #ff6a3d; }
+.lc-cr-end span { display: block; font-family: system-ui, sans-serif; font-size: 1.3cqw; color: #f4ead8; opacity: .6; letter-spacing: .3em; margin-top: 1cqh; }
+
 /* ---------- Esquinas ---------- */
 .lc-mute {
   position: absolute; right: 2cqw; bottom: 8cqh; z-index: 3;
@@ -167,6 +195,7 @@ export const MENU_CSS = `
   background: rgba(20, 12, 20, .6); border: 1px solid rgba(255, 255, 255, .15); padding: .7cqh 1cqw;
 }
 .lc-mute:hover { border-color: #2ef2dc; }
-.lc-credit { position: absolute; left: 2cqw; bottom: 8cqh; z-index: 3; font-size: 1.05cqw; opacity: .5; }
+.lc-menu.step-create .lc-credit { display: none; }
+.lc-credit { position: absolute; left: 2cqw; bottom: 8cqh; z-index: 5; font-size: 1.05cqw; line-height: 1.5; opacity: .55; }
 .lc-help { position: absolute; left: 0; right: 0; bottom: 8cqh; z-index: 3; text-align: center; font-size: 1.1cqw; opacity: .55; }
 `;

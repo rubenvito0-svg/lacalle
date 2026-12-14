@@ -416,7 +416,7 @@ function looksFor(key, e) {
 /* ===================================================================== */
 
 export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
-  const CW = overlayCanvas.width, CH = overlayCanvas.height;
+  let CW = overlayCanvas.width, CH = overlayCanvas.height;   // cambian con resize()
   const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // más de 1.5 apenas se nota y cuesta mucha GPU
   renderer.setSize(CW, CH, false);
@@ -485,8 +485,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   /* ---------- Cámara ortográfica inclinada ---------- */
   // El HUD tapa la franja superior: desplazamos el encuadre para que el jugador
   // quede centrado en la parte visible.
-  const aspect = CW / CH;
-  const hudShift = (VIEW_H * HUD_H / CH) / 2;
+  let aspect = CW / CH;
+  let hudShift = (VIEW_H * HUD_H / CH) / 2;
   const camera = new THREE.OrthographicCamera(
     -VIEW_H * aspect / 2, VIEW_H * aspect / 2, VIEW_H / 2 + hudShift, -VIEW_H / 2 + hudShift, 0.1, 200);
   const camTarget = new THREE.Vector3(COLS / 2, 0, ROWS / 2);
@@ -1768,7 +1768,19 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   let time = 0, lastPlayerId = null, lastArea = STREET;
 
   // Hasta dónde puede ir el centro de la cámara sin enseñar el vacío fuera del mapa
-  const halfX = VIEW_H * aspect / 2, halfZ = (VIEW_H / 2 - hudShift) / Math.sin(TILT);
+  let halfX = VIEW_H * aspect / 2, halfZ = (VIEW_H / 2 - hudShift) / Math.sin(TILT);
+
+  // La ventana cambió de tamaño (main.js ya ajustó el canvas de la interfaz)
+  function resize() {
+    CW = overlayCanvas.width; CH = overlayCanvas.height;
+    renderer.setSize(CW, CH, false);
+    aspect = CW / CH;
+    hudShift = (VIEW_H * HUD_H / CH) / 2;
+    Object.assign(camera, { left: -VIEW_H * aspect / 2, right: VIEW_H * aspect / 2, top: VIEW_H / 2 + hudShift, bottom: -VIEW_H / 2 + hudShift });
+    camera.updateProjectionMatrix();
+    halfX = VIEW_H * aspect / 2; halfZ = (VIEW_H / 2 - hudShift) / Math.sin(TILT);
+    snapCamera = true;
+  }
 
   function updateCamera(p, dt, bounds) {
     const [bw, bh] = bounds;
@@ -1911,6 +1923,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   /* ---------- Interfaz pública ---------- */
   return {
     name: "3D",
+    resize,
     reset() { snapCamera = true; },
 
     draw(world, playerId, dt) {

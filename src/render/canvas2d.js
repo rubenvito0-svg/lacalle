@@ -64,7 +64,7 @@ export function createRenderer2D(canvas, overlay) {
   }
 
   // Cámara: esquina superior izquierda de lo visible, en píxeles del mundo
-  const VW = canvas.width, VH = canvas.height - HUD_H;
+  let VW = canvas.width, VH = canvas.height - HUD_H;   // cambian con resize()
   const cam = { x: 0, y: 0, ready: false };
   const inView = (e, m = 60) => e.x > cam.x - m && e.x < cam.x + VW + m && e.y > cam.y - m && e.y < cam.y + VH + m;
 
@@ -232,6 +232,7 @@ export function createRenderer2D(canvas, overlay) {
 
   return {
     name: "2D",
+    resize() { VW = canvas.width; VH = canvas.height - HUD_H; cam.ready = false; },
     reset() { cam.ready = false; },
 
     draw(world, playerId, dt) {

@@ -41,7 +41,7 @@ export function createInput(canvas, { getPlayer, send, restart, toggleView, over
     const { x: sx, y: sy } = overlay.eventToCanvas(e);
     const p = getPlayer();
     if (!p || p.status !== "playing") return;
-    if (overlay.mapOpen && !p.dialog) { overlay.toggleMap(); return; }   // clic en el mapa: cerrarlo
+    if (overlay.mapOpen && !p.dialog) return;   // con el mapa abierto, el ratón es del mapa (render/mapa/index.js)
 
     if (p.dialog) {
       if (p.dialog.options) {

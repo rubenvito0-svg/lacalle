@@ -65,7 +65,10 @@ const server = http.createServer(async (req, res) => {
   try {
     if (!(await stat(file)).isFile()) throw new Error();
     res.writeHead(200, { "content-type": MIME[extname(file)] || "application/octet-stream", "cache-control": "no-cache" });
-    res.end(await readFile(file));
+    let body = await readFile(file);
+    // La página servida desde aquí abre el juego directamente en modo online
+    if (path === "/index.html") body = String(body).replace("<head>", "<head>\n<script>window.LACALLE_ONLINE = true;</script>");
+    res.end(body);
   } catch { res.writeHead(404); res.end("No existe"); }
 });
 
@@ -144,4 +147,4 @@ setInterval(() => {
   }
 }, 1000 / TICK_HZ);
 
-server.listen(PORT, () => console.log(`La Calle online en http://localhost:${PORT}/?online (semilla ${seed})`));
+server.listen(PORT, () => console.log(`La Calle online en http://localhost:${PORT}/ (semilla ${seed})`));
