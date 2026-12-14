@@ -38,64 +38,59 @@ const CSS = `
 .lc-tut p { margin: 0 0 1cqh; font-size: 1.45cqw; line-height: 1.45; color: rgba(244,234,216,.88); }
 .lc-tut p b { color: #ffe08a; font-weight: 700; }
 
-/* Ilustración */
-.lc-tut-art { position: relative; height: 38cqh; border-radius: 1cqw; overflow: hidden;
+/* Ilustración: es su propio contenedor, así que aquí cqw/cqh son % del recuadro del dibujo */
+.lc-tut-art { position: relative; height: 38cqh; border-radius: 1cqw; overflow: hidden; container-type: size;
   background: radial-gradient(120% 100% at 50% 100%, #3b1f2b 0%, #1a1420 70%); border: 1px solid rgba(255,255,255,.08); }
 .lc-tut-art * { position: absolute; }
-.lc-key { display: grid; place-items: center; width: 4.4cqw; height: 4.4cqw; border-radius: .7cqw;
-  font-family: "Bungee", "Impact", sans-serif; font-size: 1.9cqw; color: #f4ead8;
-  background: linear-gradient(#3a2a3a, #241824); box-shadow: 0 .5cqw 0 #120a12, 0 0 0 2px rgba(255,255,255,.12) inset; }
-.lc-key.wide { width: 15cqw; font-size: 1.3cqw; }
+.lc-key { display: grid; place-items: center; width: 14cqw; height: 14cqw; border-radius: 2.2cqw;
+  font-family: "Bungee", "Impact", sans-serif; font-size: 6cqw; color: #f4ead8;
+  background: linear-gradient(#3a2a3a, #241824); box-shadow: 0 1.6cqw 0 #120a12, 0 0 0 2px rgba(255,255,255,.12) inset; }
+.lc-key.wide { width: 50cqw; font-size: 4.6cqw; }
 .lc-key.press { animation: lcPress 2.4s infinite; }
-@keyframes lcPress { 0%, 18%, 100% { transform: translateY(0); box-shadow: 0 .5cqw 0 #120a12, 0 0 0 2px rgba(255,255,255,.12) inset; color: #f4ead8 }
-  6%, 12% { transform: translateY(.45cqw); box-shadow: 0 .05cqw 0 #120a12, 0 0 1.4cqw #2ef2dc, 0 0 0 2px #2ef2dc inset; color: #2ef2dc } }
-.lc-dot { width: 2.6cqw; height: 2.6cqw; border-radius: 50%; border: .35cqw solid #fff; box-sizing: border-box; }
-.lc-bubble { padding: .8cqh 1cqw; border-radius: 1cqw; background: #f4ead8; color: #1b0f14; font-weight: 800; font-size: 1.3cqw; white-space: nowrap; }
+@keyframes lcPress { 0%, 18%, 100% { transform: translateY(0); box-shadow: 0 1.6cqw 0 #120a12, 0 0 0 2px rgba(255,255,255,.12) inset; color: #f4ead8 }
+  6%, 12% { transform: translateY(1.4cqw); box-shadow: 0 .2cqw 0 #120a12, 0 0 4cqw #2ef2dc, 0 0 0 2px #2ef2dc inset; color: #2ef2dc } }
+.lc-dot { width: 8cqw; height: 8cqw; border-radius: 50%; border: 1.1cqw solid #fff; box-sizing: border-box; }
+.lc-bubble { padding: 2.4cqh 3cqw; border-radius: 3cqw; background: #f4ead8; color: #1b0f14; font-weight: 800; font-size: 4.2cqw; white-space: nowrap; }
 .lc-pop { animation: lcPop 2.4s infinite; transform-origin: bottom left; }
 @keyframes lcPop { 0%, 15% { transform: scale(0); opacity: 0 } 25%, 80% { transform: scale(1); opacity: 1 } 92%, 100% { transform: scale(.6); opacity: 0 } }
-.lc-bang { font-family: "Bungee", "Impact", sans-serif; font-size: 2.6cqw; color: #1b0f14; background: #ffe08a; width: 3.4cqw; height: 3.4cqw;
-  display: grid; place-items: center; border-radius: .6cqw; animation: lcBounce 1s ease-in-out infinite; box-shadow: 0 0 1.4cqw rgba(255,224,138,.8); }
-@keyframes lcBounce { 50% { transform: translateY(-1.2cqh) } }
+.lc-bang { font-family: "Bungee", "Impact", sans-serif; font-size: 8cqw; color: #1b0f14; background: #ffe08a; width: 11cqw; height: 11cqw;
+  display: grid; place-items: center; border-radius: 2cqw; animation: lcBounce 1s ease-in-out infinite; box-shadow: 0 0 4cqw rgba(255,224,138,.8); }
+@keyframes lcBounce { 50% { transform: translateY(-4cqh) } }
 .lc-walk { animation: lcWalk 4.8s ease-in-out infinite; }
-@keyframes lcWalk { 0%, 100% { transform: translate(0,0) } 25% { transform: translate(0,-6cqh) } 50% { transform: translate(7cqw,-6cqh) } 75% { transform: translate(7cqw,0) } }
-.lc-coin { font-family: "Bungee", "Impact", sans-serif; font-size: 2.2cqw; color: #ffe08a; text-shadow: 0 0 1cqw rgba(255,224,138,.8); opacity: 0; animation: lcFly 2.4s infinite; }
+@keyframes lcWalk { 0%, 100% { transform: translate(0,0) } 25% { transform: translate(0,-14cqh) } 50% { transform: translate(34cqw,-14cqh) } 75% { transform: translate(34cqw,0) } }
+.lc-coin { font-family: "Bungee", "Impact", sans-serif; font-size: 8cqw; color: #ffe08a; text-shadow: 0 0 3cqw rgba(255,224,138,.8); opacity: 0; animation: lcFly 2.4s infinite; }
 @keyframes lcFly { 0% { opacity: 0; transform: translate(0,0) scale(.6) } 15% { opacity: 1 } 70% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.1) } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1) } }
-.lc-cash { font-family: "Bungee", "Impact", sans-serif; font-size: 3.6cqw; color: #7fe08a; text-shadow: 0 0 1.4cqw rgba(127,224,138,.6); }
-.lc-bar { height: 2.2cqh; border-radius: 1cqh; background: #2a1e28; overflow: hidden; box-shadow: 0 0 0 2px rgba(255,255,255,.1) inset; }
-.lc-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 1cqh; animation: lcHeat 4s ease-in infinite;
+.lc-cash { font-family: "Bungee", "Impact", sans-serif; font-size: 10cqw; color: #7fe08a; text-shadow: 0 0 4cqw rgba(127,224,138,.6); animation: lcBounce 2.4s ease-in-out infinite; }
+.lc-bar { height: 7cqh; border-radius: 4cqh; background: #2a1e28; overflow: hidden; box-shadow: 0 0 0 2px rgba(255,255,255,.1) inset; }
+.lc-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4cqh; animation: lcHeat 4s ease-in infinite;
   background: linear-gradient(90deg, #8fbf6a, #ffb04d 55%, #ff5a5a); }
 @keyframes lcHeat { 0% { width: 4% } 70%, 85% { width: 92% } 100% { width: 4% } }
-.lc-siren { width: 5cqw; height: 1.6cqh; border-radius: 1cqh; animation: lcSiren .5s steps(1) infinite; }
-@keyframes lcSiren { 0% { background: #ff3b3b; box-shadow: 0 0 2.4cqw #ff3b3b, -3cqw 0 3cqw rgba(255,59,59,.5) } 50% { background: #3b7bff; box-shadow: 0 0 2.4cqw #3b7bff, 3cqw 0 3cqw rgba(59,123,255,.5) } }
-.lc-car { width: 11cqw; height: 5cqh; border-radius: 1.2cqh; background: #e9eef5; box-shadow: 0 0 0 .4cqh #1b2a4a inset; animation: lcDrive 4s linear infinite; }
-.lc-car::after { content: "POLICÍA"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: 1cqw; color: #1b3a8a; letter-spacing: .1em; }
-@keyframes lcDrive { from { transform: translateX(-18cqw) } to { transform: translateX(34cqw) } }
-.lc-door { width: 6cqw; height: 13cqh; border-radius: .6cqw .6cqw 0 0; background: #5b3a2a; box-shadow: 0 0 0 .3cqw #2a1a12 inset; }
-.lc-pow { font-family: "Bungee", "Impact", sans-serif; font-size: 3.4cqw; color: #ffe08a; -webkit-text-stroke: .15cqw #5b1630;
-  animation: lcPow 1.6s infinite; text-shadow: .25cqw .25cqw 0 #e8336b; }
+.lc-heatlbl { font-family: "Bungee", "Impact", sans-serif; font-size: 4.4cqw; color: rgba(244,234,216,.6); }
+.lc-siren { width: 16cqw; height: 4.5cqh; border-radius: 2cqh; animation: lcSiren .5s steps(1) infinite; }
+@keyframes lcSiren { 0% { background: #ff3b3b; box-shadow: 0 0 7cqw #ff3b3b, -10cqw 0 9cqw rgba(255,59,59,.5) } 50% { background: #3b7bff; box-shadow: 0 0 7cqw #3b7bff, 10cqw 0 9cqw rgba(59,123,255,.5) } }
+.lc-car { width: 36cqw; height: 17cqh; border-radius: 3cqh; background: #e9eef5; box-shadow: 0 0 0 1cqh #1b2a4a inset; animation: lcDrive 4s linear infinite; }
+.lc-car b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: 4.2cqw; color: #1b3a8a; letter-spacing: .1em; }
+@keyframes lcDrive { from { transform: translateX(-40cqw) } to { transform: translateX(110cqw) } }
+.lc-door { width: 17cqw; height: 40cqh; border-radius: 1.6cqw 1.6cqw 0 0; background: #5b3a2a; box-shadow: 0 0 0 1cqw #2a1a12 inset, 0 0 6cqw rgba(255,179,71,.35); }
+.lc-pow { font-family: "Bungee", "Impact", sans-serif; font-size: 12cqw; color: #ffe08a; -webkit-text-stroke: .5cqw #5b1630;
+  animation: lcPow 1.6s infinite; text-shadow: .8cqw .8cqw 0 #e8336b; }
 @keyframes lcPow { 0%, 30% { transform: scale(0) rotate(-20deg); opacity: 0 } 40% { transform: scale(1.3) rotate(-8deg); opacity: 1 } 70% { transform: scale(1) rotate(-8deg); opacity: 1 } 100% { opacity: 0 } }
-.lc-fist { font-size: 4.6cqw; animation: lcJab 1.6s infinite; }
-@keyframes lcJab { 0%, 20%, 60%, 100% { transform: translateX(0) } 35% { transform: translateX(6cqw) } }
+.lc-fist { font-size: 15cqw; animation: lcJab 1.6s infinite; }
+@keyframes lcJab { 0%, 20%, 60%, 100% { transform: translateX(0) } 35% { transform: translateX(16cqw) } }
 .lc-sky { inset: 0; animation: lcSky 8s ease-in-out infinite; }
 @keyframes lcSky { 0%, 35% { background: linear-gradient(#ffb347, #ff6a3d 60%, #3b1f2b) } 50%, 85% { background: linear-gradient(#0e1030, #1a1440 60%, #120a18) } 100% { background: linear-gradient(#ffb347, #ff6a3d 60%, #3b1f2b) } }
-.lc-orbit { left: 50%; top: 62%; width: 0; height: 0; animation: lcOrbit 8s ease-in-out infinite; }
-@keyframes lcOrbit { 0%, 35% { transform: rotate(-30deg) } 50%, 85% { transform: rotate(-210deg) } 100% { transform: rotate(-390deg) } }
-.lc-sun, .lc-moon { width: 5cqw; height: 5cqw; border-radius: 50%; left: -2.5cqw; top: -2.5cqw; }
-.lc-sun { transform: translateY(-22cqh); background: #ffe08a; box-shadow: 0 0 3cqw #ffb347; }
-.lc-moon { transform: translateY(22cqh) rotate(180deg); background: #e6ecff; box-shadow: 0 0 2.4cqw #9fb6ff; }
-.lc-roofs { left: 0; right: 0; bottom: 0; height: 12cqh; background: #120a12;
+.lc-orbit { left: 50%; top: 85%; width: 0; height: 0; animation: lcOrbit 8s ease-in-out infinite; }
+@keyframes lcOrbit { 0%, 35% { transform: rotate(-25deg) } 50%, 85% { transform: rotate(-180deg) } 100% { transform: rotate(-385deg) } }
+.lc-sun, .lc-moon { width: 15cqw; height: 15cqw; border-radius: 50%; left: -7.5cqw; top: -7.5cqw; }
+.lc-sun { transform: translateY(-60cqh); background: #ffe08a; box-shadow: 0 0 9cqw #ffb347; }
+.lc-moon { transform: translateY(60cqh) rotate(180deg); background: #e6ecff; box-shadow: 0 0 7cqw #9fb6ff; }
+.lc-roofs { left: 0; right: 0; bottom: 0; height: 34cqh; background: #120a12;
   clip-path: polygon(0 40%, 10% 40%, 10% 10%, 22% 10%, 22% 50%, 34% 50%, 34% 0, 46% 0, 46% 35%, 60% 35%, 60% 15%, 72% 15%, 72% 45%, 84% 45%, 84% 5%, 100% 5%, 100% 100%, 0 100%); }
-.lc-win { width: .9cqw; height: 1.2cqh; background: #ffd34d; box-shadow: 0 0 .8cqw #ffd34d; animation: lcWin 8s infinite; }
+.lc-win { width: 3cqw; height: 4cqh; background: #ffd34d; box-shadow: 0 0 3cqw #ffd34d; animation: lcWin 8s infinite; }
 @keyframes lcWin { 0%, 40% { opacity: 0 } 50%, 85% { opacity: 1 } 100% { opacity: 0 } }
-.lc-map { inset: 2cqh 2cqw; border-radius: 1cqw; background:
-  linear-gradient(90deg, transparent 47%, #5a4a3a 47% 53%, transparent 53%), linear-gradient(0deg, transparent 47%, #5a4a3a 47% 53%, transparent 53%),
-  linear-gradient(90deg, transparent 18%, #4a3c30 18% 21%, transparent 21% 78%, #4a3c30 78% 81%, transparent 81%), #2a2228; }
-.lc-star { font-size: 3.4cqw; color: #ffe08a; text-shadow: 0 0 1.4cqw #ffb347; animation: lcBounce 1s ease-in-out infinite; }
-.lc-path { height: .5cqh; background: repeating-linear-gradient(90deg, #ffe08a 0 1cqw, transparent 1cqw 1.8cqw); animation: lcDash 1s linear infinite; }
-@keyframes lcDash { to { background-position: 1.8cqw 0 } }
-.lc-reme { width: 14cqh; height: 14cqh; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #f2c9a0 0 30%, #e8b4d8 31% 100%);
-  box-shadow: 0 0 0 .5cqh #fff, 0 0 3cqw rgba(232,180,216,.7); animation: lcBounce 1.6s ease-in-out infinite; }
-.lc-hand { font-size: 4cqw; animation: lcWave 1s ease-in-out infinite; transform-origin: 70% 90%; }
+.lc-reme { width: 40cqh; height: 40cqh; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #f2c9a0 0 30%, #e8b4d8 31% 100%);
+  box-shadow: 0 0 0 1.5cqh #fff, 0 0 9cqw rgba(232,180,216,.7); animation: lcBounce 1.6s ease-in-out infinite; }
+.lc-hand { font-size: 13cqw; animation: lcWave 1s ease-in-out infinite; transform-origin: 70% 90%; }
 @keyframes lcWave { 50% { transform: rotate(22deg) } }
 
 /* Pie: puntos y botones */
@@ -116,49 +111,50 @@ const CSS = `
 const CARDS = [
   { tag: "Benvingut", title: "Muévete por el barri",
     text: "Con <b>WASD</b> o las <b>flechas</b> te mueves. El barrio es grande: calles, plazas, el mercado, el Port...",
-    art: `<div class="lc-key press" style="left:14cqw;top:6cqh;animation-delay:0s">W</div>
-          <div class="lc-key press" style="left:9cqw;top:14cqh;animation-delay:.6s">A</div>
-          <div class="lc-key press" style="left:14cqw;top:14cqh;animation-delay:1.2s">S</div>
-          <div class="lc-key press" style="left:19cqw;top:14cqh;animation-delay:1.8s">D</div>
-          <div class="lc-dot lc-walk" style="left:12cqw;top:29cqh;background:#2ef2dc"></div>` },
+    art: `<div class="lc-key press" style="left:43%;top:8%;animation-delay:0s">W</div>
+          <div class="lc-key press" style="left:27%;top:32%;animation-delay:.6s">A</div>
+          <div class="lc-key press" style="left:43%;top:32%;animation-delay:1.2s">S</div>
+          <div class="lc-key press" style="left:59%;top:32%;animation-delay:1.8s">D</div>
+          <div class="lc-dot lc-walk" style="left:30%;top:78%;background:#2ef2dc"></div>` },
   { tag: "¿Qué pasa, nano?", title: "Habla con la gente",
     text: "Acércate y pulsa <b>E</b> (o haz clic). Elige respuesta con <b>1-6</b>. El <b>!</b> amarillo marca a quién buscas.",
-    art: `<div class="lc-bang" style="left:9.6cqw;top:5cqh">!</div>
-          <div class="lc-dot" style="left:10cqw;top:13cqh;background:#e8b4d8"></div>
-          <div class="lc-bubble lc-pop" style="left:13.5cqw;top:6cqh">¡Xe, nano! ¿Qué te cuentas?</div>
-          <div class="lc-dot" style="left:10cqw;top:24cqh;background:#2ef2dc"></div>
-          <div class="lc-key press" style="left:15cqw;top:23cqh">E</div>` },
+    art: `<div class="lc-bang" style="left:12%;top:8%">!</div>
+          <div class="lc-dot" style="left:13.5%;top:30%;background:#e8b4d8"></div>
+          <div class="lc-bubble lc-pop" style="left:27%;top:14%">¡Xe, nano! ¿Qué tal?</div>
+          <div class="lc-dot" style="left:13.5%;top:68%;background:#2ef2dc"></div>
+          <div class="lc-key press" style="left:30%;top:62%">E</div>` },
   { tag: "Compra barato", title: "...y vende caro",
     text: "Los contactos con <b>€</b> encima te compran o te venden. <b>Regatea</b> para sacar más, pero sin pasarte, que se mosquean.",
-    art: `<div class="lc-dot" style="left:6cqw;top:17cqh;background:#6c7a3a"></div>
-          <div class="lc-dot" style="left:26cqw;top:17cqh;background:#5aa0a0"></div>
-          <div class="lc-coin" style="left:8cqw;top:13cqh;--dx:18cqw;--dy:0">€</div>
-          <div class="lc-coin" style="left:8cqw;top:13cqh;--dx:18cqw;--dy:-4cqh;animation-delay:.8s">€</div>
-          <div class="lc-coin" style="left:8cqw;top:13cqh;--dx:18cqw;--dy:4cqh;animation-delay:1.6s">€</div>
-          <div class="lc-cash" style="left:9cqw;top:26cqh">12€ → 25€</div>` },
+    art: `<div class="lc-dot" style="left:10%;top:28%;background:#6c7a3a"></div>
+          <div class="lc-dot" style="left:80%;top:28%;background:#5aa0a0"></div>
+          <div class="lc-coin" style="left:20%;top:22%;--dx:52cqw;--dy:0">€</div>
+          <div class="lc-coin" style="left:20%;top:22%;--dx:52cqw;--dy:-10cqh;animation-delay:.8s">€</div>
+          <div class="lc-coin" style="left:20%;top:22%;--dx:52cqw;--dy:10cqh;animation-delay:1.6s">€</div>
+          <div class="lc-cash" style="left:14%;top:62%">12€ → 25€</div>` },
   { tag: "Ojo con la Local", title: "El calor",
     text: "Trapichear da <b>calor</b>. Si pasa la raya y la patrulla te ve, te cachean. Métete en un <b>portal</b> o guarda el género en un <b>escondite</b>.",
-    art: `<div class="lc-bar" style="left:3cqw;right:3cqw;top:5cqh"><i></i></div>
-          <div style="left:calc(3cqw + 50%);top:3.6cqh;width:2px;height:5cqh;background:rgba(255,255,255,.5)"></div>
-          <div class="lc-car" style="left:0;top:22cqh"><div class="lc-siren" style="left:3cqw;top:-1.8cqh"></div></div>
-          <div class="lc-door" style="right:3cqw;bottom:0"></div>` },
+    art: `<div class="lc-heatlbl" style="left:8%;top:6%">CALOR</div>
+          <div class="lc-bar" style="left:8%;right:8%;top:20%"><i></i></div>
+          <div style="left:50%;top:16%;width:2px;height:15cqh;background:rgba(255,255,255,.6)"></div>
+          <div class="lc-door" style="right:8%;bottom:0"></div>
+          <div class="lc-car" style="left:0;top:56%"><b>POLICÍA</b><div class="lc-siren" style="left:10cqw;top:-5cqh"></div></div>` },
   { tag: "¡Pam!", title: "Las peleas",
     text: "Con <b>Espacio</b> pegas al que tengas delante. Ganar una pelea justa da reputación; pegar a quien no se defiende, te la quita.",
-    art: `<div class="lc-fist" style="left:5cqw;top:12cqh">👊</div>
-          <div class="lc-pow" style="left:17cqw;top:9cqh">¡POW!</div>
-          <div class="lc-key wide press" style="left:8cqw;top:27cqh">ESPACIO</div>` },
+    art: `<div class="lc-fist" style="left:10%;top:22%">👊</div>
+          <div class="lc-pow" style="left:46%;top:16%">¡POW!</div>
+          <div class="lc-key wide press" style="left:25%;top:68%">ESPACIO</div>` },
   { tag: "El barri no dorm", title: "Mapa, día y noche",
     text: "<b>M</b> abre el mapa: la <b>★</b> es adonde tienes que ir. Un día dura 10 minutos y de noche todo cambia: más fiesta, menos ojos.",
     art: `<div class="lc-sky"></div>
           <div class="lc-orbit"><div class="lc-sun"></div><div class="lc-moon"></div></div>
           <div class="lc-roofs"></div>
-          <div class="lc-win" style="left:14cqw;bottom:5cqh"></div><div class="lc-win" style="left:26cqw;bottom:3cqh"></div><div class="lc-win" style="left:6cqw;bottom:2cqh"></div>
-          <div class="lc-key press" style="right:2cqw;top:2cqh">M</div>` },
+          <div class="lc-win" style="left:40%;bottom:12%"></div><div class="lc-win" style="left:75%;bottom:8%"></div><div class="lc-win" style="left:15%;bottom:6%"></div>
+          <div class="lc-key press" style="right:5%;top:6%">M</div>` },
   { tag: "Te están esperando", title: "La Iaia Reme",
     text: "En la plaza te espera la <b>Iaia Reme</b>: te enseñará el barrio con unas misiones cortas, con premio. Si ya te lo sabes, dile que pasas.",
-    art: `<div class="lc-reme" style="left:calc(50% - 7cqh);top:7cqh"></div>
-          <div class="lc-hand" style="left:calc(50% + 6cqh);top:6cqh">👋</div>
-          <div class="lc-bubble lc-pop" style="left:calc(50% - 9cqw);top:28cqh">¡Ehhh, tú! ¡Nano! Ven p'acá</div>` },
+    art: `<div class="lc-reme" style="left:calc(50% - 20cqh);top:8%"></div>
+          <div class="lc-hand" style="left:calc(50% + 16cqh);top:6%">👋</div>
+          <div class="lc-bubble lc-pop" style="left:16%;top:66%">¡Ehhh, tú! ¡Nano! Ven p'acá</div>` },
 ];
 
 let styled = false;

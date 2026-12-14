@@ -520,6 +520,20 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const SUN_BASE = SUN_OFFSET.clone();
   // Unas pocas luces fijas que se colocan en las farolas más cercanas a la cámara (siempre en la
   // escena para no recompilar materiales; de día con intensidad 0)
+  // Resplandor barato de TODAS las farolas (sin luces reales): una mancha de luz en el suelo y un
+  // halo alrededor del farol, con mezcla aditiva. De día su material está oculto y no se dibuja.
+  const glowTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.35, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const glowMat = (color) => new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity: 0, visible: false,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const poolMat = glowMat(0xffa850), haloMat = glowMat(0xffd08a);
+  const poolGeo = new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2);
+  const haloGeo = new THREE.PlaneGeometry(1.1, 1.1);
   const LAMP_LIGHTS = Array.from({ length: 4 }, () => {   // cada luz cuesta en TODOS los píxeles, aunque esté apagada
     const l = new THREE.PointLight(0xffb866, 0, 6, 1.6);
     scene.add(l);
@@ -556,6 +570,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     // Luz real de las farolas cercanas. Solo hay LAMP_LIGHTS luces: para que no se vea cómo
     // saltan de una farola a otra al moverse, cada una se apaga poco a poco al acercarse al
     // límite (la distancia de la primera farola que se queda sin luz).
+    poolMat.visible = haloMat.visible = dark > 0.02;
+    poolMat.opacity = 0.5 * dark; haloMat.opacity = 0.8 * dark;
     if (dark < 0.05) { for (const l of LAMP_LIGHTS) l.intensity = 0; return; }
     const d2 = l => (l.x - camTarget.x) ** 2 + (l.y - camTarget.z) ** 2;
     const near = LAMPS.filter(l => Math.abs(l.x - camTarget.x) < 22 && Math.abs(l.y - camTarget.z) < 18)
@@ -1005,6 +1021,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       const heads = new THREE.InstancedMesh(headGeo, mat("#2e2e30", { roughness: 0.5, metalness: 0.5 }), arms);
       const glass = new THREE.InstancedMesh(lanternGeo, mat("#fff0c0", { emissive: "#ffcf7a", emissiveIntensity: 0.5, roughness: 0.2 }), arms);
       const bases = new THREE.InstancedMesh(poleBaseGeo, mat("#2e2e30", { roughness: 0.5, metalness: 0.5 }), lamps.length);
+      const pools = new THREE.InstancedMesh(poolGeo, poolMat, arms), haloM = new THREE.InstancedMesh(haloGeo, haloMat, arms);
+      pools.renderOrder = haloM.renderOrder = 2;
       let a = 0;
       lamps.forEach((l, n) => {
         dummy.position.set(l.x, 1.35, l.y); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
@@ -1020,13 +1038,17 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
           heads.setMatrixAt(a, dummy.matrix);
           dummy.position.y = 2.47; dummy.updateMatrix();
           glass.setMatrixAt(a, dummy.matrix);
+          dummy.rotation.set(-TILT, 0, 0); dummy.updateMatrix();   // el halo mira a la cámara (inclinación fija)
+          haloM.setMatrixAt(a, dummy.matrix);
+          dummy.rotation.set(0, 0, 0); dummy.position.set(l.x + ax * 0.55, 0.04, l.y + az * 0.55); dummy.updateMatrix();
+          pools.setMatrixAt(a, dummy.matrix);
           a++;
         }
         dummy.rotation.set(0, 0, 0);
       });
       poles.castShadow = heads.castShadow = bases.castShadow = true;
-      group.add(poles, armM, heads, glass, bases);
-      disposables.push(poles, armM, heads, glass, bases);
+      group.add(poles, armM, heads, glass, bases, pools, haloM);
+      disposables.push(poles, armM, heads, glass, bases, pools, haloM);
     }
 
     // Fuentes
@@ -1600,6 +1622,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
 
   function syncActor(key, e, color, ring, visible, faceX, faceY, bob = 0) {
     let a = actors.get(key);
+    // Se ha levantado de la silla (o vuelve a sentarse) tras un roce: se rehace el muñeco (sim/brawl.js)
+    if (a && !!a.obj.userData.sit !== !!e.sit) { scene.remove(a.obj); actors.delete(key); a = null; }
     if (!a) {
       if (!visible || !nearCam(e)) return;          // no se crea hasta que hace falta
       a = { obj: makePerson(color, ring, looksFor(key, e), { sit: e.sit, dog: e.dog, cart: e.cart, cop: e.kind === "cop" }), x: e.x, y: e.y }; actors.set(key, a);

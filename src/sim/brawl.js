@@ -54,7 +54,23 @@ function face(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
   return { fx: dx / d, fy: dy / d };
 }
+// Alguien sentado (terraza, banco) se levanta antes de pelear, huir o encajar un golpe,
+// y da un paso atrás para no quedarse dentro de la silla. Se vuelve a sentar al calmarse.
+const SEATED_OK = new Set(["greet", "insult"]);
+function standUp(e) {
+  if (!e.sit) return;
+  e.seat = { x: e.x, y: e.y };
+  const [fx, fy] = e.face || [0, 1];
+  e.x -= fx * 14; e.y -= fy * 14;
+  e.sit = false;
+}
+function sitBack(e) {
+  if (!e.seat) return;
+  e.x = e.seat.x; e.y = e.seat.y; e.sit = true;
+  delete e.seat;
+}
 function setAct(world, e, type, dur, toward, extra = null) {
+  if (e.kind === "local" && !SEATED_OK.has(type)) standUp(e);
   const f = toward ? face(e, toward) : { fx: e.act ? e.act.fx : 0, fy: e.act ? e.act.fy : 1 };
   e.act = { type, until: now(world) + dur, ...f, ...(extra || {}) };
 }
@@ -359,6 +375,7 @@ export function tickBrawl(world, dt) {
       e.hp = Math.min(100, e.hp + BRAWL.hpRegen * dt);
       if (e.hp >= 100) { delete e.hp; delete e.fought; }
     }
+    if (e.seat && !e.act && e.hp == null && e.fleeAt == null) sitBack(e);   // ya tranquilo: vuelve a su silla
   }
   for (const p of Object.values(world.players)) {
     if (p.say && p.say.until < t) delete p.say;

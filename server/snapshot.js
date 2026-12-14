@@ -14,7 +14,7 @@ export const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stash
 // Si un render empieza a usar alguno de estos, quítalo de aquí.
 const SERVER_ONLY = new Set(["path", "street", "idx", "step", "speed", "wait", "blockedT", "saidSorry",
   "robbedCd", "saleCd", "honkCd", "stopT", "v", "hold", "timer", "restock",
-  "meetCd", "fleeAt", "fought", "pathT", "offLane", "shoutT", "crew", "dead"]);
+  "meetCd", "fleeAt", "fought", "seat", "pathT", "offLane", "shoutT", "crew", "dead"]);
 const round = v => typeof v === "number" ? Math.round(v * 10) / 10 : v;
 
 // Radio de interés (px del mundo). La vista son 960×720, con margen.

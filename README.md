@@ -45,6 +45,8 @@ cadencia andaluza, sin archivos ni derechos de nadie). N la silencia; la prefere
 
 ## Misiones de introducción
 
+Antes, al crear personaje (en local y en online), salen 7 **tarjetas animadas** de bienvenida (`src/menu/tutorial.js`, solo HTML/CSS, estilo neón): moverse, hablar, compraventa, calor, peleas, mapa/día-noche y la Reme. E/→ siguiente, ←/A atrás, Esc saltar; mientras están abiertas el teclado no llega al juego.
+
 Al crear personaje, la **Iaia Reme** (en su silla de la plaza, al lado de donde empiezas; ex-contrabandista
 del Port con mucha guasa) te enseña el barrio con 10 misiones cortas. Algunas las da otro conocido:
 Rafa (regatear), Nacho (escondites) y Kiko (pelear).

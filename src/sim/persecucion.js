@@ -42,10 +42,10 @@ import { random, rand, pick } from "./random.js";
 
 export const CHASE = {
   walk: 95,          // agente que viene a registrarte (andando con prisa)
-  run: 138,          // agente corriendo (el jugador va a 150: si no te atascas, le sacas ventaja)
+  run: 134,          // agente corriendo (el jugador va a 150: si no te atascas, le sacas ventaja)
   back: 85,          // agente volviendo al coche
   car: 178,          // zeta persiguiendo por la calzada
-  catchR: 20,        // a esta distancia el agente te echa el guante
+  catchR: 17,        // a esta distancia el agente te echa el guante
   carCatchR: 30,     // el coche te cierra el paso si estás en la calzada
   jumpR: 150,        // a esta distancia del jugador se baja un agente del coche
   sightMin: 150,     // durante la persecución te ven desde más lejos que en patrulla
@@ -157,6 +157,7 @@ function spawnCop(world, car, target, mode) {
     look: { ...COP_LOOKS[n % COP_LOOKS.length], top: "jacket", jacket: "#1b2b55", pants: "#1a2238", shoes: "#111111",
       hairStyle: "cap", capColor: "#1b2b55", height: 1.02 },
     carId: car.id, target: target.id, mode, area: STREET, x, y, fx: 0, fy: 1, path: null, pathT: 0, shoutT: 2,
+    delay: mode === "chase" ? 0.9 : 0.5,   // lo que tarda en abrir la puerta y bajarse
   };
   list.push(cop);
   return cop;
@@ -239,7 +240,7 @@ export function updatePoliceCar(world, c, dt) {
     const d = dist(c, { x: gx, y: gy });
     drive(c, d < 60 ? CHASE.car * 0.5 : CHASE.car, dt);
     if (d < CHASE.jumpR && c.crew > 0 && (!w.seen || !drivable[tileOf(p.x, p.y)] || d < 70) &&
-        !cops(world).some(k => k.carId === c.id && k.mode === "chase" && k.target === p.id && dist(k, p) < d)) {
+        !cops(world).some(k => k.carId === c.id && k.mode === "chase" && k.target === p.id && (w.t < 8 || dist(k, p) < d))) {
       const k = spawnCop(world, c, p, "chase");
       if (k) shout(world, k, pick(world, SHOUT_RUN));
     }
@@ -432,12 +433,12 @@ function tickWanted(world, p, dt) {
     if (w.lost >= CHASE.loseT) { escape(world, p); return; }
   }
 
-  // ¿Te cogen?
-  if (!inside) {
+  // ¿Te cogen? (el primer segundo no: es lo que tardas en reaccionar y salir por patas)
+  if (!inside && w.t > 1) {
     const downed = p.act && p.act.type === "down" && p.act.until > world.time;
     for (const k of cops(world)) {
       if (k.target !== p.id || k.mode !== "chase") continue;
-      if (dist(k, p) <= CHASE.catchR + (downed ? 14 : 0)) { arrest(world, p, k); return; }
+      if (!(k.delay > 0) && dist(k, p) <= CHASE.catchR + (downed ? 14 : 0)) { arrest(world, p, k); return; }
     }
     if (drivable[tileOf(p.x, p.y)]) for (const c of world.cars) {
       if (c.police && c.mode === "chase" && c.target === p.id && dist(c, p) <= CHASE.carCatchR) { arrest(world, p, c); return; }
@@ -472,6 +473,7 @@ function tickCop(world, k, dt) {
     if (moveCop(world, k, car.x, car.y, CHASE.back, dt) || dist(k, car) < 22) { k.dead = true; car.crew = (car.crew || 0) + 1; }
     return;
   }
+  if (k.delay > 0) { k.delay -= dt; k.fx = p.x - k.x; k.fy = p.y - k.y; return; }
   const w = p.wanted;
   if (k.mode === "stop") {
     if (dist(k, p) <= CHASE.catchR + 6) {
