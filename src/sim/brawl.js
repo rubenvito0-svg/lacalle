@@ -2,7 +2,7 @@
    ROCES Y PELEAS
    La gente que se cruza por la calle se saluda o se suelta algo, y muy de
    vez en cuando la cosa acaba a golpes. El jugador también puede pegar
-   (acción "punch", tecla F), con sus consecuencias: Policía, testigos,
+   (acción "punch", tecla Espacio), con sus consecuencias: Policía, testigos,
    reputación y contactos mosqueados.
 
    Todo es serializable y vive en el mundo:
@@ -246,7 +246,7 @@ function policeNear(world, e) {
   return null;
 }
 
-/* ---------- El jugador pega (tecla F) ---------- */
+/* ---------- El jugador pega (tecla Espacio) ---------- */
 function punchTarget(world, p) {
   const fx = p.fx || 0, fy = (p.fx || p.fy) ? p.fy : 1;
   let best = null, bestS = Infinity;
@@ -382,7 +382,7 @@ export function tickBrawl(world, dt) {
   if (world.brawlScanT <= 0) { world.brawlScanT = BRAWL.scanPeriod; scanMeetings(world); }
 }
 
-// Para probar desde la consola (calle.brawl.forceFight()): la pelea más cercana posible al jugador
+// Para probar desde la consola (import("/src/sim/brawl.js") y forceEncounter(calle.world, jugador)): la pelea más cercana posible al jugador
 export function forceEncounter(world, p, kind = "fight") {
   const ws = world.walkers.filter(w => !busy(world, w) && dist(w, p) < 600).sort((a, b) => dist(a, p) - dist(b, p));
   const fighters = ws.filter(w => temperOf(w) > 0.3);

@@ -267,7 +267,7 @@ export function createOverlay(canvas) {
       }
     }
     ctx.textAlign = "right"; ctx.fillStyle = "#6b6359"; ctx.font = "12px system-ui, sans-serif";
-    ctx.fillText("WASD · E/clic: usar · F: pegar · M: mapa · V: vista 2D/3D · R: reiniciar", canvas.width - 14, 40);
+    ctx.fillText("WASD · E/clic: usar · Espacio: pegar · M: mapa · V: vista 2D/3D · R: reiniciar", canvas.width - 14, 40);
 
     // --- Línea 3: mochila, zona y patrulla
     x = 14;

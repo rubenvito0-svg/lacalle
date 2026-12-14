@@ -31,7 +31,7 @@ export function createInput(canvas, { getPlayer, send, restart, toggleView, over
       return;
     }
     if (e.code === "KeyE") send({ type: "interact" });
-    if (e.code === "KeyF") send({ type: "punch" });
+    if (e.code === "Space") send({ type: "punch" });   // F es pantalla completa (main.js)
   });
   window.addEventListener("keyup", e => { keys[e.code] = false; });
   window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });

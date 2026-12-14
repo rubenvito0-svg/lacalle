@@ -7,7 +7,7 @@
      { type: "choose", index }         elegir opción del diálogo abierto
      { type: "closeDialog" }           cerrar un diálogo sin opciones
      { type: "look", name?, look }     nombre y aspecto del personaje (menú "Crear personaje")
-     { type: "punch" }                 pegar a quien tengas delante (tecla F, ver sim/brawl.js)
+     { type: "punch" }                 pegar a quien tengas delante (tecla Espacio, ver sim/brawl.js)
    La simulación valida todo (distancias, que exista el diálogo...), así que
    un servidor puede ejecutar este mismo código y fiarse de sus resultados.
    ===================================================================== */
