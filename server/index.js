@@ -38,6 +38,44 @@ const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || 24;
 const KEEP_OFFLINE_S = 10 * 60;      // si te desconectas, tu personaje te espera 10 minutos
 const MAX_MSGS_PER_S = 60;           // protección básica contra inundar el servidor
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const PUBLIC_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "public");
+
+/* ---------- Para buscadores (Google) y para compartir en redes ---------- */
+// Dirección pública del juego (cámbiala en Render con SITE_URL si usas un dominio propio)
+const SITE = (process.env.SITE_URL || "https://lacalle.onrender.com").replace(/\/$/, "");
+const escAttr = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const SEO_TITLE = "La Calle — juego online gratis en un barrio de València";
+const SEO_DESC = "Juego online y gratis en las calles de un barrio de València: haz recados, compra y vende, esquiva a la Policía Local y juega con tus amigos desde el navegador.";
+const SEO_HEAD = `
+<script>window.LACALLE_ONLINE = true;</script>
+<meta name="description" content="${escAttr(SEO_DESC)}">
+<link rel="canonical" href="${SITE}/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="La Calle">
+<meta property="og:title" content="${escAttr(SEO_TITLE)}">
+<meta property="og:description" content="Búscate la vida en un barrio de València. Juego online gratis, en el navegador y con amigos.">
+<meta property="og:image" content="${SITE}/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="${SITE}/">
+<meta property="og:locale" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14120f">
+${process.env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${escAttr(process.env.GOOGLE_SITE_VERIFICATION)}">` : ""}
+<script type="application/ld+json">${JSON.stringify({
+  "@context": "https://schema.org", "@type": "VideoGame", name: "La Calle", url: SITE + "/", image: SITE + "/og.png",
+  description: SEO_DESC, inLanguage: "es", genre: ["Simulación", "Mundo abierto", "Multijugador"],
+  gamePlatform: "Navegador web", playMode: ["SinglePlayer", "MultiPlayer"], applicationCategory: "Game",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  contentLocation: { "@type": "Place", name: "València, España" },
+})}</script>`;
+const SEO_NOSCRIPT = `<noscript><h1>La Calle</h1><p>${SEO_DESC}</p><p>Necesitas activar JavaScript para jugar. <a href="/sobre">Qué es La Calle</a></p></noscript>`;
+const ROBOTS = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /ws\n\nSitemap: ${SITE}/sitemap.xml\n`;
+const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${SITE}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>${SITE}/sobre</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+</urlset>
+`;
 
 /* ---------- Mundo ---------- */
 const seed = Number(process.env.SEED) || (Date.now() | 0);
@@ -74,6 +112,18 @@ const server = http.createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (path === "/") path = "/index.html";
   if (path.startsWith("/api/")) return api(req, res, path);
+  if (path === "/robots.txt") { res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }); res.end(ROBOTS); return; }
+  if (path === "/sitemap.xml") { res.writeHead(200, { "content-type": "application/xml; charset=utf-8" }); res.end(SITEMAP); return; }
+  if (path === "/og.png" || path === "/sobre") {
+    try {
+      const f = path === "/og.png" ? "og.png" : "sobre.html";
+      let body = await readFile(join(PUBLIC_DIR, f));
+      if (f.endsWith(".html")) body = String(body).replaceAll("%SITE%", SITE);
+      res.writeHead(200, { "content-type": f.endsWith(".png") ? "image/png" : "text/html; charset=utf-8", "cache-control": "public, max-age=3600" });
+      res.end(body);
+    } catch { res.writeHead(404); res.end("No existe"); }
+    return;
+  }
   if (path === "/salud") { res.writeHead(200, { "content-type": "text/plain" }); res.end("ok " + onlineCount()); return; }
   const file = normalize(join(ROOT, path));
   if (!file.startsWith(ROOT) || !PUBLIC.some(r => r.test(path))) { res.writeHead(404); res.end("No existe"); return; }
@@ -82,7 +132,12 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "content-type": MIME[extname(file)] || "application/octet-stream", "cache-control": "no-cache" });
     let body = await readFile(file);
     // La página servida desde aquí abre el juego directamente en modo online
-    if (path === "/index.html") body = String(body).replace("<head>", "<head>\n<script>window.LACALLE_ONLINE = true;</script>");
+    // y lleva título, descripción y datos para Google y para compartir en redes
+    // (después de <meta charset>, que tiene que ir al principio)
+    if (path === "/index.html") body = (/<meta charset[^>]*>/i.test(String(body))
+        ? String(body).replace(/<meta charset[^>]*>/i, m => m + SEO_HEAD)
+        : String(body).replace("<head>", "<head>" + SEO_HEAD))
+      .replace(/<title>[^<]*<\/title>/, `<title>${SEO_TITLE}</title>`).replace(/<body([^>]*)>/, `<body$1>${SEO_NOSCRIPT}`);
     res.end(body);
   } catch { res.writeHead(404); res.end("No existe"); }
 });

@@ -365,6 +365,10 @@ Los navegadores solo mandan acciones y dibujan lo que reciben (`src/net/client.j
   personaje te espera 10 minutos (el navegador guarda una ficha en `localStorage`).
 - De momento la partida vive en memoria: si el servidor se reinicia o se duerme, el barrio empieza de cero.
 - Alojamiento: `render.yaml` define el servicio gratuito `lacalle` en Render.
+- Google y redes: el servidor añade a la portada título, descripción, Open Graph (imagen `server/public/og.png`)
+  y datos estructurados, y sirve `/robots.txt`, `/sitemap.xml` y `/sobre` (página con texto sobre el juego,
+  `server/public/sobre.html`). Variables opcionales en Render: `GOOGLE_SITE_VERIFICATION` (código de Search
+  Console) y `SITE_URL` (si se usa un dominio propio).
 - Administradores: las cuentas de la variable de entorno `ADMIN_USERS` (en Render, separadas por comas)
   tienen un panel con F9 (`src/net/admin.js`, órdenes en `server/admin.js`): dar dinero o reputación,
   quitar calor y persecución, cambiar la hora, ir junto a un jugador o personaje, ser invisible, mandar
