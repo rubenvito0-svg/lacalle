@@ -14,18 +14,28 @@ import { W, H } from "../config.js";
 import { createMusic } from "./music.js";
 import { savedSummary, ago } from "./save.js";
 import { MENU_CSS } from "./styles.js";
+import { LOOK_CHOICES } from "../sim/actions.js";
 
 const GHOST = "menu-cam";          // "jugador" invisible que hace de cámara
 const SHOT_S = 9;                  // segundos por plano
 const START_AT = 20.1;             // hora del barrio de fondo: atardecer, luego se encienden las farolas
 
+// Colores (muestras) y formas (botones) del creador de personaje.
+// Las formas permitidas salen de sim/actions.js, que es quien las valida.
 export const LOOKS = {
   shirt: ["#1fd6c4", "#e8336b", "#ff8a1f", "#f4d03f", "#3c8dde", "#7d4ad9", "#2e9e5b", "#f4f1ea", "#1d1d1d"],
   skin:  ["#f0c9a8", "#e8bf9a", "#d9a77f", "#c68e62", "#a8724a", "#8d5a3b"],
   hair:  ["#1a1a1a", "#3a2a20", "#6b4a2e", "#a07a4a", "#d9b56a", "#7a3a2a", "#c9c9c9"],
+  eye:   ["#3a2a1a", "#6b4a2e", "#3c7a4a", "#3c6a9e", "#7a8a96", "#1a1a1a"],
   pants: ["#2b3a55", "#3a3a3a", "#1d1d1d", "#5a5048", "#4a5a6a", "#6b5a3a", "#8a2a2a"],
 };
-const LOOK_LABELS = { shirt: "Camiseta", skin: "Piel", hair: "Pelo", pants: "Pantalón" };
+const LOOK_LABELS = { shirt: "Camiseta", skin: "Piel", hair: "Pelo", eye: "Ojos", pants: "Pantalón",
+  build: "Complexión", hairStyle: "Peinado", beard: "Barba" };
+const CHOICE_LABELS = {
+  delgado: "Delgado", normal: "Normal", fuerte: "Fuerte", barriga: "Barriga",
+  short: "Corto", buzz: "Rapado", long: "Largo", bun: "Moño", ponytail: "Coleta", curly: "Rizos", bald: "Calvo", cap: "Gorra",
+  none: "Nada", mustache: "Bigote", full: "Barba",
+};
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Bungee&family=Permanent+Marker&display=swap";
 
@@ -112,9 +122,10 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
       <div class="lc-press">Pulsa cualquier tecla</div>
       <nav class="lc-nav"></nav>
       <div class="lc-create"></div>
+      <div class="lc-credits"><div class="lc-roll"></div></div>
     </div>
     <button class="lc-mute" type="button"></button>
-    <div class="lc-credit">Música original hecha con código</div>
+    <div class="lc-credit">Creado por Rubén Ruiz<br>Música: colab entre Claude y Rubén</div>
     <div class="lc-help"></div>
     <div class="lc-fade"></div>`;
   stage.appendChild(root);
@@ -122,11 +133,12 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
   const fade = $(".lc-fade"), nav = $(".lc-nav"), create = $(".lc-create"), help = $(".lc-help"), muteBtn = $(".lc-mute");
 
   const setStep = s => {
-    root.classList.remove("step-press", "step-main", "step-create");
+    root.classList.remove("step-press", "step-main", "step-create", "step-credits");
     root.classList.add("step-" + s);
     step = s;
     help.textContent = s === "main" ? "↑ ↓ para elegir · Enter para aceptar · N música"
-      : s === "create" ? "Escribe tu nombre y elige tu pinta · Esc para volver" : "";
+      : s === "create" ? "Escribe tu nombre y elige tu pinta · Esc para volver"
+      : s === "credits" ? "Esc, Enter o clic para volver" : "";
   };
   let step = "press";
 
@@ -148,7 +160,9 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     bCont.disabled = !canContinue;
     bCont.onclick = () => go({ mode: "continue" });
     bNew.onclick = () => openCreate();
-    buttons = canContinue ? [bCont, bNew] : [bNew, bCont];
+    const bCred = el("button", "lc-btn lc-small", "Créditos");
+    bCred.onclick = openCredits;
+    buttons = canContinue ? [bCont, bNew, bCred] : [bNew, bCont, bCred];
     nav.append(...buttons);
     buttons.forEach((b, i) => b.addEventListener("mouseenter", () => { if (!b.disabled) select(i); }));
     select(0);
@@ -166,10 +180,17 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
 
   /* ---------- Crear personaje ---------- */
   const look = {};
-  for (const k in LOOKS) look[k] = pickOf(LOOKS[k]);
+  function randomLook() {
+    for (const k in LOOKS) look[k] = pickOf(LOOKS[k]);
+    for (const k in LOOK_CHOICES) look[k] = pickOf(LOOK_CHOICES[k]);
+    look.beard = Math.random() < 0.6 ? "none" : pickOf(LOOK_CHOICES.beard);
+    look.height = Math.round((0.9 + Math.random() * 0.2) * 100) / 100;
+  }
+  randomLook();
   let previewCanvas = null, nameInput = null;
 
   function openCreate() {
+    const typed = nameInput ? nameInput.value : null;
     create.innerHTML = "";
     previewCanvas = el("canvas", "lc-preview");
     previewCanvas.width = 220; previewCanvas.height = 340;
@@ -178,9 +199,12 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     const nameBox = el("div", null, `<div class="lc-label">Nombre</div>`);
     nameInput = el("input", "lc-name");
     nameInput.maxLength = 16; nameInput.placeholder = "¿Cómo te llaman en el barrio?";
-    nameInput.value = localStorage.getItem("lacalle.nombre") || "";
+    nameInput.value = typed ?? (localStorage.getItem("lacalle.nombre") || "");
     nameBox.append(nameInput);
     fields.append(nameBox);
+
+    const cols = el("div", "lc-cols");
+    const colA = el("div", "lc-col"), colB = el("div", "lc-col");
     for (const k in LOOKS) {
       const row = el("div", null, `<div class="lc-label">${LOOK_LABELS[k]}</div>`);
       const sw = el("div", "lc-swatches");
@@ -191,12 +215,36 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
         sw.append(b);
       }
       row.append(sw);
-      fields.append(row);
+      colA.append(row);
     }
+    // Altura: deslizador de 0.85 a 1.15
+    const hRow = el("div", null, `<div class="lc-label">Altura <span class="lc-val"></span></div>`);
+    const range = el("input", "lc-range");
+    Object.assign(range, { type: "range", min: 0.85, max: 1.15, step: 0.01, value: look.height });
+    const showH = () => { hRow.querySelector(".lc-val").textContent = `${Math.round(172 * look.height)} cm`; };
+    range.oninput = () => { look.height = Number(range.value); showH(); };
+    showH();
+    hRow.append(range);
+    colB.append(hRow);
+    for (const k in LOOK_CHOICES) {
+      const row = el("div", null, `<div class="lc-label">${LOOK_LABELS[k]}</div>`);
+      const chips = el("div", "lc-chips");
+      for (const v of LOOK_CHOICES[k]) {
+        const b = el("button", "lc-chip" + (look[k] === v ? " on" : ""), CHOICE_LABELS[v] || v);
+        b.type = "button";
+        b.onclick = () => { look[k] = v; for (const x of chips.children) x.classList.toggle("on", x === b); };
+        chips.append(b);
+      }
+      row.append(chips);
+      colB.append(row);
+    }
+    cols.append(colA, colB);
+    fields.append(cols);
+
     const btns = el("div", "lc-row");
     const back = el("button", "lc-btn", "Volver"); back.type = "button"; back.onclick = () => { setStep("main"); root.focus(); };
     const rnd = el("button", "lc-btn", "Al azar"); rnd.type = "button";
-    rnd.onclick = () => { for (const k in LOOKS) look[k] = pickOf(LOOKS[k]); openCreate(); };
+    rnd.onclick = () => { randomLook(); openCreate(); };
     const goB = el("button", "lc-btn lc-go", "¡A la calle!"); goB.type = "button";
     goB.onclick = startNew;
     btns.append(back, rnd, goB);
@@ -214,41 +262,87 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     go({ mode: "new", name, look: { ...look } });
   }
 
-  // Muñeco de frente con los colores elegidos (se mueve un poco, como respirando)
+  // Muñeco de frente con lo elegido (se mueve un poco, como respirando).
+  // Es solo una muestra: el personaje de verdad lo dibuja el render 3D.
   function drawPreview(t) {
     const c = previewCanvas;
     if (!c || step !== "create") return;
     const g = c.getContext("2d"), W = c.width, H = c.height;
-    // pared con un poco de luz de farola y acera
     const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#2a1e28"); bg.addColorStop(.75, "#3a2a30"); bg.addColorStop(.75, "#555"); bg.addColorStop(1, "#3a3a3a");
+    bg.addColorStop(0, "#2a1e28"); bg.addColorStop(.8, "#3a2a30"); bg.addColorStop(.8, "#555"); bg.addColorStop(1, "#3a3a3a");
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    const glow = g.createRadialGradient(W / 2, 40, 5, W / 2, 40, 220);
+    const glow = g.createRadialGradient(W / 2, 30, 5, W / 2, 30, 230);
     glow.addColorStop(0, "rgba(255,190,110,.35)"); glow.addColorStop(1, "rgba(255,190,110,0)");
     g.fillStyle = glow; g.fillRect(0, 0, W, H);
-    const cx = W / 2, bob = Math.sin(t * 2.2) * 2, foot = H * 0.86;
-    g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(cx, foot + 4, 46, 10, 0, 0, Math.PI * 2); g.fill();
+
+    const S = 0.82 * (look.height || 1);                       // escala por altura
+    const bw = { delgado: 0.82, normal: 1, fuerte: 1.18, barriga: 1.08 }[look.build] || 1;
+    const cx = W / 2, foot = H * 0.9, bob = Math.sin(t * 2.2) * 2;
     const r = (x, y, w, h, col, rad = 8) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, rad); g.fill(); };
-    // piernas y zapatillas
-    r(cx - 30, foot - 110, 26, 108, look.pants, 8); r(cx + 4, foot - 110, 26, 108, look.pants, 8);
-    r(cx - 34, foot - 12, 32, 14, "#f0f0f0", 6); r(cx + 2, foot - 12, 32, 14, "#f0f0f0", 6);
-    // cuerpo
-    const top = foot - 210 + bob;
-    r(cx - 64, top + 62, 22, 90, look.shirt, 10); r(cx + 42, top + 62, 22, 90, look.shirt, 10);   // brazos
-    r(cx - 62, top + 140, 18, 20, look.skin, 9); r(cx + 44, top + 140, 18, 20, look.skin, 9);     // manos
-    r(cx - 46, top + 56, 92, 108, look.shirt, 16);
-    g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(cx - 46, top + 140, 92, 24);
-    r(cx - 10, top + 44, 20, 18, look.skin, 4);                                                   // cuello
-    // cabeza, pelo y cara
-    g.fillStyle = look.skin; g.beginPath(); g.arc(cx, top + 18, 36, 0, Math.PI * 2); g.fill();
-    g.fillStyle = look.hair; g.beginPath(); g.arc(cx, top + 10, 37, Math.PI * 1.02, Math.PI * 1.98); g.fill();
-    g.fillRect(cx - 37, top + 6, 74, 8);
-    g.fillStyle = "#1a1a1a";
-    const blink = (t % 4) < 0.12 ? 1 : 6;
-    g.fillRect(cx - 15, top + 18, 6, blink); g.fillRect(cx + 9, top + 18, 6, blink);
+    g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(cx, foot + 4, 46 * bw, 10, 0, 0, Math.PI * 2); g.fill();
+    g.save();
+    g.translate(cx, foot); g.scale(S, S);                      // a partir de aquí, coordenadas con los pies en (0,0)
+    const legW = 26 * (bw > 1 ? 1.1 : bw < 1 ? 0.85 : 1);
+    r(-4 - legW, -120, legW, 118, look.pants); r(4, -120, legW, 118, look.pants);
+    r(-8 - legW, -12, legW + 6, 14, "#f0f0f0", 6); r(2, -12, legW + 6, 14, "#f0f0f0", 6);
+    const top = -232 + bob, tw = 92 * bw;
+    r(-tw / 2 - 20, top + 64, 22, 92, look.shirt, 10); r(tw / 2 - 2, top + 64, 22, 92, look.shirt, 10);
+    r(-tw / 2 - 18, top + 146, 18, 20, look.skin, 9); r(tw / 2, top + 146, 18, 20, look.skin, 9);
+    r(-tw / 2, top + 58, tw, 118, look.shirt, 16);
+    if (look.build === "barriga") { g.fillStyle = look.shirt; g.beginPath(); g.ellipse(0, top + 140, tw / 2 + 8, 34, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(-tw / 2, top + 152, tw, 24);
+    r(-10, top + 44, 20, 18, look.skin, 4);
+    // pelo largo, coleta y moño van detrás de la cabeza
+    const hc = look.hair, hs = look.hairStyle;
+    if (hs === "long") r(-40, top + 4, 80, 74, hc, 18);
+    if (hs === "ponytail") { g.fillStyle = hc; g.beginPath(); g.ellipse(30, top + 40, 12, 30, -0.3, 0, Math.PI * 2); g.fill(); }
+    if (hs === "bun") { g.fillStyle = hc; g.beginPath(); g.arc(0, top - 26, 16, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = look.skin; g.beginPath(); g.arc(0, top + 18, 36, 0, Math.PI * 2); g.fill();
+    g.fillStyle = hc;
+    if (hs === "curly") for (let i = -3; i <= 3; i++) { g.beginPath(); g.arc(i * 11, top - 12 + Math.abs(i) * 4, 13, 0, Math.PI * 2); g.fill(); }
+    else if (hs === "buzz") { g.globalAlpha = 0.55; g.beginPath(); g.arc(0, top + 12, 36, Math.PI * 1.05, Math.PI * 1.95); g.fill(); g.globalAlpha = 1; }
+    else if (hs !== "bald" && hs !== "cap") { g.beginPath(); g.arc(0, top + 10, 37, Math.PI * 1.02, Math.PI * 1.98); g.fill(); g.fillRect(-37, top + 6, 74, 8); }
+    if (hs === "cap") {
+      g.fillStyle = look.shirt; g.beginPath(); g.arc(0, top + 8, 38, Math.PI, 0); g.fill();
+      r(-38, top + 2, 76, 10, look.shirt, 4); r(-18, top + 4, 62, 8, "rgba(0,0,0,.35)", 4);
+    }
+    // ojos (con su color), barba y boca
+    const blink = (t % 4) < 0.12;
+    for (const ex of [-12, 12]) {
+      if (blink) { g.fillStyle = "#1a1a1a"; g.fillRect(ex - 5, top + 20, 10, 2); continue; }
+      g.fillStyle = "#fff"; g.beginPath(); g.ellipse(ex, top + 20, 6, 5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = look.eye || "#3a2a1a"; g.beginPath(); g.arc(ex, top + 21, 3.4, 0, Math.PI * 2); g.fill();
+    }
+    if (look.beard === "full") { g.fillStyle = hc; g.beginPath(); g.arc(0, top + 26, 34, 0.1 * Math.PI, 0.9 * Math.PI); g.fill(); }
+    if (look.beard === "mustache" || look.beard === "full") r(-13, top + 30, 26, 6, hc, 3);
     g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 2;
-    g.beginPath(); g.arc(cx, top + 32, 8, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    g.beginPath(); g.arc(0, top + 34, 7, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    g.restore();
   }
+
+  /* ---------- Créditos ---------- */
+  const CREDITS = [
+    ["Idea y dirección", "Rubén y Claude"],
+    ["Programación", "Rubén y Claude"],
+    ["Diseño del barrio", "Rubén y Claude"],
+    ["Gráficos 3D", "Rubén y Claude"],
+    ["Personajes", "Rubén y Claude"],
+    ["Economía y trapicheos", "Rubén y Claude"],
+    ["Modo online", "Rubén y Claude"],
+    ["Música", "Rubén y Claude"],
+    ["Pruebas", "Rubén y Claude"],
+    ["Cafés", "Rubén y Claude"],
+  ];
+  function openCredits() {
+    const roll = $(".lc-roll");
+    roll.innerHTML = `<div class="lc-cr-title">LA CALLE</div><div class="lc-cr-by">un juego de Rubén Ruiz</div>` +
+      CREDITS.map(([role, who]) => `<div class="lc-cr-role">${role}</div><div class="lc-cr-who">${who}</div>`).join("") +
+      `<div class="lc-cr-end">Gracias por jugar<br><span>València · 2026</span></div>`;
+    roll.style.animation = "none"; void roll.offsetHeight; roll.style.animation = "";   // vuelve a empezar desde abajo
+    setStep("credits");
+    root.focus();
+  }
+  $(".lc-credits").addEventListener("click", () => { setStep("main"); root.focus(); });
 
   /* ---------- Teclado ---------- */
   function onKey(e) {
@@ -263,6 +357,7 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
       else if (["ArrowDown", "s", "S"].includes(e.key)) { e.preventDefault(); select(sel + 1); }
       else if (["Enter", " ", "e", "E"].includes(e.key)) { e.preventDefault(); buttons[sel].click(); }
     } else if (step === "create" && e.key === "Escape") { setStep("main"); root.focus(); }
+    else if (step === "credits" && ["Escape", "Enter", " ", "e", "E"].includes(e.key)) { e.preventDefault(); setStep("main"); root.focus(); }
   }
   root.addEventListener("keydown", onKey);
   root.addEventListener("keyup", e => e.stopPropagation());

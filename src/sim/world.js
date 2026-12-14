@@ -20,6 +20,7 @@ import { STREET, DOORS, getInterior, buildingIndexAt, areaOf } from "../data/int
 import { makeLocal, ensureInteriorPeople } from "./areas.js";
 import { rand, pick } from "./random.js";
 import { openDialog } from "./dialog.js";
+import { ensureHomes } from "./properties.js";
 
 export function createWorld(seed = Date.now()) {
   const world = {
@@ -94,6 +95,7 @@ export function createWorld(seed = Date.now()) {
   for (const a of new Set([...world.npcs.filter(n => n.home).map(n => n.home.area), ...world.stashPoints.map(s => s.area)])) {
     if (a !== STREET) ensureInteriorPeople(world, getInterior(Number(a.slice(1))));
   }
+  ensureHomes(world);   // casas en venta, sus camas y sus escondites (ver sim/properties.js)
 
   return world;
 }
@@ -139,6 +141,7 @@ export function entityById(world, id) {
       || world.spots.find(s => s.id === id)
       || world.stashPoints.find(s => s.id === id)
       || world.hustleSpots.find(s => s.id === id)
+      || (world.homePoints || []).find(s => s.id === id)
       || null;
 }
 
@@ -152,6 +155,7 @@ export function interactables(world, area = STREET) {
     ...world.locals.filter(l => inArea(l, area)),
     ...world.stashPoints.filter(s => inArea(s, area)),
     ...world.hustleSpots.filter(s => inArea(s, area)),
+    ...(world.homePoints || []).filter(s => inArea(s, area)),
   ];
   if (area === STREET) list.push(...world.walkers, ...world.spots, ...DOORS);
   else { const I = getInterior(Number(area.slice(1))); if (I) list.push(I.exit); }

@@ -16,8 +16,10 @@ import { areaZone } from "./areas.js";
 import { crimeCheck, witnesses } from "./police.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { random, randInt } from "./random.js";
+import { homeStashDef } from "../data/properties.js";
 
-export const stashDef = id => STASH_DEFS.find(d => d.id === id);
+// Escondites fijos del barrio y los de las casas que se compran (data/properties.js)
+export const stashDef = id => STASH_DEFS.find(d => d.id === id) || homeStashDef(id);
 const keyOf = (defId, playerId) => `${defId}:${playerId}`;
 
 export const getStash = (world, defId, playerId) => world.stashes[keyOf(defId, playerId)] || null;
@@ -57,6 +59,7 @@ function notify(p, speaker, text) { if (p) p.notices.push({ speaker, text }); }
 function canUse(def, s, p) {
   if (def.access.type === "rep") return p.rep >= def.access.rep;
   if (def.access.type === "rent") return !!s && s.rentLeft > 0;
+  if (def.access.type === "owner") return !!(p.homes && p.homes.includes(def.access.home));
   return true;
 }
 
@@ -69,6 +72,10 @@ export function talkStash(world, p, point) {
 
   if (def.access.type === "rep" && p.rep < def.access.rep) {
     say(p, owner, `${def.lockedText} (reputación ${p.rep}/${def.access.rep})`);
+    return;
+  }
+  if (def.access.type === "owner" && !canUse(def, s, p)) {
+    openDialog(p, { name: def.name, color: def.color }, def.lockedText);
     return;
   }
   if (def.access.type === "rent" && !canUse(def, s, p)) {
@@ -166,7 +173,7 @@ export const STASH_OPTIONS = {
   harvestWeed(world, p, { stashId }) {
     const def = stashDef(stashId), s = def && getStash(world, def.id, p.id);
     if (!s || !s.grow || s.grow.left > 0 || !canUse(def, s, p)) return;
-    const got = randInt(world, CRAFT.grow.yield[0], CRAFT.grow.yield[1]);
+    const got = Math.round(randInt(world, CRAFT.grow.yield[0], CRAFT.grow.yield[1]) * (def.growMult || 1));   // las casas grandes rinden más
     const room = Math.floor((def.cap - stashTotal(s)) / ITEMS.maria.size);
     const kept = Math.min(got, room);
     s.inv.maria += kept; s.grow = null;
@@ -209,7 +216,10 @@ export const STASH_OPTIONS = {
 
 // Alguien encuentra el alijo: la policía (si había mucha sospecha) o cualquiera
 function discover(world, s, def, p) {
-  const lost = stashContents(s);
+  // Con caja fuerte (casas buenas) el dinero no se lo llevan
+  const kept = def.safe ? s.money : 0;
+  if (kept) s.money = 0;
+  const lost = stashContents(s) + (kept ? ` (el dinero de la caja fuerte, ${kept} €, sigue ahí)` : "");
   if (s.suspicion >= 40 && random(world) < 0.5) {
     // cuanto más gordo lo que había, más te vigilan después
     if (p) p.heat = Math.min(100, p.heat + 20 + Math.min(30, invSeverity(s.inv) * 3));
@@ -217,7 +227,7 @@ function discover(world, s, def, p) {
   } else {
     notify(p, NARRATOR, `Alguien ha dado con tu alijo en ${def.name}: ${lost}. Ni rastro de quién ha sido.`);
   }
-  s.inv = emptyInv(); s.money = 0; s.suspicion = 0; s.grow = null;
+  s.inv = emptyInv(); s.money = kept; s.suspicion = 0; s.grow = null;
 }
 
 export function tickStashes(world, dt) {
@@ -257,7 +267,7 @@ export function tickStashes(world, dt) {
     }
 
     // Revisión periódica: ¿alguien encuentra el alijo?
-    if (check && (stashTotal(s) > 0 || s.money > 0)) {
+    if (check && (stashTotal(s) > 0 || (s.money > 0 && !def.safe))) {   // en una caja fuerte el dinero solo no corre peligro
       const chance = def.leak + (s.suspicion / 100) ** 2 * 0.6;
       if (random(world) < chance) discover(world, s, def, p);
     }

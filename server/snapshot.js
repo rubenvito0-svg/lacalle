@@ -7,7 +7,7 @@
    ===================================================================== */
 
 // Colecciones del mundo que dibuja el cliente, sincronizadas por id
-export const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints"];
+export const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints", "homePoints"];
 
 // Campos que el cliente no necesita: rutas fijas (ya las tiene por el mapa) y
 // temporizadores internos de la simulación que ningún render lee.
@@ -84,7 +84,7 @@ export function buildSnapshot(world, pid, cache) {
   if (!cache.has("me")) cache.set("me", {});
   const me = diff(p, cache.get("me")) || { id: pid };
   const g = cache.get("g") || {}; cache.set("g", g);
-  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes }, g) || {};
+  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {} }, g) || {};
 
   return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob };
 }

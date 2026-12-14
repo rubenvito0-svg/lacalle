@@ -11,6 +11,7 @@ import { talkTrader, isTrader } from "./trade.js";
 import { talkLocal, talkHustleSpot } from "./hustle.js";
 import { enterBuilding, leaveBuilding } from "./areas.js";
 import { policeSees, startCacheo } from "./police.js";
+import { talkHome } from "./properties.js";
 
 export function interact(world, p, n) {
   if (n.kind === "door") return useDoor(world, p, n);
@@ -20,6 +21,7 @@ export function interact(world, p, n) {
   if (n.kind === "walker") return talkWalker(world, p, n);
   if (n.kind === "local") return talkLocal(world, p, n);
   if (n.kind === "hspot") return talkHustleSpot(world, p, n);
+  if (n.kind === "home") return talkHome(world, p, n);
   if (jobTargetId(p) === n.id) { advanceJob(world, p, n); return; }
   switch (n.id) {
     case "lola":  return talkLola(world, p);

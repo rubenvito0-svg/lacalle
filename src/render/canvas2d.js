@@ -12,6 +12,7 @@ import { daylight } from "../sim/clock.js";
 import { activeCars, interactables } from "../sim/world.js";
 import { playerZone } from "../sim/player.js";
 import { getStash, stashTotal } from "../sim/stashes.js";
+import { drawHomeSign2D } from "./homeSigns.js";
 import { STREET, interiorOf, areaOfEntity } from "../sim/areas.js";
 import { createChunkCache, CHUNK } from "./groundChunks.js";
 import { shade, roundRect } from "./util.js";
@@ -63,7 +64,7 @@ export function createRenderer2D(canvas, overlay) {
   }
 
   // Cámara: esquina superior izquierda de lo visible, en píxeles del mundo
-  const VW = canvas.width, VH = canvas.height - HUD_H;
+  let VW = canvas.width, VH = canvas.height - HUD_H;   // cambian con resize()
   const cam = { x: 0, y: 0, ready: false };
   const inView = (e, m = 60) => e.x > cam.x - m && e.x < cam.x + VW + m && e.y > cam.y - m && e.y < cam.y + VH + m;
 
@@ -113,6 +114,8 @@ export function createRenderer2D(canvas, overlay) {
 
     // Escondites de la calle
     for (const pt of world.stashPoints) if (pt.area === STREET && inView(pt)) drawStashBox(world, p, pt);
+    // Carteles de "SE VENDE" / "TU CASA" (ver sim/properties.js)
+    for (const pt of world.homePoints || []) if (pt.use === "sign" && inView(pt)) drawHomeSign2D(ctx, pt, p);
 
     // Alcance de la patrulla (según la visibilidad de la zona en la que está el jugador)
     const R = VIS[playerZone(p).vis].policeR;
@@ -229,6 +232,7 @@ export function createRenderer2D(canvas, overlay) {
 
   return {
     name: "2D",
+    resize() { VW = canvas.width; VH = canvas.height - HUD_H; cam.ready = false; },
     reset() { cam.ready = false; },
 
     draw(world, playerId, dt) {
