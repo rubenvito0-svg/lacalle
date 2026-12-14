@@ -106,6 +106,8 @@ const onlineCount = () => [...sessions.values()].filter(s => s.ws).length;
 
 wss.on("connection", ws => {
   let sess = null, helloing = false, budget = MAX_MSGS_PER_S, lastRefill = Date.now();
+  ws.alive = true;
+  ws.on("pong", () => { ws.alive = true; });
 
   ws.on("message", raw => {
     const now = Date.now();
@@ -168,6 +170,16 @@ async function hello(ws, key, newChar) {
   ws.send(JSON.stringify({ t: "welcome", id: sess.id, seed }));
   return sess;
 }
+
+// Latido: si una conexión no contesta (ventana cerrada de golpe, portátil dormido,
+// wifi caída), se corta a los ~20 s y su personaje desaparece del barrio
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.alive) { ws.terminate(); continue; }
+    ws.alive = false;
+    ws.ping();
+  }
+}, 10000);
 
 /* ---------- Bucle ---------- */
 const DT = 1 / TICK_HZ;
