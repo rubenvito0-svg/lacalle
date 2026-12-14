@@ -21,6 +21,7 @@ import { npcById } from "../sim/world.js";
 import { repTitle, invTotal, playerZone, nightNow, hourOf } from "../sim/player.js";
 import { dayOf, clockText } from "../sim/clock.js";
 import { policeSees } from "../sim/police.js";
+import { CHASE } from "../sim/persecucion.js";
 import { streetPos } from "../sim/areas.js";
 import { VIS } from "../data/map.js";
 import { missionObjective } from "../sim/missions.js";
@@ -159,6 +160,7 @@ export function createHUD(canvas) {
     const sees = !p.dialog && policeSees(world, p);
     const now = {
       money: p.money, rep: p.rep, heatHigh: p.heat >= CACHEO_HEAT, sees,
+      wanted: p.wanted ? p.wanted.kind : null, fichado: p.fichado > 0,
       orders: new Set((p.orders || []).map(o => o.id ?? `${o.npc}${o.item}`)),
       debts: new Set(Object.keys(p.debts || {})), job: p.job ? p.job.steps[p.job.step].text : null,
       full: invTotal(p) >= INV_CAP, day: dayOf(world), night: nightNow(world), title: repTitle(p),
@@ -171,7 +173,12 @@ export function createHUD(canvas) {
       if (now.title !== prev.title) showBanner(now.title.toUpperCase(), "ahora en el barrio eres", NEON.violet);
       if (now.heatHigh && !prev.heatHigh) toast("Estás caliente", { color: NEON.red, icon: "🔥", sub: "si la patrulla te ve, te cachea" });
       if (!now.heatHigh && prev.heatHigh) toast("Ya te has enfriado", { color: NEON.cyan, icon: "❄" });
-      if (now.sees && !prev.sees) toast("La patrulla te está viendo", { color: NEON.blue, icon: "🚨", life: 2.6 });
+      if (now.sees && !prev.sees && !now.wanted) toast("La patrulla te está viendo", { color: NEON.blue, icon: "🚨", life: 2.6 });
+      // Registros y persecuciones (sim/persecucion.js)
+      if (now.wanted === "chase" && prev.wanted !== "chase") showBanner("¡PERSECUCIÓN!", "corre y escóndete", NEON.red);
+      if (now.wanted === "stop" && !prev.wanted) toast("¡Alto! Te van a registrar", { color: NEON.blue, icon: "🚨", sub: "quieto y te cachean... o corre", life: 3.5 });
+      if (!now.wanted && prev.wanted === "chase" && now.fichado) showBanner("¡ESQUINAZO!", "les has dado esquinazo", NEON.green);
+      if (now.fichado && !prev.fichado && !now.wanted) toast("Te tienen fichado", { color: NEON.orange, icon: "👁", sub: "si otra patrulla te ve, va a por ti", life: 4.5 });
       for (const o of p.orders || []) if (!prev.orders.has(o.id ?? `${o.npc}${o.item}`)) {
         const n = npcById(world, o.npc);
         toast(`Mensaje de ${n ? n.name : "un cliente"}`, { color: NEON.cyan, icon: "✉", sub: `quiere ${o.qty} de ${ITEMS[o.item].name.toLowerCase()} · ${mmss(o.left)}`, life: 5 });
@@ -543,6 +550,62 @@ export function createHUD(canvas) {
     ctx.restore();
   }
 
+  /* ---------- Persecución o registro (sim/persecucion.js) ---------- */
+  function drawChase(world, p) {
+    const w = p.wanted;
+    const cx = canvas.width / 2, y = 104;
+    if (!w) {
+      if (!(p.fichado > 0)) return;
+      // fichado: chip pequeño bajo el reloj
+      const txt = `👁 FICHADO · ${mmss(p.fichado)}`;
+      ctx.font = `11px ${DISPLAY}`;
+      const tw = ctx.measureText(txt).width + 28;
+      panel(ctx, cx - tw / 2, y, tw, 22, { k: 6, edge: NEON.orange, glow: 6 });
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = NEON.orange;
+      ctx.fillText(txt, cx, y + 12);
+      return;
+    }
+    const flash = Math.floor(time * 6) % 2;
+    const chase = w.kind === "chase";
+    const pw = 360, ph = chase ? 74 : 54, x = cx - pw / 2;
+    const edge = flash ? NEON.red : NEON.blue;
+    panel(ctx, x, y, pw, ph, { k: 12, fill: "rgba(28,8,18,.9)", edge, glow: 14 });
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    // sirena: dos luces que se turnan
+    for (const [i, c] of [[0, "#ff3b3b"], [1, "#3b7bff"]]) {
+      ctx.save(); ctx.globalAlpha = (flash === i ? 1 : 0.25);
+      ctx.shadowColor = c; ctx.shadowBlur = flash === i ? 16 : 0;
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 28 + i * 16, y + 22, 6, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    ctx.font = `20px ${DISPLAY}`;
+    inked(ctx, chase ? "¡PERSECUCIÓN!" : "¡ALTO! REGISTRO", x + 62, y + 30, hot(ctx, x + 62, x + 280), 4);
+    ctx.font = `bold 11px ${UI}`;
+    if (!chase) {
+      ctx.fillStyle = NEON.ink;
+      ctx.fillText("Quieto y te cachean... o corre (desobediencia).", x + 26, y + 46);
+      return;
+    }
+    const inside = (p.area || "street") !== "street";
+    let st, sc;
+    if (w.seen) { st = "¡TE VEN! CORRE"; sc = flash ? NEON.red : NEON.ink; }
+    else if (inside && w.sawEnter) { st = "Te esperan en la puerta..."; sc = NEON.amber; }
+    else if (inside) { st = "Escondido: no saben dónde estás"; sc = NEON.green; }
+    else { st = "Te han perdido de vista"; sc = NEON.cyan; }
+    ctx.fillStyle = NEON.dim; ctx.fillText(w.crime ? `por ${w.crime}` : "", x + 26, y + 46);
+    ctx.textAlign = "right"; ctx.fillStyle = sc; ctx.fillText(st, x + pw - 22, y + 46);
+    // barra: cuánto falta para darles esquinazo
+    const bx = x + 26, by = y + 54, bw = pw - 140, bh = 8;
+    const k = Math.min(1, w.lost / CHASE.loseT);
+    ctx.fillStyle = "rgba(244,234,216,.12)"; ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = NEON.green; ctx.fillRect(bx, by, bw * k, bh);
+    ctx.strokeStyle = "rgba(244,234,216,.35)"; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+    ctx.textAlign = "left"; ctx.font = `bold 10px ${UI}`; ctx.fillStyle = NEON.dim;
+    ctx.fillText("DESPÍSTALOS", bx, by + 18);
+    keycap(ctx, x + pw - 104, by - 4, "G");
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.font = `bold 10px ${UI}`; ctx.fillStyle = NEON.ink;
+    ctx.fillText("tirar género", x + pw - 80, by + 8);
+  }
+
   /* ---------- Bordes de la pantalla: calor alto o patrulla mirando ---------- */
   function drawEdges(p, sees) {
     const hotA = p.heat >= CACHEO_HEAT ? 0.18 + 0.12 * Math.sin(time * 4) : 0;
@@ -676,7 +739,7 @@ export function createHUD(canvas) {
       const dialogUp = !!p.dialog;
       let sees = false;
       if (!mapOpen) {
-        sees = policeSees(world, p) && !p.dialog;
+        sees = (policeSees(world, p) || (p.wanted && p.wanted.seen)) && !p.dialog;
         drawEdges(p, sees);
         drawCard(world, p, dt);
         drawClock(world, p);
@@ -684,6 +747,7 @@ export function createHUD(canvas) {
         drawBag(p, dt, dialogUp);
         drawKeys(dialogUp ? 0 : 1);
         drawBanner(dt);
+        drawChase(world, p);
       }
       drawToasts(dt, mapOpen ? 16 : miniBottom);
       drawDialog(p, dt);

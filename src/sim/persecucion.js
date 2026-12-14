@@ -52,7 +52,7 @@ export const CHASE = {
   sightMul: 1.4,
   loseT: 9,          // segundos sin verte para darte por perdido
   insideFast: 2.4,   // dentro de un local sin que te vean entrar: te pierden 2,4× más rápido
-  insideSeen: 0.4,   // si te han visto entrar, esperan en la puerta: 0,4×
+  insideSeen: 0.5,   // si te han visto entrar, esperan en la puerta: 0,5×
   sawEnterR: 110,    // te ven entrar si hay un agente o el coche a menos de esto
   stopRun: 80,       // durante un registro, alejarte esto del sitio = salir corriendo
   backupT: 7,        // a los 7 s llegan refuerzos (otro zeta)

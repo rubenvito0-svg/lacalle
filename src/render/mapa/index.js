@@ -217,7 +217,8 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     const night = 1 - daylight(world);
     const ox = cx - (me.x / T) * zoom, oy = cy - (me.y / T) * zoom;
     const toS = (tx, ty) => [ox + tx * zoom, oy + ty * zoom];
-    const police = !isInside(p) && world.cars.some(c => c.police && !(c.hidden > 0) && Math.hypot(c.x - me.x, c.y - me.y) < 11 * T);
+    const chased = !!(p.wanted && p.wanted.kind === "chase");     // te persigue la Local (sim/persecucion.js)
+    const police = chased || (!isInside(p) && world.cars.some(c => c.police && !(c.hidden > 0) && Math.hypot(c.x - me.x, c.y - me.y) < 11 * T));
 
     ctx.save();
     // sombra y fondo
@@ -294,7 +295,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     const z = playerZone(p);
     const vis = VIS[z.vis] || VIS.media;
     pill(`${z.name}${z.district && !z.inside ? " · " + z.district : ""}`, cx, cy + R + 16, null, vis.color);
-    if (police) { ctx.font = "bold 11px system-ui, sans-serif"; pill("¡PATRULLA CERCA!", cx, cy - R + 20, flash); }
+    if (police) { ctx.font = "bold 11px system-ui, sans-serif"; pill(chased ? "¡TE PERSIGUEN!" : "¡PATRULLA CERCA!", cx, cy - R + 20, flash); }
     if (toast) {
       ctx.globalAlpha = clamp(2.6 - toast.t, 0, 1);
       pill(toast.text, cx, cy - R * 0.45, "#1f4e9c");

@@ -109,6 +109,11 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     if (s.stashes) world.stashes = s.stashes;
     if (s.homes) world.homes = s.homes;
     if (s.hustleSpots) world.hustleSpots = s.hustleSpots;
+    // Agentes a pie: llega la lista entera; se reutilizan los que ya había (para suavizar)
+    if (s.cops) {
+      const old = new Map((world.cops || []).map(k => [k.id, k]));
+      world.cops = s.cops.map(o => { const k = old.get(o.id) || {}; apply(k, o); return k; });
+    }
     for (const col in s.ents) {
       for (const o of s.ents[col]) {
         let e = index[col].get(o.id);
@@ -191,6 +196,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
         e.x = e._fx + (e._tx - e._fx) * a; e.y = e._fy + (e._ty - e._fy) * a;
       };
       for (const col of COLLECTIONS) for (const e of world[col]) step(e);
+      for (const k of world.cops || []) step(k);
       for (const id in world.players) if (id !== myId) step(world.players[id]);
     },
   };

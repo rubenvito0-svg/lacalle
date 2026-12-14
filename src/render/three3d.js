@@ -1395,6 +1395,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       r.rotation.x = -Math.PI / 2; r.position.y = 0.02;
       g.add(r);
     }
+    // Agente de la Local: franja reflectante amarillo-verde en el pecho (sim/persecucion.js)
+    if (opts.cop) { const b = add(new THREE.Mesh(beltGeo, mat("#d8f03a")), body, false); b.position.y = 0.6 + lift; b.scale.set(1.3, 1.8, 1.3); }
     // Cada parte rígida (cuerpo, cabeza sin la cara, cada pierna, cada brazo, perro, carro)
     // se funde en UNA malla con el color en los vértices: 8 llamadas de dibujo por persona
     bake(body, m => m.parent === body);
@@ -1591,7 +1593,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     let a = actors.get(key);
     if (!a) {
       if (!visible || !nearCam(e)) return;          // no se crea hasta que hace falta
-      a = { obj: makePerson(color, ring, looksFor(key, e), { sit: e.sit, dog: e.dog, cart: e.cart }), x: e.x, y: e.y }; actors.set(key, a);
+      a = { obj: makePerson(color, ring, looksFor(key, e), { sit: e.sit, dog: e.dog, cart: e.cart, cop: e.kind === "cop" }), x: e.x, y: e.y }; actors.set(key, a);
     }
     a.seen = true;
     a.obj.visible = visible && nearCam(e);
@@ -1851,6 +1853,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     for (const n of world.npcs) syncActor(`npc:${n.id}`, n, n.color, null, n.present && here(n), 0, 1, Math.abs(Math.sin(time * 2 + n.x)) * 0.02);
     for (const l of world.locals) if (here(l) || actors.has(`local:${l.id}`)) syncActor(`local:${l.id}`, l, l.color, null, here(l), l.face[0], l.face[1], l.sit ? 0 : Math.abs(Math.sin(time * 1.5 + l.x)) * 0.015);
     for (const w of world.walkers) syncActor(`walker:${w.id}`, w, w.color, null, street);
+    for (const k of world.cops || []) syncActor(`cop:${k.id}`, k, k.color, null, street);   // agentes de la Local a pie (sim/persecucion.js)
     for (const q of Object.values(world.players)) {
       const me = q === p;
       const lk = q.look ? ":" + Object.values(q.look).join("") : "";   // si cambia el aspecto, se rehace el muñeco

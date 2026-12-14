@@ -17,7 +17,12 @@ const CSS = `
 .lc-upd .bld { flex: 1; background: #17131d; border-top: 2px solid #2b2335; position: relative;
   transform: scaleY(0); transform-origin: bottom; animation: lc-rise .9s cubic-bezier(.2,.8,.2,1) forwards; }
 .lc-upd .bld i { position: absolute; width: 18%; height: 7%; background: #ffcf6b; opacity: 0; animation: lc-win 2.4s infinite; }
-.lc-upd h2 { position: relative; margin: 0; font-size: clamp(28px, 6vw, 64px); font-weight: 900; letter-spacing: .06em;
+.lc-upd .logo { position: relative; width: clamp(84px, 13vw, 128px); aspect-ratio: 1; border-radius: 22%;
+  filter: drop-shadow(0 0 22px #ff8a3d66); animation: lc-pop .9s cubic-bezier(.2,1.4,.3,1) both, lc-glow 2.4s ease-in-out .9s infinite; }
+.lc-upd.done .logo { animation: lc-pop .9s cubic-bezier(.2,1.4,.3,1) both, lc-glow .5s ease-in-out infinite; }
+@keyframes lc-pop { from { transform: scale(.4) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lc-glow { 0%, 100% { filter: drop-shadow(0 0 14px #ff8a3d55); } 50% { filter: drop-shadow(0 0 30px #ff8a3daa); } }
+.lc-upd h2 { position: relative; margin: 0; font-size: clamp(18px, 3vw, 30px); font-weight: 800; letter-spacing: .22em;
   background: linear-gradient(180deg, #ffd36b, #ff6b4a); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 18px #ff8a3d88); animation: lc-flick 3s infinite; }
 .lc-upd p { position: relative; margin: 0; font-size: clamp(14px, 2vw, 18px); color: #c9bcae; }
@@ -75,7 +80,7 @@ export function showUpdating(stage) {
   screen.innerHTML = `<div class="sky"></div>${sparks}<div class="skyline">${blds}</div><div class="road">${cars}</div>
     <div class="neon" style="left:12%;bottom:30%;color:#ff4fa3;transform:rotate(-4deg)">BAR</div>
     <div class="neon" style="right:12%;bottom:34%;color:#2ee6d0;transform:rotate(3deg)">OBERT 24H</div>
-    <div class="tag">Nueva versión</div><h2>EL BARRIO SE RENUEVA</h2>
+    <img class="logo" src="/lanzador/la-calle.png" alt=""><div class="tag">Nueva versión</div><h2>EL BARRIO SE RENUEVA</h2>
     <p>Estamos poniendo calles nuevas. Tu partida está guardada.</p><div class="bar"></div>`;
   for (const ev of ["keydown", "mousedown"]) screen.addEventListener(ev, e => e.stopPropagation());
   stage.append(screen);
