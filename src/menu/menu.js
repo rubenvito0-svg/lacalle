@@ -122,9 +122,10 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
       <div class="lc-press">Pulsa cualquier tecla</div>
       <nav class="lc-nav"></nav>
       <div class="lc-create"></div>
+      <div class="lc-credits"><div class="lc-roll"></div></div>
     </div>
     <button class="lc-mute" type="button"></button>
-    <div class="lc-credit">Música original hecha con código</div>
+    <div class="lc-credit">Creado por Rubén Ruiz<br>Música: colab entre Claude y Rubén</div>
     <div class="lc-help"></div>
     <div class="lc-fade"></div>`;
   stage.appendChild(root);
@@ -132,11 +133,12 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
   const fade = $(".lc-fade"), nav = $(".lc-nav"), create = $(".lc-create"), help = $(".lc-help"), muteBtn = $(".lc-mute");
 
   const setStep = s => {
-    root.classList.remove("step-press", "step-main", "step-create");
+    root.classList.remove("step-press", "step-main", "step-create", "step-credits");
     root.classList.add("step-" + s);
     step = s;
     help.textContent = s === "main" ? "↑ ↓ para elegir · Enter para aceptar · N música"
-      : s === "create" ? "Escribe tu nombre y elige tu pinta · Esc para volver" : "";
+      : s === "create" ? "Escribe tu nombre y elige tu pinta · Esc para volver"
+      : s === "credits" ? "Esc, Enter o clic para volver" : "";
   };
   let step = "press";
 
@@ -158,7 +160,9 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     bCont.disabled = !canContinue;
     bCont.onclick = () => go({ mode: "continue" });
     bNew.onclick = () => openCreate();
-    buttons = canContinue ? [bCont, bNew] : [bNew, bCont];
+    const bCred = el("button", "lc-btn lc-small", "Créditos");
+    bCred.onclick = openCredits;
+    buttons = canContinue ? [bCont, bNew, bCred] : [bNew, bCont, bCred];
     nav.append(...buttons);
     buttons.forEach((b, i) => b.addEventListener("mouseenter", () => { if (!b.disabled) select(i); }));
     select(0);
@@ -316,6 +320,30 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     g.restore();
   }
 
+  /* ---------- Créditos ---------- */
+  const CREDITS = [
+    ["Idea y dirección", "Rubén y Claude"],
+    ["Programación", "Rubén y Claude"],
+    ["Diseño del barrio", "Rubén y Claude"],
+    ["Gráficos 3D", "Rubén y Claude"],
+    ["Personajes", "Rubén y Claude"],
+    ["Economía y trapicheos", "Rubén y Claude"],
+    ["Modo online", "Rubén y Claude"],
+    ["Música", "Rubén y Claude"],
+    ["Pruebas", "Rubén y Claude"],
+    ["Cafés", "Rubén y Claude"],
+  ];
+  function openCredits() {
+    const roll = $(".lc-roll");
+    roll.innerHTML = `<div class="lc-cr-title">LA CALLE</div><div class="lc-cr-by">un juego de Rubén Ruiz</div>` +
+      CREDITS.map(([role, who]) => `<div class="lc-cr-role">${role}</div><div class="lc-cr-who">${who}</div>`).join("") +
+      `<div class="lc-cr-end">Gracias por jugar<br><span>València · 2026</span></div>`;
+    roll.style.animation = "none"; void roll.offsetHeight; roll.style.animation = "";   // vuelve a empezar desde abajo
+    setStep("credits");
+    root.focus();
+  }
+  $(".lc-credits").addEventListener("click", () => { setStep("main"); root.focus(); });
+
   /* ---------- Teclado ---------- */
   function onKey(e) {
     if (!isOpen) return;
@@ -329,6 +357,7 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
       else if (["ArrowDown", "s", "S"].includes(e.key)) { e.preventDefault(); select(sel + 1); }
       else if (["Enter", " ", "e", "E"].includes(e.key)) { e.preventDefault(); buttons[sel].click(); }
     } else if (step === "create" && e.key === "Escape") { setStep("main"); root.focus(); }
+    else if (step === "credits" && ["Escape", "Enter", " ", "e", "E"].includes(e.key)) { e.preventDefault(); setStep("main"); root.focus(); }
   }
   root.addEventListener("keydown", onKey);
   root.addEventListener("keyup", e => e.stopPropagation());
