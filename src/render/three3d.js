@@ -564,7 +564,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     // Cielo y rebote
     hemi.color.copy(DN.hemiSky).lerp(DN.nightSky, dark);
     hemi.groundColor.copy(DN.hemiGround).lerp(DN.nightGround, dark);
-    if (!inside) hemi.intensity = HEMI_STREET * (1 - 0.7 * dark);
+    if (!inside) hemi.intensity = HEMI_STREET * (1 - 0.5 * dark);   // con 0.7 la gente de noche se veía negra del todo
     scene.environmentIntensity = DN.envI * (1 - 0.85 * dark);
     renderer.toneMappingExposure = DN.exposure;
     // Farolas, faros y letreros brillan más de noche (todo lo emisivo de mat())
@@ -1160,8 +1160,12 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
         box(0.9, 0.02, 0.62, "#3a5a8a", 0, 0.01, 0);
         ["#d9a05a", "#d6a8ff", "#6fb4ff", "#ffd34d", "#e6e6e6", "#d9a05a"].forEach((c, k) => box(0.16, 0.08, 0.12, c, -0.25 + (k % 3) * 0.25, 0.05, -0.12 + Math.floor(k / 3) * 0.25));
       } else if (p.type === "hat") {
-        add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.08, 14), mat("#2a2a2a")), g).position.set(0, 0.04, 0);
-        add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 12), mat("#ffd34d", { emissive: "#6a5010", emissiveIntensity: 0.4 })), g, false).position.set(0, 0.07, 0);
+        // sombrero boca arriba con unas monedas (marrón y sin brillo: en negro con dorado parecía una cara)
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 16), mat("#7a5634")), g).position.set(0, 0.01, 0);
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.1, 16), mat("#5e4026")), g).position.set(0, 0.06, 0);
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.005, 14), mat("#3a2818")), g, false).position.set(0, 0.112, 0);
+        [[-0.05, 0.03], [0.04, -0.04], [0.06, 0.05]].forEach(([x, z]) =>
+          add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 8), mat("#c9a645")), g, false).position.set(x, 0.118, z));
       } else if (p.type === "scrap") {
         ["#7a6a5a", "#5a5a5a", "#9a7a5a", "#6a5040", "#8a8a8a"].forEach((c, k) => {
           const m = box(0.5 - k * 0.05, 0.12, 0.18, c, (k % 2 - 0.5) * 0.2, 0.06 + k * 0.08, (k % 3 - 1) * 0.12);

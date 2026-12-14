@@ -214,7 +214,7 @@ pegarse (chavales, camioneros, aguadores...), la cosa acaba a golpes. Los de alr
 pasa la patrulla los separa.
 
 **Espacio** para pegar a quien tengas delante. Los más tranquilos huyen; los de mecha corta te la
-devuelven. Consecuencias: calor (más cuantos más testigos), detención y multa si la patrulla lo ve,
+devuelven. Consecuencias: calor (más cuantos más testigos), persecución si la patrulla lo ve,
 reputación (+1 o +2 si ganas una pelea justa, −1 o −2 si pegas a quien no se defiende), los contactos
 a los que pegas no te venden durante un buen rato, y si te dan una paliza pierdes parte del dinero.
 
@@ -247,6 +247,35 @@ Rivalidades: Quadrat contra Rajolers y Gats, Butaca contra Granotes y Salnitre c
 - **Mapa**: debajo de cada barrio sale de qué banda es el territorio, y los líderes salen con su escudo (categoría "Bandas").
 - **Online**: todo vive en el jugador (`gang`, `gangRep`...) y se guarda en la cuenta; los demás ven tus colores
   (`gang` en `publicPlayer` de `server/snapshot.js`) y las firmas pintadas viajan en `graffiti`.
+
+## Policía y persecuciones
+
+La Policía Local ya no te pilla "por arte de magia": los agentes se bajan del zeta y van a por ti
+(`src/sim/persecucion.js`; reglas de visión en `sim/police.js`).
+
+- **Conos de visión**: cada patrulla ve en un cono hacia delante más un círculo pequeño alrededor
+  (`CONE` e `inCone` en `police.js`). Se dibujan igual en 2D y 3D (`render/vision.js`) en estilo neón:
+  azul tranquilos, ámbar si vas caliente, rojo si te ven, rojo/azul parpadeando si te persiguen
+  (entonces miran a todas partes). Los agentes a pie llevan su propio cono, más corto.
+- **Registro**: si vas caliente (o fichado) y entras en el cono, el coche se para, baja un agente y viene
+  andando ("¡Eh, tú! ¡Quieto ahí!"). Si te quedas quieto, te cachea. Si corres o te metes en un portal,
+  es desobediencia: persecución.
+- **Persecución**: si te ven vender, mangar, pegar, montar la manta o mover un alijo (`crimeCheck(world, p, delito)`),
+  un agente sale corriendo detrás de ti (algo más lento que tú: si no te atascas, le sacas ventaja) y el
+  coche te sigue por la calzada con la sirena (si te alcanza en plena calzada, te cierra el paso). A los 7 s
+  llegan refuerzos. Si un hurto, un piso o una tienda salen mal, alguien llama a la Local y viene la patrulla
+  más cercana al portal.
+- **Escapar**: que no te vean durante 9 s (barra "DESPÍSTALOS"). Metido en un portal o local te pierden mucho
+  antes... salvo que te hayan visto entrar: entonces te esperan en la puerta. **G** tira el género (si te cogen,
+  no hay nada que requisar; delante del agente que viene a registrarte, canta).
+- **Consecuencias**: detenido, te requisan todo, multa (más si has corrido) y −3 de reputación. Si escapas,
+  +1 de reputación (si la persecución ha sido larga), pero quedas **fichado** 90 s: cualquier patrulla que te vea va directa a por ti.
+- **Música**: durante el registro y la persecución suena un drill de tensión original hecho con código
+  (`src/audio/persecucion.js`, 148 BPM en Fa frigio) y la sirena del zeta en su sitio. Escondido, la música se
+  ahoga y se queda en vilo; al escapar hay remate y al detenerte, caída. Consola: `calle.sonido.persecucion("chase")`.
+- Estado: `world.cops` (agentes a pie), `car.mode` (`parked`, `chase`, `return`), `p.wanted` y `p.fichado`.
+  En online los agentes viajan como lista (`cops` en `server/snapshot.js`) y `wanted` va con los demás jugadores.
+- Hay 6 zetas en el barrio (antes 4).
 
 ## Interfaz ("neón de barrio")
 
@@ -289,7 +318,8 @@ src/
     hustle.js        venta ambulante, mangar, la manta, pisos, colgados y aguadores
     gigs.js          curros de la calle: aparcacoches, músico, trile, timba, peleas, carreras...
     street.js        hurtos (tirones, terraza, escaparate)
-    police.js        patrulla, cacheos, testigos y riesgo
+    police.js        patrulla, conos de visión, cacheos, testigos y riesgo
+    persecucion.js   agentes a pie, registros, persecuciones, escondites y detenciones
     stashes.js       escondites: acceso, alijo, sospecha, alquiler
     properties.js    casas: comprar, entrar, dormir, alquilar a inquilinos y vender
     gangs.js         bandas de barrio: reputación, encargos, pertenencia y territorio
