@@ -15,8 +15,8 @@ import { PLAYER_SPEED, PH } from "../config.js";
 const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints", "homePoints"];
 const SNAP_DIST = 160;      // si algo salta más que esto (puerta, teletransporte), no se suaviza
 
-export function connectOnline({ url, token, newChar = false, onStatus = () => {}, onUpdate = () => {} }) {
-  let version = null, updating = false;
+export function connectOnline({ url, token, newChar = false, onStatus = () => {}, onUpdate = () => {}, onMessage = () => {} }) {
+  let version = null, updating = false, admin = false;
   let ws = null, world = null, myId = null, index = {}, ready = null;
   let closedByUs = false, lastPosAt = 0, lastPosKey = "", snapAt = 0, snapGap = 0.1;
   // token: la ficha de la cuenta (ver src/net/login.js). Una cuenta = un personaje.
@@ -154,10 +154,12 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
           indexWorld();
         }
         myId = m.id;
+        admin = !!m.admin;
         onStatus("conectado");
       } else if (m.t === "snap" && world) onSnap(m);
       else if (m.t === "pong") rtt = rtt * 0.8 + Math.min(1, (performance.now() - m.c) / 1000) * 0.2;
       else if (m.t === "update") { updating = true; onUpdate("start"); }
+      else if (m.t === "admin" || m.t === "announce") onMessage(m);   // panel de administrador y anuncios
       else if (m.t === "full" || m.t === "kicked" || m.t === "auth") { closedByUs = true; onStatus(m.t, m.reason); }
     };
     ws.onclose = () => {
@@ -175,6 +177,8 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     ready: readyP,
     get world() { return world; },
     get id() { return myId; },
+    get admin() { return admin; },          // lo decide el servidor (ADMIN_USERS); él vuelve a comprobarlo en cada orden
+    sendRaw: msg => send(msg),
     // Igual que dispatch() en local, pero viaja al servidor.
     // "move" no viaja: el movimiento se hace aquí y se manda la posición (ver predict).
     send(action) {

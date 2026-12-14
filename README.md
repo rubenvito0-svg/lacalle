@@ -365,6 +365,10 @@ Los navegadores solo mandan acciones y dibujan lo que reciben (`src/net/client.j
   personaje te espera 10 minutos (el navegador guarda una ficha en `localStorage`).
 - De momento la partida vive en memoria: si el servidor se reinicia o se duerme, el barrio empieza de cero.
 - Alojamiento: `render.yaml` define el servicio gratuito `lacalle` en Render.
+- Administradores: las cuentas de la variable de entorno `ADMIN_USERS` (en Render, separadas por comas)
+  tienen un panel con F9 (`src/net/admin.js`, órdenes en `server/admin.js`): dar dinero o reputación,
+  quitar calor y persecución, cambiar la hora, ir junto a un jugador o personaje, ser invisible, mandar
+  anuncios a todos y echar jugadores (también durante 30 min). El servidor comprueba cada orden.
 - Actualizaciones: cada push a `main` en GitHub hace que Render publique la versión nueva. Al apagarse,
   el servidor viejo avisa a los jugadores (animación "El barrio se renueva", `src/net/update.js`), guarda
   a todos y, cuando el nuevo contesta con otra versión (`RENDER_GIT_COMMIT`), la página se recarga sola

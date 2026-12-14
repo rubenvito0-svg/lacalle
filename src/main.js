@@ -18,6 +18,8 @@ import { createInput } from "./input/input.js";
 import { connectOnline } from "./net/client.js";
 import { showLogin, showNotice } from "./net/login.js";
 import { showUpdating, finishUpdate, takeAutoEnter, showArrival } from "./net/update.js";
+import { createAdminPanel, showAnnouncement } from "./net/admin.js";
+let adminPanel = null;   // solo si el servidor dice que tu cuenta es admin (ADMIN_USERS)
 import { showTutorial } from "./menu/tutorial.js";
 import { createMenu } from "./menu/menu.js";
 import { saveGame, loadGame, deleteSave } from "./menu/save.js";
@@ -37,6 +39,7 @@ function connect(newChar) {
     newChar,
     token: account.token,
     onUpdate: st => st === "ready" ? finishUpdate(stage) : showUpdating(stage),   // versión nueva publicada
+    onMessage: m => m.t === "announce" ? showAnnouncement(stage, m.text, m.from) : adminPanel && adminPanel.onMessage(m),
     url: params.get("online") || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
     onStatus: (st, why) => {
       console.log("[online]", st, why || "");
@@ -163,6 +166,7 @@ function onStart(choice) {
       if (look) net.send({ type: "look", look });
       resetViews();
       startLoop();
+      if (net.admin && !adminPanel) adminPanel = createAdminPanel(stage, net, () => world);
       if (choice.mode === "new") showTutorial(stage);   // tarjetas animadas de bienvenida (menu/tutorial.js)
     });
     return;

@@ -30,6 +30,7 @@ import { hitsArea } from "../src/sim/areas.js";
 import { PLAYER_SPEED, PH } from "../src/config.js";
 import { buildSnapshot } from "./snapshot.js";
 import { register, login, me, checkToken, getAccount, savePlayer } from "./accounts.js";
+import { isAdmin, bannedFor, adminCommand } from "./admin.js";
 
 const PORT = Number(process.env.PORT) || 8080;
 const TICK_HZ = 20, SNAP_HZ = 15;
@@ -48,7 +49,7 @@ const sessions = new Map();          // cuenta → { key, id, user, ws, offlineT
 const SAVE_EVERY_S = 60;
 
 // Campos del jugador que no se guardan (son del momento)
-const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name"]);
+const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name", "invisible"]);
 const playerSave = p => Object.fromEntries(Object.entries(p).filter(([k]) => !TRANSIENT.has(k)));
 
 // Crea el personaje de una cuenta: el guardado si lo hay (y no pide uno nuevo) o uno nuevo
@@ -132,6 +133,7 @@ wss.on("connection", ws => {
     if (m.t === "ping") { ws.send(JSON.stringify({ t: "pong", c: m.c })); return; }
     if (!sess) return;
     if (m.t === "pos") { movePlayer(sess, m); return; }
+    if (m.t === "admin") { ws.send(JSON.stringify({ t: "admin", ...adminCommand(adminCtx, sess, m) })); return; }
     if (m.t === "act" && m.a && typeof m.a.type === "string") {
       if (m.a.type === "move") return;   // online el movimiento llega con "pos" (ver movePlayer)
       dispatch(world, sess.id, m.a);
@@ -162,6 +164,8 @@ async function hello(ws, key, newChar) {
   const acc = await getAccount(key);
   if (ws.readyState !== 1) return null;          // se fue mientras buscábamos la cuenta
   if (!acc) { ws.send(JSON.stringify({ t: "auth", reason: "La cuenta no existe" })); ws.close(); return null; }
+  const ban = bannedFor(key);
+  if (ban) { ws.send(JSON.stringify({ t: "kicked", reason: `Un administrador te ha echado. Podrás volver en ${ban} min` })); ws.close(); return null; }
   let sess = sessions.get(key);
   if (sess && sess.ws) { sess.ws.send(JSON.stringify({ t: "kicked", reason: "Has entrado con tu cuenta desde otro sitio" })); sess.ws.close(); }
   if (!sess) {
@@ -174,9 +178,16 @@ async function hello(ws, key, newChar) {
   if (p && newChar) { delete world.players[sess.id]; p = null; }
   if (p) { if (p.status === "offline") p.status = p.prevStatus || "playing"; }
   else { p = spawn(sess, newChar ? null : acc.player); save(sess); }
-  ws.send(JSON.stringify({ t: "welcome", id: sess.id, seed, version: VERSION }));
+  ws.send(JSON.stringify({ t: "welcome", id: sess.id, seed, version: VERSION, admin: isAdmin(key) }));
   return sess;
 }
+
+// Contexto para las órdenes de administrador (server/admin.js)
+const adminCtx = {
+  world, sessions,
+  broadcast: obj => { const s = JSON.stringify(obj); for (const ws of wss.clients) if (ws.readyState === 1) ws.send(s); },
+  kick: (s, reason) => { if (s.ws) { s.ws.send(JSON.stringify({ t: "kicked", reason })); s.ws.close(); } },
+};
 
 // Latido: si una conexión no contesta (ventana cerrada de golpe, portátil dormido,
 // wifi caída), se corta a los ~20 s y su personaje desaparece del barrio

@@ -72,7 +72,7 @@ export function buildSnapshot(world, pid, cache) {
   const seen = cache.get("players") || new Set();
   const now = new Set();
   for (const q of Object.values(world.players)) {
-    if (q.id === pid || q.status === "offline" || !nearPlayer(q, p)) continue;
+    if (q.id === pid || q.status === "offline" || q.invisible || !nearPlayer(q, p)) continue;
     now.add(q.id);
     const key = "pl:" + q.id;
     if (!seen.has(q.id)) cache.set(key, {});      // recién llegado a tu vista: se manda entero

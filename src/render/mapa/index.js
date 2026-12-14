@@ -14,7 +14,7 @@
    no en "world" (no viajan al servidor ni cambian la partida).
    ===================================================================== */
 import { T, COLS, ROWS } from "../../config.js";
-import { STREETS, BLOCKS, ZONES, DISTRICTS, CORE, VIS } from "../../data/map.js";
+import { STREETS, BLOCKS, ZONES, DISTRICTS, DISTRICT_GRID, CORE, VIS } from "../../data/map.js";
 import { SPECIAL_BLOCKS } from "../../data/district.js";
 import { streetPos, isInside } from "../../sim/areas.js";
 import { playerZone } from "../../sim/player.js";
@@ -37,6 +37,64 @@ function shadeTerritory(hex, night) {
 const METERS = 3;               // metros por casilla (para las distancias)
 const SERIF = "Georgia, 'Times New Roman', serif";
 const meters = tiles => { const m = tiles * METERS; return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`; };
+
+/* ---------- Territorios de las bandas (data/gangs.js) ----------
+   Cada barrio teñido con el color de su banda y con su frontera marcada.
+   Se calcula una vez a partir de la rejilla de barrios (1 píxel = 1 casilla). */
+let terrImg = null, terrEdges = null;
+function territoryImage() {
+  if (terrImg) return terrImg;
+  terrImg = document.createElement("canvas"); terrImg.width = COLS; terrImg.height = ROWS;
+  const q = terrImg.getContext("2d"), data = q.createImageData(COLS, ROWS);
+  const rgb = DISTRICTS.map(d => { const G = GANGS[d.id]; const n = G ? parseInt(G.colors.accent.slice(1), 16) : 0; return G ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : null; });
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+    const c = rgb[DISTRICT_GRID[j][i]]; if (!c) continue;
+    const k = (j * COLS + i) * 4;
+    data.data[k] = c[0]; data.data[k + 1] = c[1]; data.data[k + 2] = c[2]; data.data[k + 3] = 255;
+  }
+  q.putImageData(data, 0, 0);
+  return terrImg;
+}
+// Fronteras: tramos de borde de casilla entre barrios distintos, por barrio, con hacia dónde queda "dentro"
+function territoryEdges() {
+  if (terrEdges) return terrEdges;
+  terrEdges = DISTRICTS.map(() => []);
+  const at = (i, j) => (i < 0 || j < 0 || i >= COLS || j >= ROWS) ? -1 : DISTRICT_GRID[j][i];
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+    const k = at(i, j);
+    if (at(i + 1, j) !== k && at(i + 1, j) >= 0) terrEdges[k].push([i + 1, j, i + 1, j + 1, -1, 0]);
+    if (at(i - 1, j) !== k && at(i - 1, j) >= 0) terrEdges[k].push([i, j, i, j + 1, 1, 0]);
+    if (at(i, j + 1) !== k && at(i, j + 1) >= 0) terrEdges[k].push([i, j + 1, i + 1, j + 1, 0, -1]);
+    if (at(i, j - 1) !== k && at(i, j - 1) >= 0) terrEdges[k].push([i, j, i + 1, j, 0, 1]);
+  }
+  return terrEdges;
+}
+// mine: id de la banda del jugador (su territorio se marca más fuerte)
+function drawTerritories(g, ox, oy, s, night, mine, mini = false) {
+  g.save();
+  g.imageSmoothingEnabled = false;
+  g.globalAlpha = (mini ? 0.16 : 0.2) + night * 0.06;
+  g.drawImage(territoryImage(), ox, oy, COLS * s, ROWS * s);
+  g.globalAlpha = 1;
+  const edges = territoryEdges();
+  const lw = mini ? 2 : clamp(s * 0.45, 2.5, 6);
+  DISTRICTS.forEach((d, k) => {
+    const G = GANGS[d.id]; if (!G) return;
+    const off = lw / 2;
+    const path = () => {
+      g.beginPath();
+      for (const [x0, y0, x1, y1, nx, ny] of edges[k]) {
+        g.moveTo(ox + x0 * s + nx * off, oy + y0 * s + ny * off);
+        g.lineTo(ox + x1 * s + nx * off, oy + y1 * s + ny * off);
+      }
+    };
+    g.lineCap = "square";
+    path(); g.strokeStyle = night > 0.5 ? "rgba(0,0,0,.55)" : "rgba(40,25,10,.45)"; g.lineWidth = lw + 2; g.stroke();
+    path(); g.strokeStyle = shadeTerritory(G.colors.accent, night > 0.5); g.lineWidth = lw * (d.id === mine ? 1.4 : 1);
+    g.setLineDash(d.id === mine ? [] : [lw * 3, lw * 1.6]); g.stroke(); g.setLineDash([]);
+  });
+  g.restore();
+}
 
 export function createMapUI(canvas, { top = 0 } = {}) {
   const ctx = canvas.getContext("2d");
@@ -237,6 +295,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     ctx.fillStyle = pal("paper", night); ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
     drawBase(ctx, ox, oy, zoom, night);
     if (!hiddenCats.has("tranquilas")) drawTranquilas(ctx, ox, oy, zoom);
+    if (!hiddenCats.has("bandas")) drawTerritories(ctx, ox, oy, zoom, night, p.gang, true);
     drawFog(ctx, cx - R, cy - R, R * 2, R * 2, ox, oy, zoom, night);
     const rem = drawRoute(ctx, toS, me, 3, night);
     for (const m of collectMarkers(world, p, target, fog, { mini: true })) {
@@ -397,6 +456,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     ctx.fillStyle = pal("paper", night); ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
     drawBase(ctx, ox, oy, s, night);
     if (!hiddenCats.has("tranquilas")) drawTranquilas(ctx, ox, oy, s);
+    if (!hiddenCats.has("bandas")) drawTerritories(ctx, ox, oy, s, night, p.gang);
 
     // Nombres: barrios, plazas y calles (solo lo que has visto)
     const ink = pal("ink", night);
@@ -412,11 +472,17 @@ export function createMapUI(canvas, { top = 0 } = {}) {
       ctx.fillStyle = ink; if (seenAny) ctx.fillText(name, x, y);
       // territorio de su banda (data/gangs.js), debajo del nombre del barrio
       const G = GANGS[d.id];
-      if (G && seenAny) {
-        ctx.font = `italic bold ${Math.round(clamp(s * 1.3, 10, 17))}px ${SERIF}`;
-        ctx.globalAlpha = 0.75 * dAlpha;
-        ctx.fillStyle = G.colors.accent === "#f2f2f2" ? ink : shadeTerritory(G.colors.accent, night);
-        ctx.fillText(`territori de ${G.name}${p.gang === d.id ? " · el teu" : ""}`, x, y + clamp(s * 2.3, 14, 30));
+      if (G && seenAny && !hiddenCats.has("bandas")) {   // insignia con los colores de la banda
+        const fs = Math.round(clamp(s * 1.5, 12, 19));
+        ctx.font = `bold ${fs}px ${SERIF}`;
+        const rel = p.gang === d.id ? " · el teu" : p.gang && (G.rivals.includes(p.gang) || GANGS[p.gang].rivals.includes(d.id)) ? " · rival" : "";
+        const txt = `⚑ ${G.name}${rel}`, tw = ctx.measureText(txt).width;
+        const bw = tw + 18, bh = fs + 10, by = y + clamp(s * 2.3, 14, 30) * 0.55 + bh / 2 + 6;
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = G.colors.shirt === "#f2f2f2" ? G.colors.jacket : G.colors.shirt;
+        ctx.beginPath(); ctx.roundRect(x - bw / 2, by - bh / 2, bw, bh, bh / 2); ctx.fill();
+        ctx.strokeStyle = G.colors.accent; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = G.colors.accent; ctx.fillText(txt, x, by + 1);
         ctx.font = `bold ${Math.round(clamp(s * 2.3, 14, 30))}px ${SERIF}`;
       }
       ctx.globalAlpha = 1;
