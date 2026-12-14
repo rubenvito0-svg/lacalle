@@ -17,6 +17,9 @@
        name: "golpe" | "caida" | "insulto" | "grito" | "bocina" | "petardo" | ...,
        x, y, area })
 
+   - persecuciones (sim/persecucion.js): música drill de tensión y sirena del zeta
+     (persecucion.js), leyendo p.wanted y el evento { type: "chaseEnd" }
+
    Teclas (en partida): N silencia/activa el sonido, − y + bajan y suben el volumen.
    ===================================================================== */
 import { T } from "../config.js";
@@ -25,6 +28,7 @@ import { tileAt } from "../sim/map.js";
 import { ROAD, DIRT, GRASS } from "../data/map.js";
 import { createMotor } from "./motor.js";
 import { createAmbiente } from "./ambiente.js";
+import { createPersecucion } from "./persecucion.js";
 import * as fx from "./efectos.js";
 
 const ZANCADA = 40;            // unidades del mundo entre paso y paso
@@ -38,7 +42,7 @@ const POR_NOMBRE = {
 };
 
 export function createSonido(stage) {
-  let m = null, amb = null, running = false;
+  let m = null, amb = null, persec = null, running = false;
   const pasos = { x: 0, y: 0, area: null, acc: 0, lado: 1 };
   const visto = new Map();     // id → { hurt, act, say } ya sonados
 
@@ -146,7 +150,7 @@ export function createSonido(stage) {
     // Desde un clic o una tecla (p. ej. al elegir en el menú)
     start() {
       try {
-        if (!m) { m = createMotor(); amb = createAmbiente(m); }
+        if (!m) { m = createMotor(); amb = createAmbiente(m); persec = createPersecucion(m); }
         m.resume(2.5);
         running = true;
       } catch (err) { console.warn("Sin sonido:", err); }
@@ -163,9 +167,13 @@ export function createSonido(stage) {
         actualizarPasos(me);
         peleas(world, me);
         eventos(world, me);
+        // Música de tensión y sirena en registros y persecuciones (persecucion.js)
+        for (const e of world.events) if (e.type === "chaseEnd" && e.id === me.id) persec.end(e.how);
+        persec.update(world, me, dt);
       } catch (err) { console.warn("[sonido]", err); }
     },
     // Para probar desde la consola: calle.sonido.play("traca")
+    persecucion(estado) { if (persec) persec.test(estado); },   // "stop" | "chase" | "lost" | "escape" | "caught" | "off"
     play(name, x, y) { if (m && POR_NOMBRE[name]) POR_NOMBRE[name](m, x != null ? { x, y } : { x: m.listener.x + 3 * T, y: m.listener.y }); },
   };
 }

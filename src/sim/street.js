@@ -14,6 +14,7 @@ import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { random, rand, randInt, pick } from "./random.js";
 import { isInside } from "./areas.js";
 import { offerOptions } from "./hustle.js";
+import { TIMO } from "../data/gigs.js";
 
 /* ---------- Utilidades de hurto ---------- */
 
@@ -62,11 +63,15 @@ function pickpocketLoot(world, p) {
   return `Cartera: +${cash} €`;
 }
 
+// Timo de la estampita: más fácil con jubilados, señoras y turistas (data/gigs.js, TIMO)
+const timoChance = (world, p, w) => theftChance(world, p, TIMO.base + (TIMO.easy.includes(w.name) ? TIMO.easyBonus : 0), w);
+
 export function talkWalker(world, p, w) {
   if (w.robbedCd > 0) { say(p, w, "¡Tú otra vez! Ni te acerques."); return; }
   const ch = theftChance(world, p, 0.62, w);
   openDialog(p, speakerOf(w), pick(world, WALKER_LINES),
-    [opt("Saludar"), ...offerOptions(world, p, w, 2), opt(`Quitarle algo (${riskLabel(ch)})`, "robWalker"), opt("Dejarlo")],
+    [opt("Saludar"), ...offerOptions(world, p, w, 2), opt(`Quitarle algo (${riskLabel(ch)})`, "robWalker"),
+     opt(`Timo de la estampita (${riskLabel(timoChance(world, p, w))})`, "timoWalker"), opt("Dejarlo")],
     { walkerId: w.id });
 }
 
@@ -103,6 +108,18 @@ export const STREET_OPTIONS = {
       loot: () => pickpocketLoot(world, p),
       failText: `${w.name} se da cuenta y grita "¡Al ladrón!". Media calle se gira a mirarte.`,
       onDone: () => { w.robbedCd = 60; },
+    });
+  },
+
+  timoWalker(world, p, { walkerId }) {
+    const w = entityById(world, walkerId);
+    if (!w || w.robbedCd > 0) return;
+    const base = TIMO.base + (TIMO.easy.includes(w.name) ? TIMO.easyBonus : 0);
+    attemptTheft(world, p, {
+      base, victim: w,
+      loot: () => { const c = randInt(world, TIMO.pay[0], TIMO.pay[1]); p.money += c; checkGoal(p); return `"Billetes" por estampitas: +${c} €`; },
+      failText: `${w.name} se ríe en tu cara: "¿Me has visto cara de tonto? ¡Timador!". La gente de alrededor se gira.`,
+      onDone: () => { w.robbedCd = TIMO.cd; },
     });
   },
 

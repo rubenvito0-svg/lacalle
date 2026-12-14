@@ -118,6 +118,20 @@ Más formas de conseguir y colocar género (datos en `economy.js`, lógica en `s
 - **Fiado** (`DEALS.credit`): con reputación 4, un proveedor te adelanta género con recargo. Si
   no pagas a tiempo, viene alguien a cobrar (dinero, mercancía y reputación).
 
+Curros de la calle (`data/gigs.js`, `sim/gigs.js`): 29 sitios repartidos por los seis barrios.
+
+- **Aparcacoches, músico callejero, limpiar parabrisas y pedir en la puerta de la iglesia:** te
+  quedas en el sitio y vas ganando poco a poco (menos de noche).
+- **Trile:** gana más, pero es ilegal y algún primo se da cuenta.
+- **Timba de dados** en trastiendas: apuestas de 10, 25 o 50 €; con reputación, dados cargados.
+- **Peleas clandestinas y carreras de motos** (solo de noche): pelear o correr tú, o apostar.
+  Cuantas más ganas, mejor se te da.
+- **Chatarra** (y de noche **cobre**): se la vendes al Chimo.
+- **Repartos:** llevas una bolsa a una puerta del barrio antes de que se acabe el tiempo.
+- **Timo de la estampita** a los peatones (más fácil con jubilados, señoras y turistas).
+
+Cada curro con ganancias suma reputación con la banda de su barrio (`gainGangRep` de `sim/gangs.js`).
+
 Por todo el mapa (`characters.js`, `DISTRICT_NPCS`): cada barrio tiene sus proveedores, clientes y
 peristas (Bruno y Carla en L'Eixample, Paqui y Yeray en Sant Vicent, Lucas y Chimo en el Solar del
 Teatre, Tomàs y Sergi en el Jardí de la Sèquia, el Gallego y los camioneros en El Port...). Se
@@ -241,6 +255,7 @@ src/
     trade.js         compraventa: proveedores, clientes de calle y peristas
     deals.js         confianza, regateo, fiado y pedidos de clientes
     hustle.js        venta ambulante, mangar, la manta, pisos, colgados y aguadores
+    gigs.js          curros de la calle: aparcacoches, músico, trile, timba, peleas, carreras...
     street.js        hurtos (tirones, terraza, escaparate)
     police.js        patrulla, cacheos, testigos y riesgo
     stashes.js       escondites: acceso, alijo, sospecha, alquiler

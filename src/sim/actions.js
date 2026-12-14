@@ -24,6 +24,7 @@ import { STREET_OPTIONS } from "./street.js";
 import { STASH_OPTIONS } from "./stashes.js";
 import { TRADE_OPTIONS } from "./trade.js";
 import { HUSTLE_OPTIONS } from "./hustle.js";
+import { GIG_OPTIONS } from "./gigs.js";
 import { HOME_OPTIONS } from "./properties.js";
 import { playerPunch } from "./brawl.js";
 import { ditchGoods } from "./persecucion.js";
@@ -43,6 +44,7 @@ const OPTIONS = {
   ...STASH_OPTIONS,
   ...TRADE_OPTIONS,
   ...HUSTLE_OPTIONS,
+  ...GIG_OPTIONS,
   ...HOME_OPTIONS,
   ...MISSION_OPTIONS,
 };

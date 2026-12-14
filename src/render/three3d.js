@@ -1128,6 +1128,15 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       } else if (p.type === "blanket") {
         box(0.9, 0.02, 0.62, "#3a5a8a", 0, 0.01, 0);
         ["#d9a05a", "#d6a8ff", "#6fb4ff", "#ffd34d", "#e6e6e6", "#d9a05a"].forEach((c, k) => box(0.16, 0.08, 0.12, c, -0.25 + (k % 3) * 0.25, 0.05, -0.12 + Math.floor(k / 3) * 0.25));
+      } else if (p.type === "hat") {
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.08, 14), mat("#2a2a2a")), g).position.set(0, 0.04, 0);
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 12), mat("#ffd34d", { emissive: "#6a5010", emissiveIntensity: 0.4 })), g, false).position.set(0, 0.07, 0);
+      } else if (p.type === "scrap") {
+        ["#7a6a5a", "#5a5a5a", "#9a7a5a", "#6a5040", "#8a8a8a"].forEach((c, k) => {
+          const m = box(0.5 - k * 0.05, 0.12, 0.18, c, (k % 2 - 0.5) * 0.2, 0.06 + k * 0.08, (k % 3 - 1) * 0.12);
+          m.rotation.y = k * 0.9; m.rotation.z = (k % 2 ? 0.2 : -0.15);
+        });
+        box(0.5, 0.45, 0.45, "#d8d8d0", 0.25, 0.22, 0.2);   // lavadora destripada
       } else if (p.type === "scooter") {
         box(0.2, 0.3, 0.75, "#c43b3b", 0, 0.32, 0); box(0.18, 0.12, 0.32, "#2a2a2a", 0, 0.52, 0.12);
         box(0.06, 0.5, 0.06, "#555", 0, 0.55, -0.33); box(0.45, 0.04, 0.04, "#9a9a9a", 0, 0.8, -0.33);

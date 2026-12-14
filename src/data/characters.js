@@ -79,15 +79,15 @@ function freeNear(i, j) {
 }
 // El local n-ésimo de esos tipos (o con ese rótulo) en un barrio, del centro del barrio hacia fuera:
 // [casilla delante de la puerta, edificio, rótulo]
-function shopIn(district, kinds, nth = 0, names = null) {
+function shopIn(district, kinds, nth = 0, names = null, shared = false) {
   const D = DISTRICTS.find(d => d.id === district);
   const cx = D.x + D.w / 2, cy = D.y + D.h / 2;
   const list = BUILDINGS.map((b, i) => ({ b, i }))
-    .filter(({ b, i }) => b.district === district && kinds.includes(b.kind) && (!names || names.includes(b.name)) && !b.core && !usedBids.has(i))
+    .filter(({ b, i }) => b.district === district && kinds.includes(b.kind) && (!names || names.includes(b.name)) && !b.core && (shared || !usedBids.has(i)))
     .sort((a, b) => ((a.b.x - cx) ** 2 + (a.b.y - cy) ** 2) - ((b.b.x - cx) ** 2 + (b.b.y - cy) ** 2) || a.i - b.i);
   const hit = list[Math.min(nth, list.length - 1)];
   if (!hit) return [freeNear(CORE.x + 2, CORE.y - 1), -1];
-  usedBids.add(hit.i);
+  if (!shared) usedBids.add(hit.i);
   const [fi, fj] = doorFront(hit.b);
   return [freeNear(fi, fj), hit.i, hit.b.name];
 }
@@ -161,6 +161,8 @@ const SCENES_OLD = {
 for (const d of EXTRA_NPCS.concat(CORE_NPCS)) if (SCENES_OLD[d.id]) d.scene = SCENES_OLD[d.id];
 
 export const NPC_DEFS = [...CORE_NPCS, ...EXTRA_NPCS, ...DISTRICT_NPCS];
+// Las mismas ayudas de colocación, para otros datos que se reparten por el mapa (data/gigs.js)
+export const PLACE = { freeNear, shopIn, zoneSpot, alleyIn };
 
 // Frases de ambiente (se van rotando)
 export const LINES = {

@@ -15,6 +15,8 @@ export const ITEMS = {
   movil:     { name: "Móviles",   unit: "el móvil",    color: "#6fb4ff", size: 1, buy: 0,  sell: 20, heat: 0.4, sev: 1,   kind: "robado" },
   joyas:     { name: "Joyas",     unit: "la pieza",    color: "#ffd34d", size: 1, buy: 0,  sell: 32, heat: 0.3, sev: 1.5, kind: "robado" },
   perfume:   { name: "Perfumes",  unit: "el frasco",   color: "#d6a8ff", size: 1, buy: 12,  sell: 26, heat: 0.3, sev: 0.8, kind: "robado" },
+  chatarra:  { name: "Chatarra",  unit: "el saco",     color: "#9a8a78", size: 2, buy: 0,  sell: 9,  heat: 0,   sev: 0,   kind: "chatarra" },
+  cobre:     { name: "Cobre",     unit: "el rollo",    color: "#d9844a", size: 1, buy: 0,  sell: 26, heat: 0.4, sev: 1,   kind: "robado" },
   portatil:  { name: "Portátiles", unit: "el portátil", color: "#a9b6c0", size: 2, buy: 48, sell: 90, heat: 0.5, sev: 2,   kind: "robado" },
 };
 
@@ -65,7 +67,7 @@ export const BUYERS = {
   // peristas de los barrios
   ferran: { wants: { portatil: 1.15, joyas: 1.05, movil: 0.9 }, fence: true },
   hassan: { wants: { movil: 1.0, portatil: 0.95, joyas: 0.8 },  fence: true },
-  chimo:  { wants: { portatil: 0.8, movil: 0.8, joyas: 0.85, perfume: 0.7 }, fence: true },
+  chimo:  { wants: { portatil: 0.8, movil: 0.8, joyas: 0.85, perfume: 0.7, chatarra: 1.2, cobre: 1.1 }, fence: true },
 };
 
 // Al tratar con alguien te puede soltar dónde encontrar a otro contacto

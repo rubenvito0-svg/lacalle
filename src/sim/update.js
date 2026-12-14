@@ -17,6 +17,7 @@ const NEAR = 90;
 const near = (a, b, r = NEAR) => Math.abs(a.x - b.x) < r && Math.abs(a.y - b.y) < r;
 import { tickStashes } from "./stashes.js";
 import { tickHustle } from "./hustle.js";
+import { tickGigs } from "./gigs.js";
 import { tickDeals } from "./deals.js";
 import { tickHomes } from "./properties.js";
 import { openDialog } from "./dialog.js";
@@ -201,6 +202,7 @@ export function tick(world, dt) {
   for (const s of world.spots) if (s.cd > 0) s.cd -= dt;
   tickStashes(world, dt);
   tickHustle(world, dt);
+  tickGigs(world, dt);
   tickHomes(world, dt);
   for (const p of players) { tickDeals(world, p, dt); tickMissions(world, p); }
   tickBrawl(world, dt);

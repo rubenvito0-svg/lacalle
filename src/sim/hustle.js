@@ -19,6 +19,7 @@ import { ROLES } from "../data/names.js";
 import { entityById, addFloat } from "./world.js";
 import { addHeat, checkGoal, sellPrice, playerZone, nightNow } from "./player.js";
 import { cutSold } from "./deals.js";
+import { talkGig } from "./gigs.js";
 import { policeSees } from "./police.js";
 import { crimeCheck, caught, theftChance, riskLabel } from "./police.js";
 import { startChase } from "./persecucion.js";
@@ -175,6 +176,7 @@ const mantaGoods = p => Object.keys(MANTA.wants).filter(k => p.inv[k] > 0);
 const FLAT_LOOT = [["joyas", 1, 2], ["portatil", 1, 1], ["movil", 1, 2], ["cash", 20, 70]];
 
 export function talkHustleSpot(world, p, s) {
+  if (s.type === "gig") return talkGig(world, p, s);     // curros de la calle (sim/gigs.js)
   const speaker = { name: s.name, color: "#c9b48a" };
   if (s.type === "manta") {
     if (p.manta) { openDialog(p, speaker, "Ya tienes la manta puesta. Quédate cerca y la gente irá comprando.", [opt("Recoger la manta", "packManta"), opt("Seguir")], { spotId: s.id }); return; }

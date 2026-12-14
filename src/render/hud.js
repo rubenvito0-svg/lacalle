@@ -371,6 +371,10 @@ export function createHUD(canvas) {
         text: `Debes ${d.owed} € a ${n ? n.name : "?"}`, sub: mmss(d.left), left: d.left, urgent: d.left < 30 });
     }
     if (p.manta) out.push({ key: "manta", icon: "▦", color: "#e0c28a", title: "MANTA MONTADA", text: `${p.manta.sold} vendidos · ${p.manta.cash} €`, sub: "no te alejes" });
+    // Curros de la calle (sim/gigs.js)
+    if (p.gig) out.push({ key: "gig", icon: "♪", color: "#e0b070", title: "CURRANDO", text: `+${p.gig.earned} € (${p.gig.n} veces)`, sub: "no te alejes del sitio" });
+    if (p.delivery) out.push({ key: "del:" + p.delivery.bid, icon: "▶", color: p.delivery.left < 15 ? NEON.red : "#e0b070", title: "REPARTO",
+      text: `Lleva la bolsa a ${p.delivery.name}`, sub: `${p.delivery.pay} € · ${mmss(p.delivery.left)}`, left: p.delivery.left, urgent: p.delivery.left < 15, wrap: true });
     if (!out.length) out.push({ key: "hint", icon: "?", color: NEON.dim, title: "SIN ENCARGO", hint: true,
       text: p.rep >= RAMON_REP ? "Lola (kiosco) o Don Ramón (esquina)" : "Habla con Lola en el kiosco", sub: "o búscate la vida" });
     return out;

@@ -15,6 +15,7 @@ import { NPC_DEFS, WALKER_DEFS, CAR_DEFS, NARRATOR } from "../data/characters.js
 import { ITEMS, BUYERS, START_KNOWN } from "../data/economy.js";
 import { STASH_DEFS, STASH_CHECK_PERIOD } from "../data/stashes.js";
 import { SCENE_LOCALS, MANTA_SPOTS } from "../data/scenes.js";
+import { ensureGigSpots } from "./gigs.js";
 import { COLGADO_GOODS } from "../data/economy.js";
 import { STREET, DOORS, getInterior, buildingIndexAt, areaOf } from "../data/interiorgen.js";
 import { makeLocal, ensureInteriorPeople } from "./areas.js";
@@ -80,6 +81,7 @@ export function createWorld(seed = Date.now()) {
   world.cars = CAR_DEFS.map((d, i) => ({ ...d, id: `car-${i}`, v: d.speed, stopT: 0, honkCd: 0, hidden: 0, hold: 0 }));
 
   world.hustleSpots = MANTA_SPOTS.map(d => ({ id: d.id, kind: "hspot", type: "manta", name: d.name, area: STREET, x: tc(d.tx), y: tc(d.ty) }));
+  ensureGigSpots(world);   // curros de la calle (sim/gigs.js)
   world.spots = SPOT_DEFS.map(d => ({ ...d, kind: "spot", area: STREET, x: tc(d.tx), y: tc(d.ty) }));
 
   // Escondites: en la calle o al fondo de un interior
@@ -120,6 +122,7 @@ export function addPlayer(world, id) {
     orderT: 60, orderSeq: 0,
     cut: 0,           // cuántos gramos de coca de la mochila están cortados
     manta: null,      // puesto de manta montado: { spotId, t, sold }
+    gig: null, delivery: null, gigStats: { fightWins: 0, raceWins: 0 }, gigBan: {},   // curros (sim/gigs.js)
   };
   world.players[id] = p;
   openDialog(p, NARRATOR,

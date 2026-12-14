@@ -9,6 +9,7 @@ import { talkWalker, interactSpot } from "./street.js";
 import { talkStash } from "./stashes.js";
 import { talkTrader, isTrader } from "./trade.js";
 import { talkLocal, talkHustleSpot } from "./hustle.js";
+import { tryDeliver } from "./gigs.js";
 import { enterBuilding, leaveBuilding } from "./areas.js";
 import { policeSees, startCacheo } from "./police.js";
 import { talkHome } from "./properties.js";
@@ -16,6 +17,7 @@ import { missionInteract } from "./missions.js";
 
 export function interact(world, p, n) {
   if (missionInteract(world, p, n)) return;   // misiones de introducción (sim/missions.js)
+  if (n.kind === "door" && tryDeliver(world, p, n)) return;   // reparto entregado (sim/gigs.js)
   if (n.kind === "door") return useDoor(world, p, n);
   if (n.kind === "exit") return leaveBuilding(world, p);
   if (n.kind === "stash") return talkStash(world, p, n);

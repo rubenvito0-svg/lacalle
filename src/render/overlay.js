@@ -26,6 +26,7 @@ import { homeLabel, homeLabelColor } from "./homeSigns.js";
 import { createMapUI } from "./mapa/index.js";
 import { createHUD, DISPLAY, keycap } from "./hud.js";
 import { missionTarget } from "../sim/missions.js";
+import { DOORS } from "../data/interiorgen.js";
 
 export const HUD_H = 0;    // ya no hay barra superior: el HUD flota sobre el mundo (render/hud.js)
 
@@ -48,6 +49,8 @@ export function dealsSummary(world, p) {
     out.push([`✉ ${n.name}: ${o.qty} ${ITEMS[o.item].name.toLowerCase()} (${mmss(o.left)})`, ready ? "#7fe08a" : "#9fd6c0"]);
   }
   if (p.manta) out.push([`Manta montada: ${p.manta.sold} vendidos, ${p.manta.cash} €`, "#c9b48a"]);
+  if (p.gig) out.push([`Currando: +${p.gig.earned} €`, "#e0b070"]);
+  if (p.delivery) out.push([`🛵 Reparto a ${p.delivery.name} (${mmss(p.delivery.left)})`, p.delivery.left < 15 ? "#ff6b6b" : "#e0b070"]);
   for (const id in p.debts || {}) {
     const d = p.debts[id];
     out.push([`Debes ${d.owed} € a ${npcById(world, id).name} (${mmss(d.left)})`, d.left < 30 ? "#ff6b6b" : "#ff8a6b"]);
@@ -56,7 +59,9 @@ export function dealsSummary(world, p) {
 }
 
 // Sin encargo, guía hacia el objetivo de la misión de introducción (sim/missions.js)
-export const jobTarget = (world, p) => { const id = jobTargetId(p); return id ? npcById(world, id) : missionTarget(world, p); };
+export const jobTarget = (world, p) => { const id = jobTargetId(p); return id ? npcById(world, id) : deliveryTarget(p) || missionTarget(world, p); };
+// Un reparto en marcha (sim/gigs.js) guía hacia la puerta de destino
+const deliveryTarget = p => p.delivery ? DOORS[p.delivery.bid] || null : null;
 
 // Hacia dónde guiar al jugador en SU zona: el objetivo si está con él; si está dentro
 // de un local, la puerta de ese local; y si el jugador está dentro, la salida.

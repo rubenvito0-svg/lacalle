@@ -18,6 +18,7 @@ import { createInput } from "./input/input.js";
 import { connectOnline } from "./net/client.js";
 import { showLogin, showNotice } from "./net/login.js";
 import { showUpdating, finishUpdate, takeAutoEnter, showArrival } from "./net/update.js";
+import { showTutorial } from "./menu/tutorial.js";
 import { createMenu } from "./menu/menu.js";
 import { saveGame, loadGame, deleteSave } from "./menu/save.js";
 import { createSonido } from "./audio/index.js";
@@ -162,6 +163,7 @@ function onStart(choice) {
       if (look) net.send({ type: "look", look });
       resetViews();
       startLoop();
+      if (choice.mode === "new") showTutorial(stage);   // tarjetas animadas de bienvenida (menu/tutorial.js)
     });
     return;
   }
@@ -175,6 +177,7 @@ function onStart(choice) {
     deleteSave();
     newGame({ name: choice.name, look: choice.look });
     saveGame(world, LOCAL_ID);
+    showTutorial(stage);   // tarjetas animadas de bienvenida (menu/tutorial.js); luego te recibe la Iaia Reme
   }
   startLoop();
 }

@@ -11,10 +11,11 @@ import { hash } from "../util.js";
 import { GRID, WALK, PLAZA, DIRT, GRASS, BUILDINGS, PROPS, ZONES } from "./map.js";
 import { doorFront } from "./interiorgen.js";
 import { NPC_DEFS } from "./characters.js";
+import { GIG_SPOTS } from "./gigs.js";
 
 const OK = new Set([WALK, PLAZA, DIRT, GRASS]);
 const used = new Set();
-for (const d of NPC_DEFS) used.add(`${d.tx},${d.ty}`);
+for (const d of [...NPC_DEFS, ...GIG_SPOTS]) used.add(`${d.tx},${d.ty}`);
 for (const b of BUILDINGS) { const [i, j] = doorFront(b); used.add(`${i},${j}`); }   // las puertas, siempre libres
 for (const p of PROPS) for (let j = p.y; j < p.y + p.h; j++) for (let i = p.x; i < p.x + p.w; i++) used.add(`${i},${j}`);
 
@@ -36,7 +37,7 @@ function spotsAround(ci, cj, seed) {
 
 export const SCENE_PROPS = [];
 export const SCENE_LOCALS = [];
-NPC_DEFS.forEach((d, k) => {
+[...NPC_DEFS, ...GIG_SPOTS].forEach((d, k) => {   // contactos y curros (data/gigs.js)
   if (!d.scene) return;
   const free = spotsAround(d.tx, d.ty, k);
   const take = () => { const s = free.shift(); if (s) used.add(`${s[0]},${s[1]}`); return s; };
