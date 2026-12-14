@@ -180,7 +180,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
   const tileToScreen = (tx, ty) => [vp.x + vp.w / 2 + (tx - cam.cx) * cam.s, vp.y + vp.h / 2 + (ty - cam.cy) * cam.s];
 
   /* ---------- Cada fotograma: niebla, ruta y llegada ---------- */
-  let lastFrame = -1;
+  let lastFrame = -1, lastWaypoint = null;
   function step(world, p, target) {
     const now = performance.now();
     if (now === lastFrame) return; lastFrame = now;
@@ -188,6 +188,8 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     const me = streetPos(p);
     fog.update(world, p, me, dt);
     if (toast) { toast.t += dt; if (toast.t > 2.6) toast = null; }
+    // Un sitio que te han indicado hablando con la gente (sim/charla.js: p.waypoint) se marca como destino
+    if (p.waypoint && p.waypoint.n !== lastWaypoint) { lastWaypoint = p.waypoint.n; setDest(p.waypoint.x, p.waypoint.y, p.waypoint.name); }
     // La ruta: a tu destino o, si no tienes, al objetivo del encargo
     const goal = dest || (target ? { ...streetPos(target), name: target.name, job: true } : null);
     if (!goal) { route = null; return; }

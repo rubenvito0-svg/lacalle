@@ -136,6 +136,14 @@ export const ROLES = {
                lines: ["El ascensor lleva roto desde marzo.", "No me suena tu cara. ¿Vienes a ver a alguien?", "Buenas. Cierra la puerta al salir, que entra el gato."] },
   mecanicoIn:{ names: ["Mecánico"], colors: ["#3a4a6a"],
                lines: ["Pásame la llave del diez. ¿No? Pues apártate.", "Esto lleva aquí desde el verano. El dueño no aparece."] },
+  // el calabozo (data/jail.js, sim/jail.js)
+  preso:     { names: ["El Chepa", "Toni «Cuchara»", "Rulo", "El Moñas", "Paco «Ruedas»", "Josete", "Kevin", "Vicentet"],
+               colors: ["#6a6a6a", "#8a4a3a", "#3a5a7a", "#7a7a4a", "#5a3a5a", "#2a2a2a"],
+               lines: ["Yo aquí estoy por error, ¿eh? Como todos.", "Tres días por un patinete. ¡Un patinete!",
+                       "Si te pregunta el de guardia, tú no has visto nada.", "El café de aquí sabe a calcetín.",
+                       "La primera vez cuesta. Luego ya conoces a todo el mundo.", "¿Tú qué has hecho? No, no me lo digas."] },
+  guardia:   { names: ["Agente de guardia"], colors: ["#9fc3e8"],
+               lines: ["Siéntate y no des guerra.", "Aquí se está tranquilito o se está más tiempo.", "Ni me mires, que estoy con el papeleo."] },
   operario:  { names: ["Operario"], colors: ["#d49a3a", "#4a4a4a"],
                lines: ["Aquí se carga y se descarga. Nada más.", "No se puede estar aquí sin chaleco."] },
 };

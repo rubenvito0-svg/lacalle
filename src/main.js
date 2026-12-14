@@ -24,6 +24,7 @@ import { showTutorial } from "./menu/tutorial.js";
 import { createMenu } from "./menu/menu.js";
 import { saveGame, loadGame, deleteSave } from "./menu/save.js";
 import { createSonido } from "./audio/index.js";
+import { createSocialUI } from "./render/social.js";
 
 // Modo online: abre la página con ?online (o ?online=ws://servidor/ws para otro servidor).
 // Con &nombre=Pepe eliges cómo te ven los demás (también se puede poner en "Crear personaje").
@@ -98,6 +99,15 @@ import("./render/three3d.js")
 let world;
 let started = false;     // false mientras está el menú de inicio
 
+// Entre jugadores: Enter para chatear, aviso de la tecla T (render/social.js; lógica en sim/social.js)
+const socialUI = createSocialUI(stage, {
+  getPlayer: () => started && world ? world.players[LOCAL_ID] : null,
+  getWorld: () => world,
+  send: a => send(a),
+  isOnline: () => !!net,
+  isBlocked: () => overlay.mapOpen,
+});
+
 function resetViews() {
   overlay.reset();
   if (overlay.mapOpen) overlay.toggleMap();
@@ -140,6 +150,7 @@ function loop(now) {
   if (world.events.some(e => e.type === "save")) autosave();   // p. ej. al dormir en tu casa (sim/properties.js)
   overlay.consume(world.events);
   sonido.update(world, LOCAL_ID, dt);     // ambiente, pasos y peleas (lee world.events antes de vaciarlo)
+  socialUI.update(world, LOCAL_ID, dt);   // chat y "T · Tratar con…" (render/social.js)
   world.events.length = 0;
   overlay.update(dt);
   view.draw(world, LOCAL_ID, dt);

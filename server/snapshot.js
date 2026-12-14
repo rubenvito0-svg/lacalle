@@ -80,7 +80,8 @@ export function buildSnapshot(world, pid, cache) {
   }
   cache.set("players", now);
   // Textos flotantes: solo los de tu zona y cerca de ti
-  const ev = world.events.filter(e => e.type !== "float" || nearPlayer(e, p));
+  // (y lo que se dice en voz alta, sim/social.js: solo lo oye quien está cerca)
+  const ev = world.events.filter(e => (e.type !== "float" && e.type !== "chat") || nearPlayer(e, p));
   // Tus escondites
   const stashes = {};
   for (const k in world.stashes) if (k.endsWith(":" + pid)) stashes[k] = world.stashes[k];

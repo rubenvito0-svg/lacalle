@@ -66,7 +66,7 @@ export function talkLocal(world, p, l) {
     if (cd > 0) { say(p, l, `${line} (Te tiene vigilado desde lo de antes: no te quita ojo.)`); return; }
     const ch = theftChance(world, p, shop.def.base, l);
     openDialog(p, speakerOf(l), `${line} Ves ${shop.def.what}.`,
-      [opt(`Distraerle y mangar (${riskLabel(ch)})`, "shoplift", { targetId: l.id }), opt("Nada")],
+      [opt(`Distraerle y mangar (${riskLabel(ch)})`, "shoplift", { targetId: l.id }), opt("Charlar…", "charla", { targetId: l.id }), opt("Nada")],
       { targetId: l.id });
     return;
   }
@@ -78,10 +78,11 @@ export function talkLocal(world, p, l) {
     offers.unshift(opt(`Comprarle ${ITEMS[l.goods].unit} (${unit} €)`, "buyFromLocal", { targetId: l.id, unit }));
   }
   if (offers.length) {
-    openDialog(p, speakerOf(l), `${line} (Te mira de reojo: igual le interesa algo.)`, [...offers, opt("Nada")], { targetId: l.id });
+    openDialog(p, speakerOf(l), `${line} (Te mira de reojo: igual le interesa algo.)`, [...offers, opt("Charlar…", "charla", { targetId: l.id }), opt("Nada")], { targetId: l.id });
     return;
   }
-  say(p, l, line);
+  // Charlar con la gente (sim/charla.js)
+  openDialog(p, speakerOf(l), line, [opt("Charlar…", "charla", { targetId: l.id }), opt("Nada")], { targetId: l.id });
 }
 
 export const HUSTLE_OPTIONS = {

@@ -23,6 +23,7 @@ import { hourOf } from "./player.js";
 import { enterBuilding, leaveBuilding } from "./areas.js";
 import { openDialog, say, opt } from "./dialog.js";
 import { policeSees, startCacheo } from "./police.js";
+import { guestHomeOptions } from "./social.js";
 import { tickStashes, getStash, stashTotal } from "./stashes.js";
 
 export const AGENCY = { name: "Inmobiliaria Turia", color: "#4fc3f7" };
@@ -92,6 +93,8 @@ export function talkHome(world, p, pt) {
   }
 
   if (h.owner !== p.id) {
+    const guest = guestHomeOptions(world, p, L, h);    // te han invitado (sim/social.js)
+    if (guest) { openDialog(p, { name: t.name, color: HOME_COLOR }, `Es la casa de ${h.ownerName}. Te ha invitado: tienes la puerta abierta.`, guest, { homeId: L.id }); return; }
     say(p, { name: t.name, color: HOME_COLOR }, h.rented
       ? `Aquí viven unos inquilinos de ${h.ownerName}. Por la mirilla te miran mal.`
       : `Es la casa de ${h.ownerName}. Llamas al timbre... y no abre nadie.`);

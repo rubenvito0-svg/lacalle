@@ -106,6 +106,7 @@ export function createOverlay(canvas) {
     insult: { bg: "#ffcf8a", fg: "#3a1a00", edge: "#b25a00" },
     fight:  { bg: "#ff6b5a", fg: "#ffffff", edge: "#7a1010" },
     help:   { bg: "#d6ecff", fg: "#10304a", edge: "#3a6a9a" },
+    chat:   { bg: "#e9fffb", fg: "#0b2b2a", edge: "#4fe0d0" },   // lo que escriben los jugadores (sim/social.js)
   };
   function speechBubble(x, y, text, mood) {
     const m = MOOD[mood] || MOOD.greet;

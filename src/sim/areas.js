@@ -99,7 +99,7 @@ export { areaOf, bidOf };
 
 /* ---------- Alcance para interactuar ---------- */
 // Muebles por encima de los que se puede hablar (barras, mostradores, vitrinas)
-const OVER_COUNTER = new Set(["counter", "glass", "desk", "stall"]);
+const OVER_COUNTER = new Set(["counter", "glass", "desk", "stall", "bars"]);   // bars: rejas del calabozo
 const counterTiles = new Map();
 function countersOf(I) {
   let m = counterTiles.get(I.id);

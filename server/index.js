@@ -87,7 +87,8 @@ const sessions = new Map();          // cuenta → { key, id, user, ws, offlineT
 const SAVE_EVERY_S = 60;
 
 // Campos del jugador que no se guardan (son del momento)
-const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name", "invisible"]);
+const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name", "invisible",
+  "offer", "five", "chatAt", "waypoint", "cacheoPend", "charlaMsgs"]);   // ofertas, chat y charla (sim/social.js, sim/charla.js)
 const playerSave = p => Object.fromEntries(Object.entries(p).filter(([k]) => !TRANSIENT.has(k)));
 
 // Crea el personaje de una cuenta: el guardado si lo hay (y no pide uno nuevo) o uno nuevo
@@ -114,6 +115,12 @@ const server = http.createServer(async (req, res) => {
   if (path.startsWith("/api/")) return api(req, res, path);
   if (path === "/robots.txt") { res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }); res.end(ROBOTS); return; }
   if (path === "/sitemap.xml") { res.writeHead(200, { "content-type": "application/xml; charset=utf-8" }); res.end(SITEMAP); return; }
+  // Archivo de verificación de Google Search Console (propiedad de Rubén)
+  if (path === "/google08845127a4b30102.html") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(await readFile(join(PUBLIC_DIR, "google08845127a4b30102.html")));
+    return;
+  }
   if (path === "/og.png" || path === "/sobre") {
     try {
       const f = path === "/og.png" ? "og.png" : "sobre.html";

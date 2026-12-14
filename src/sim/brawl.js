@@ -280,6 +280,8 @@ function punchTarget(world, p) {
   for (const n of world.npcs) if (n.present) consider(n);
   for (const l of world.locals) consider(l);
   if (!isInside(p)) for (const w of world.walkers) consider(w);
+  // En online también se puede pegar a otros jugadores (sim/social.js para lo demás)
+  if (world.online) for (const q of Object.values(world.players)) if (q !== p && q.status === "playing" && !q.invisible) consider(q);
   return best;
 }
 
@@ -291,6 +293,7 @@ export function playerPunch(world, p) {
   setAct(world, p, "punch", 0.35, target, { hitAt: t });
   if (!target) { if (!p.fx && !p.fy) { p.act.fx = 0; p.act.fy = 1; } else { p.act.fx = p.fx; p.act.fy = p.fy; } return; }
   p.fx = p.act.fx; p.fy = p.act.fy;
+  if (world.players[target.id] === target) return punchPlayer(world, p, target, t);
 
   const pref = refOf(p, true);
   let f = fightOf(world, pref);
@@ -346,6 +349,41 @@ export function playerPunch(world, p) {
       else setAct(world, target, "scared", 3, p);
     }
   }
+}
+
+/* ---------- Entre jugadores (online) ---------- */
+// Pegarle a otro jugador: él se defiende con su propia tecla. Al tumbarle, te quedas parte de su cartera.
+function punchPlayer(world, p, q, t) {
+  const pref = refOf(p, true), qref = refOf(q, true);
+  let f = fightOf(world, pref);
+  const fair = !!f && (f.a === qref || f.b === qref);
+  if (f && !fair) { endFight(world, f); f = null; }
+  landHit(world, p, q, true, Math.round(randInt(world, BRAWL.playerDmg[0], BRAWL.playerDmg[1]) * gangPerk(p, "punch")));
+  const witnessN = witnesses(world, p, q);
+  if (!fair) {
+    // empiezas tú: calor y pelea en marcha (si el otro ya estaba en otra, solo el golpe)
+    p.heat = Math.min(100, p.heat + BRAWL.heatPunch + BRAWL.heatWitness * Math.min(5, witnessN));
+    const g = fightOf(world, qref);
+    if (!g) { startFight(world, p, true, q, true, 0, true); addFloat(world, q, -46, `¡${p.name || "Alguien"} va a por ti! (Espacio)`, "#ff6b6b"); }
+  }
+  const seenBy = policeSees(world, p);
+  if (seenBy) {
+    const pf = fightOf(world, pref);
+    if (pf) endFight(world, pf);
+    startChase(world, p, seenBy, "agresión en la vía pública");
+    return;
+  }
+  if (q.hp > 0) return;
+  const qf = fightOf(world, qref);
+  if (qf) endFight(world, qf);
+  knockDown(world, q, true, p);
+  setSay(world, p, pick(world, WIN_LINES), "fight", 0.4);
+  const before = q.money;
+  playerBeaten(world, q, p);
+  const took = before - q.money;
+  if (took > 0) { p.money += took; addFloat(world, p, -46, `+${took} € de ${q.name || "su cartera"}`, "#7fe08a"); }
+  if (fair || witnessN >= 2) { p.rep += 1; addFloat(world, p, -60, "+1 reputación", "#7fe08a"); }
+  void t;
 }
 
 // Te han dado una paliza

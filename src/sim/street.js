@@ -70,7 +70,7 @@ export function talkWalker(world, p, w) {
   if (w.robbedCd > 0) { say(p, w, "¡Tú otra vez! Ni te acerques."); return; }
   const ch = theftChance(world, p, 0.62, w);
   openDialog(p, speakerOf(w), pick(world, WALKER_LINES),
-    [opt("Saludar"), ...offerOptions(world, p, w, 2), opt(`Quitarle algo (${riskLabel(ch)})`, "robWalker"),
+    [opt("Charlar…", "charla", { targetId: w.id }), ...offerOptions(world, p, w, 2), opt(`Quitarle algo (${riskLabel(ch)})`, "robWalker"),
      opt(`Timo de la estampita (${riskLabel(timoChance(world, p, w))})`, "timoWalker"), opt("Dejarlo")],
     { walkerId: w.id });
 }

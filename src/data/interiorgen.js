@@ -14,8 +14,10 @@ import { hash } from "../util.js";
 import { BUILDINGS, ZONES, ZONE_GRID } from "./map.js";
 import { ITEM_LOOK, interiorSize, templateFor } from "./interiors.js";
 import { HOME_LOOKS, HOME_TEMPLATES, TIERS, isHomeBid, listingByHomeBid } from "./properties.js";
+import { JAIL_BID, JAIL_LOOKS, JAIL_TEMPLATE, JAIL_SIZE, JAIL_FLOOR, JAIL_WALL, JAIL_LIGHT, JAIL_SPAWN } from "./jail.js";
 
 Object.assign(ITEM_LOOK, HOME_LOOKS);   // muebles de las casas que se compran (ver data/properties.js)
+Object.assign(ITEM_LOOK, JAIL_LOOKS);   // rejas, catres... del calabozo (ver data/jail.js)
 
 export const STREET = "street";
 export const areaOf = bid => `b${bid}`;
@@ -62,6 +64,7 @@ const cache = new Map();
 
 export function getInterior(bid) {
   if (cache.has(bid)) return cache.get(bid);
+  if (bid === JAIL_BID) return jailInterior();
   if (isHomeBid(bid)) return homeInterior(bid);
   const b = BUILDINGS[bid];
   if (!b) return null;
@@ -101,6 +104,22 @@ function homeInterior(bid) {
     exit: { id: `exit-${bid}`, kind: "exit", area, bid, x: (room.door[0] + 0.5) * T, y: (h - 1) * T - 2, name: "Salir a la calle" },
   };
   cache.set(bid, interior);
+  return interior;
+}
+
+// Calabozo de la Policía Local (ver data/jail.js y sim/jail.js)
+function jailInterior() {
+  const [w, h] = JAIL_SIZE;
+  const room = buildRoom(JAIL_BID, w, h, JAIL_TEMPLATE);
+  room.spawn = JAIL_SPAWN;
+  const area = areaOf(JAIL_BID);
+  const interior = {
+    id: area, bid: JAIL_BID, kind: "calabozo", w, h, ...room,
+    floor: JAIL_FLOOR, wall: JAIL_WALL, vis: "baja", light: JAIL_LIGHT,
+    name: "Calabozo de la Policía Local", district: "",
+    exit: { id: `exit-${JAIL_BID}`, kind: "exit", area, bid: JAIL_BID, x: (room.door[0] + 0.5) * T, y: (h - 1) * T - 2, name: "Puerta del calabozo" },
+  };
+  cache.set(JAIL_BID, interior);
   return interior;
 }
 

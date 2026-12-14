@@ -45,7 +45,8 @@ function relC(p, id) {
 }
 const likeOf = (p, id) => (p.charla && p.charla[id] ? p.charla[id].like : 0);
 function addLike(p, id, n) { const r = relC(p, id); r.like = Math.max(-5, Math.min(CHARLA.like.max, r.like + n)); }
-const ago = (world, at) => (at == null ? Infinity : world.time - at);
+// (tras reiniciarse el servidor world.time vuelve a 0: lo que quede "en el futuro" ya pasó)
+const ago = (world, at) => (at == null || at > world.time ? Infinity : world.time - at);
 
 // La persona sigue ahí y a tiro (en online el mundo no se para mientras hablas)
 function target(world, p, id) {
@@ -344,7 +345,7 @@ export const CHARLA_OPTIONS = {
     const bits = [];
     if (p.favors % FAVOR.repEvery === 0) { p.rep += 1; bits.push("+1 reputación"); }
     const d = districtIdOf(e);
-    if (d && GANGS[d]) gainGangRep(world, p, d, 1, true);
+    if (d && GANGS[d]) gainGangRep(world, p, d, 1);
     let gift = "";
     if (random(world) < FAVOR.tipChance && groupOf(e) !== "crios") {
       const c = randInt(world, FAVOR.tip[0], FAVOR.tip[1]);
@@ -390,7 +391,7 @@ export const CHARLA_OPTIONS = {
   cacheoAccept(world, p) {
     if (!p.cacheoPend) return;
     p.cacheoPend = null;
-    cacheoGoods(world, p);
+    cacheoGoods(world, p, 1, "Vacías los bolsillos sin rechistar.");
   },
   cacheoBribe(world, p, { i }) {
     if (!p.cacheoPend) return;
@@ -419,7 +420,7 @@ export function tickCharla(world, dt) {
     if (p.cacheoPend && world.time > p.cacheoPend) {
       p.cacheoPend = null;
       if (p.dialog && p.dialog.speaker && p.dialog.speaker.name === POLICE.name) p.dialog = null;
-      cacheoGoods(world, p);
+      cacheoGoods(world, p, 1, "El agente se cansa de esperar y te vacía él los bolsillos.");
     }
     if (p.charlaMsgs && p.charlaMsgs.length && !p.wanted) {
       const m = p.charlaMsgs.find(m => m.at <= world.time);

@@ -6,7 +6,8 @@ import { VIS } from "../data/map.js";
 import { POLICE, NO_WITNESS } from "../data/characters.js";
 import { addFloat, emptyInv } from "./world.js";
 import { playerZone, invList, invTotal, invSeverity, nightNow } from "./player.js";
-import { openDialog } from "./dialog.js";
+import { openDialog, opt } from "./dialog.js";
+import { BRIBE } from "../data/charla.js";
 import { isInside, sameArea } from "./areas.js";
 import { policeStop, startChase } from "./persecucion.js";
 import { gangPerk } from "./gangs.js";
@@ -89,15 +90,30 @@ export function startCacheo(world, p, car) { policeStop(world, p, car); }
 export function doCacheo(world, p, cop) {
   cop.hold = 3; p.cacheoCd = 25;
   if (invTotal(p) > 0) {
-    const { lost, paid } = confiscate(p, 30);
-    p.rep = Math.max(0, p.rep - 2);
-    p.heat = 25;
-    addFloat(world, p, -26, "Cacheo", "#ff6b6b");
-    openDialog(p, POLICE, `¡Eh, tú! Control. Vacía los bolsillos... Te requisan ${lost} y te multan con ${paid} €. Circula.`);
+    // Llevas algo: vaciar los bolsillos o intentar un soborno (sim/charla.js: cacheoAccept / cacheoBribe)
+    if (p.money >= BRIBE.amounts[0]) {
+      cop.hold = 6;
+      p.cacheoPend = world.time + 20;
+      const bribes = BRIBE.amounts.filter(a => a <= p.money).map(a => opt(`Ofrecerle ${a} € «para un café»`, "cacheoBribe", { i: BRIBE.amounts.indexOf(a) }));
+      openDialog(p, POLICE, "¡Eh, tú! Control. Vacía los bolsillos... (El agente ya ha visto que llevas algo.)",
+        [opt("Vaciar los bolsillos", "cacheoAccept"), ...bribes, opt("Callarte y vaciarlos", "cacheoAccept")]);
+      return;
+    }
+    cacheoGoods(world, p);
   } else {
     p.heat = Math.max(0, p.heat - 20);
     openDialog(p, POLICE, "¡Eh, tú! Documentación... Vale, vas limpio. Circula, y no te queremos ver mucho por aquí.");
   }
+}
+
+// Te requisan lo que llevas y te multan (mult y texto: soborno fallido, ver sim/charla.js)
+export function cacheoGoods(world, p, mult = 1, why = null) {
+  const { lost, paid } = confiscate(p, 30 * mult);
+  p.rep = Math.max(0, p.rep - 2);
+  p.heat = 25;
+  addFloat(world, p, -26, "Cacheo", "#ff6b6b");
+  openDialog(p, POLICE, (why ? why + " " : "¡Eh, tú! Control. Vacía los bolsillos... ") +
+    `Te requisan ${lost || "lo que llevabas"} y te multan con ${paid} €. Circula.`);
 }
 
 // Gente parada que mira hacia otro lado

@@ -151,7 +151,7 @@ function buildListings() {
 export const LISTINGS = buildListings();
 export const listingById = id => LISTINGS.find(l => l.id === id) || null;
 export const listingByHomeBid = bid => LISTINGS[bid - HOME_BID_BASE] || null;
-export const isHomeBid = bid => bid >= HOME_BID_BASE;
+export const isHomeBid = bid => bid >= HOME_BID_BASE && bid < 200000;   // 200000: el calabozo (data/jail.js)
 
 // Escondite de cada casa (mismo formato que STASH_DEFS de data/stashes.js)
 export const HOME_STASH_DEFS = LISTINGS.map(l => {
