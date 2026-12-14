@@ -217,7 +217,8 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     const night = 1 - daylight(world);
     const ox = cx - (me.x / T) * zoom, oy = cy - (me.y / T) * zoom;
     const toS = (tx, ty) => [ox + tx * zoom, oy + ty * zoom];
-    const police = !isInside(p) && world.cars.some(c => c.police && !(c.hidden > 0) && Math.hypot(c.x - me.x, c.y - me.y) < 11 * T);
+    const chased = !!(p.wanted && p.wanted.kind === "chase");     // te persigue la Local (sim/persecucion.js)
+    const police = chased || (!isInside(p) && world.cars.some(c => c.police && !(c.hidden > 0) && Math.hypot(c.x - me.x, c.y - me.y) < 11 * T));
 
     ctx.save();
     // sombra y fondo
@@ -236,7 +237,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
       drawIcon(ctx, m, sx, sy, 4.2, time);
     }
     if (dest) { const [sx, sy] = toS(dest.x / T, dest.y / T); if (Math.hypot(sx - cx, sy - cy) < R) drawPin(ctx, sx, sy, 4, time); }
-    drawMe(ctx, cx, cy, p.fx, p.fy, 5, time);
+    drawMe(ctx, cx, cy, p.fx, p.fy, 5.5, time);
     // viñeta suave en el borde
     const vg = ctx.createRadialGradient(cx, cy, R * 0.7, cx, cy, R);
     vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, night > 0.5 ? "rgba(0,0,20,.45)" : "rgba(90,60,30,.25)");
@@ -294,7 +295,7 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     const z = playerZone(p);
     const vis = VIS[z.vis] || VIS.media;
     pill(`${z.name}${z.district && !z.inside ? " · " + z.district : ""}`, cx, cy + R + 16, null, vis.color);
-    if (police) { ctx.font = "bold 11px system-ui, sans-serif"; pill("¡PATRULLA CERCA!", cx, cy - R - 24, flash); }
+    if (police) { ctx.font = "bold 11px system-ui, sans-serif"; pill(chased ? "¡TE PERSIGUEN!" : "¡PATRULLA CERCA!", cx, cy - R + 20, flash); }
     if (toast) {
       ctx.globalAlpha = clamp(2.6 - toast.t, 0, 1);
       pill(toast.text, cx, cy - R * 0.45, "#1f4e9c");
@@ -470,8 +471,8 @@ export function createMapUI(canvas, { top = 0 } = {}) {
       drawPin(ctx, x, y, clamp(s * 0.55, 5, 9), time);
     }
     const [px, py] = toS(me.x / T, me.y / T);
-    drawMe(ctx, px, py, p.fx, p.fy, clamp(s * 0.6, 5, 9), time);
-    if (s >= 7) { ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top"; haloText(ctx, p.name || "Tú", px, py + 12, night, "#0f8a7e"); }
+    drawMe(ctx, px, py, p.fx, p.fy, 7, time);
+    if (s >= 7) { ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top"; haloText(ctx, p.name || "Tú", px, py + 13, night, "#0f8a7e"); }
     ctx.restore();
 
     // Marco de azulejos

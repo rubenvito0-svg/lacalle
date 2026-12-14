@@ -153,7 +153,7 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     const save = online ? null : savedSummary();
     const canContinue = online ? online.hasChar : !!save;
     const contInfo = online
-      ? (online.hasChar ? `Vuelve con ${esc(online.name || "tu personaje")} (te espera unos minutos)` : "Aún no tienes personaje en el servidor")
+      ? (online.hasChar ? `Vuelve con ${esc(online.name || "tu personaje")} (guardado en tu cuenta)` : "Aún no tienes personaje en el servidor")
       : save ? `${esc(save.name)} · día ${save.day} · ${save.money} € · ${ago(save.savedAt)}` : "No hay partida guardada";
     const bCont = el("button", "lc-btn", `Continuar partida<small>${contInfo}</small>`);
     const bNew = el("button", "lc-btn", `Crear personaje<small>${save ? "Empieza de cero (se borra la partida guardada)" : "Empieza tu vida en el barrio"}</small>`);
@@ -249,7 +249,7 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     goB.onclick = startNew;
     btns.append(back, rnd, goB);
     fields.append(btns);
-    if (online) fields.append(el("div", "lc-note", "Online: los demás verán tu nombre y tu pinta."));
+    if (online) fields.append(el("div", "lc-note", "Online: los demás verán tu usuario y tu pinta."));
     create.append(previewCanvas, fields);
     setStep("create");
     nameInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); startNew(); } });

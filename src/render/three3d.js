@@ -1128,6 +1128,15 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       } else if (p.type === "blanket") {
         box(0.9, 0.02, 0.62, "#3a5a8a", 0, 0.01, 0);
         ["#d9a05a", "#d6a8ff", "#6fb4ff", "#ffd34d", "#e6e6e6", "#d9a05a"].forEach((c, k) => box(0.16, 0.08, 0.12, c, -0.25 + (k % 3) * 0.25, 0.05, -0.12 + Math.floor(k / 3) * 0.25));
+      } else if (p.type === "hat") {
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.08, 14), mat("#2a2a2a")), g).position.set(0, 0.04, 0);
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 12), mat("#ffd34d", { emissive: "#6a5010", emissiveIntensity: 0.4 })), g, false).position.set(0, 0.07, 0);
+      } else if (p.type === "scrap") {
+        ["#7a6a5a", "#5a5a5a", "#9a7a5a", "#6a5040", "#8a8a8a"].forEach((c, k) => {
+          const m = box(0.5 - k * 0.05, 0.12, 0.18, c, (k % 2 - 0.5) * 0.2, 0.06 + k * 0.08, (k % 3 - 1) * 0.12);
+          m.rotation.y = k * 0.9; m.rotation.z = (k % 2 ? 0.2 : -0.15);
+        });
+        box(0.5, 0.45, 0.45, "#d8d8d0", 0.25, 0.22, 0.2);   // lavadora destripada
       } else if (p.type === "scooter") {
         box(0.2, 0.3, 0.75, "#c43b3b", 0, 0.32, 0); box(0.18, 0.12, 0.32, "#2a2a2a", 0, 0.52, 0.12);
         box(0.06, 0.5, 0.06, "#555", 0, 0.55, -0.33); box(0.45, 0.04, 0.04, "#9a9a9a", 0, 0.8, -0.33);
@@ -1395,6 +1404,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       r.rotation.x = -Math.PI / 2; r.position.y = 0.02;
       g.add(r);
     }
+    // Agente de la Local: franja reflectante amarillo-verde en el pecho (sim/persecucion.js)
+    if (opts.cop) { const b = add(new THREE.Mesh(beltGeo, mat("#d8f03a")), body, false); b.position.y = 0.6 + lift; b.scale.set(1.3, 1.8, 1.3); }
     // Cada parte rígida (cuerpo, cabeza sin la cara, cada pierna, cada brazo, perro, carro)
     // se funde en UNA malla con el color en los vértices: 8 llamadas de dibujo por persona
     bake(body, m => m.parent === body);
@@ -1589,9 +1600,11 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
 
   function syncActor(key, e, color, ring, visible, faceX, faceY, bob = 0) {
     let a = actors.get(key);
+    // Se ha levantado de la silla (o vuelve a sentarse) tras un roce: se rehace el muñeco (sim/brawl.js)
+    if (a && !!a.obj.userData.sit !== !!e.sit) { scene.remove(a.obj); actors.delete(key); a = null; }
     if (!a) {
       if (!visible || !nearCam(e)) return;          // no se crea hasta que hace falta
-      a = { obj: makePerson(color, ring, looksFor(key, e), { sit: e.sit, dog: e.dog, cart: e.cart }), x: e.x, y: e.y }; actors.set(key, a);
+      a = { obj: makePerson(color, ring, looksFor(key, e), { sit: e.sit, dog: e.dog, cart: e.cart, cop: e.kind === "cop" }), x: e.x, y: e.y }; actors.set(key, a);
     }
     a.seen = true;
     a.obj.visible = visible && nearCam(e);
@@ -1851,6 +1864,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     for (const n of world.npcs) syncActor(`npc:${n.id}`, n, n.color, null, n.present && here(n), 0, 1, Math.abs(Math.sin(time * 2 + n.x)) * 0.02);
     for (const l of world.locals) if (here(l) || actors.has(`local:${l.id}`)) syncActor(`local:${l.id}`, l, l.color, null, here(l), l.face[0], l.face[1], l.sit ? 0 : Math.abs(Math.sin(time * 1.5 + l.x)) * 0.015);
     for (const w of world.walkers) syncActor(`walker:${w.id}`, w, w.color, null, street);
+    for (const k of world.cops || []) syncActor(`cop:${k.id}`, k, k.color, null, street);   // agentes de la Local a pie (sim/persecucion.js)
     for (const q of Object.values(world.players)) {
       const me = q === p;
       const lk = q.look ? ":" + Object.values(q.look).join("") : "";   // si cambia el aspecto, se rehace el muñeco

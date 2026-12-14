@@ -14,7 +14,7 @@ export const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stash
 // Si un render empieza a usar alguno de estos, quítalo de aquí.
 const SERVER_ONLY = new Set(["path", "street", "idx", "step", "speed", "wait", "blockedT", "saidSorry",
   "robbedCd", "saleCd", "honkCd", "stopT", "v", "hold", "timer", "restock",
-  "meetCd", "fleeAt", "fought"]);
+  "meetCd", "fleeAt", "fought", "seat", "pathT", "offLane", "shoutT", "crew", "dead"]);
 const round = v => typeof v === "number" ? Math.round(v * 10) / 10 : v;
 
 // Radio de interés (px del mundo). La vista son 960×720, con margen.
@@ -46,6 +46,7 @@ const publicPlayer = q => ({
   id: q.id, name: q.name, look: q.look, area: q.area, x: q.x, y: q.y, fx: q.fx, fy: q.fy,
   move: q.move, status: q.status, dialog: q.dialog ? { speaker: q.dialog.speaker } : null,
   act: q.act || null, say: q.say || null, hp: q.hp == null ? null : Math.round(q.hp),   // peleas y bocadillos (sim/brawl.js)
+  wanted: q.wanted ? q.wanted.kind : null,                                              // le persigue la Local (sim/persecucion.js)
 });
 
 export function buildSnapshot(world, pid, cache) {
@@ -85,8 +86,18 @@ export function buildSnapshot(world, pid, cache) {
 
   if (!cache.has("me")) cache.set("me", {});
   const me = diff(p, cache.get("me")) || { id: pid };
+  // Agentes de la Local a pie (sim/persecucion.js): aparecen y desaparecen, así que viaja la
+  // lista entera de los que tienes cerca mientras haya alguno (son pocos)
+  const copsNear = (world.cops || []).filter(k => nearPlayer(k, p)).map(k => {
+    const o = {};
+    for (const key in k) if (!SERVER_ONLY.has(key)) o[key] = round(k[key]);
+    return o;
+  });
+  const hadCops = cache.get("cops");
+  cache.set("cops", copsNear.length > 0);
   const g = cache.get("g") || {}; cache.set("g", g);
-  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {} }, g) || {};
+  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {}, hustleSpots: world.hustleSpots || [] }, g) || {};
 
-  return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob };
+  const copsOut = copsNear.length || hadCops ? { cops: copsNear } : {};
+  return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob, ...copsOut };
 }

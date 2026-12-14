@@ -19,8 +19,10 @@ import { ROLES } from "../data/names.js";
 import { entityById, addFloat } from "./world.js";
 import { addHeat, checkGoal, sellPrice, playerZone, nightNow } from "./player.js";
 import { cutSold } from "./deals.js";
+import { talkGig } from "./gigs.js";
 import { policeSees } from "./police.js";
 import { crimeCheck, caught, theftChance, riskLabel } from "./police.js";
+import { startChase } from "./persecucion.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { random, rand, randInt, pick } from "./random.js";
 import { interiorOf, sameArea } from "./areas.js";
@@ -88,7 +90,7 @@ export const HUSTLE_OPTIONS = {
     if (!e || (e.kind !== "local" && e.kind !== "walker") || !sameArea(e, p)) return;
     if (!streetWanted(e, p).includes(item)) return;
     const d = demandOf(e), it = ITEMS[item];
-    if (!crimeCheck(world, p)) return;
+    if (!crimeCheck(world, p, "venta de género en plena calle")) return;
     e.saleCd = rand(world, STREET_SALE_CD[0], STREET_SALE_CD[1]);
     if (random(world) >= d.accept) {
       if (random(world) < d.snitch) {
@@ -119,7 +121,7 @@ export const HUSTLE_OPTIONS = {
     const it = ITEMS[l.goods];
     if (p.money < unit) { say(p, l, "¿Sin pasta? Pues nada, tío, se lo vendo a otro."); return; }
     if (invTotal(p) + it.size > INV_CAP) { say(p, l, "Si no te cabe, no te cabe. Vacía esa mochila."); return; }
-    if (!crimeCheck(world, p)) return;
+    if (!crimeCheck(world, p, "comprar género robado")) return;
     p.money -= unit; p.inv[l.goods]++;
     addHeat(p, 0.3);
     addFloat(world, p, -26, `+1 ${it.name.toLowerCase()}`, it.color);
@@ -130,7 +132,7 @@ export const HUSTLE_OPTIONS = {
   setupManta(world, p, { spotId }) {
     const s = entityById(world, spotId);
     if (!s || s.type !== "manta" || p.manta || !sameArea(s, p) || !mantaGoods(p).length) return;
-    if (!crimeCheck(world, p)) return;
+    if (!crimeCheck(world, p, "venta ambulante ilegal")) return;
     p.manta = { spotId, t: rand(world, MANTA.every[0], MANTA.every[1]), sold: 0, cash: 0 };
     addFloat(world, p, -26, "Manta montada", "#c9b48a");
   },
@@ -148,6 +150,7 @@ export const HUSTLE_OPTIONS = {
         if (k !== "cash") return addLoot(p, k, randInt(world, a, b));
         const c = randInt(world, a, b); p.money += c; checkGoal(p); return `Un sobre con ${c} €`;
       },
+      crime: "robo en vivienda",
       failText: "Salta un vecino al rellano en pijama: \"¡Al ladrón! ¡Que llamo a la policía!\". Se encienden las luces de toda la escalera.",
       onDone: () => { world.shopCd[s.area] = rand(world, 120, 180); },
     });
@@ -161,6 +164,7 @@ export const HUSTLE_OPTIONS = {
     attemptTheft(world, p, {
       base: shop.def.base, victim: l,
       loot: () => addLoot(p, kind, randInt(world, a, b)),
+      crime: "hurto en un comercio",
       failText: `${l.name} te pilla con la mano en la masa: "¡Eh! ¡Suelta eso o llamo a la policía!". Los clientes se te quedan mirando.`,
       onDone: () => { world.shopCd[shop.I.id] = rand(world, shop.def.cd[0], shop.def.cd[1]); },
     });
@@ -172,6 +176,7 @@ const mantaGoods = p => Object.keys(MANTA.wants).filter(k => p.inv[k] > 0);
 const FLAT_LOOT = [["joyas", 1, 2], ["portatil", 1, 1], ["movil", 1, 2], ["cash", 20, 70]];
 
 export function talkHustleSpot(world, p, s) {
+  if (s.type === "gig") return talkGig(world, p, s);     // curros de la calle (sim/gigs.js)
   const speaker = { name: s.name, color: "#c9b48a" };
   if (s.type === "manta") {
     if (p.manta) { openDialog(p, speaker, "Ya tienes la manta puesta. Quédate cerca y la gente irá comprando.", [opt("Recoger la manta", "packManta"), opt("Seguir")], { spotId: s.id }); return; }
@@ -203,7 +208,7 @@ function tickManta(world, p, dt) {
   const m = p.manta;
   const s = entityById(world, m.spotId);
   if (!s || !sameArea(s, p) || dist(s, p) > MANTA.range) { endManta(world, p, "Te alejas y recoges la manta."); return; }
-  if (policeSees(world, p)) { p.manta = null; caught(world, p, false); return; }
+  { const cop = policeSees(world, p); if (cop) { p.manta = null; startChase(world, p, cop, "venta ambulante ilegal"); return; } }
   m.t -= dt;
   if (m.t > 0) return;
   m.t = rand(world, MANTA.every[0], MANTA.every[1]);

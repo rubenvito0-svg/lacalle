@@ -22,7 +22,8 @@ import { GREETS, GREET_REPLIES, INSULTS, INSULT_REPLIES, FIGHT_STARTS, PUNCH_SFX
   CROWD_LINES, VICTIM_SCARED, VICTIM_ANGRY, TEMPER, BRAWL } from "../data/brawl.js";
 import { addFloat } from "./world.js";
 import { playerZone, nightNow } from "./player.js";
-import { policeSees, witnesses, NIGHT_POLICE_R, confiscate } from "./police.js";
+import { policeSees, witnesses, NIGHT_POLICE_R } from "./police.js";
+import { startChase } from "./persecucion.js";
 import { relOf } from "./deals.js";
 import { openDialog } from "./dialog.js";
 import { isInside, sameArea, STREET } from "./areas.js";
@@ -53,7 +54,23 @@ function face(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
   return { fx: dx / d, fy: dy / d };
 }
+// Alguien sentado (terraza, banco) se levanta antes de pelear, huir o encajar un golpe,
+// y da un paso atrás para no quedarse dentro de la silla. Se vuelve a sentar al calmarse.
+const SEATED_OK = new Set(["greet", "insult"]);
+function standUp(e) {
+  if (!e.sit) return;
+  e.seat = { x: e.x, y: e.y };
+  const [fx, fy] = e.face || [0, 1];
+  e.x -= fx * 14; e.y -= fy * 14;
+  e.sit = false;
+}
+function sitBack(e) {
+  if (!e.seat) return;
+  e.x = e.seat.x; e.y = e.seat.y; e.sit = true;
+  delete e.seat;
+}
 function setAct(world, e, type, dur, toward, extra = null) {
+  if (e.kind === "local" && !SEATED_OK.has(type)) standUp(e);
   const f = toward ? face(e, toward) : { fx: e.act ? e.act.fx : 0, fy: e.act ? e.act.fy : 1 };
   e.act = { type, until: now(world) + dur, ...f, ...(extra || {}) };
 }
@@ -195,7 +212,7 @@ function tickFight(world, f, dt) {
     cop.hold = 2.5;
     addFloat(world, cop, -30, "¡Alto! ¡Policía!", "#4d8dff");
     for (const [e, isP, o] of [[A, aP, B], [B, bP, A]]) {
-      if (isP) { brawlArrest(world, e); continue; }
+      if (isP) { endFight(world, f); startChase(world, e, cop, "agresión en la vía pública"); continue; }   // ¡a correr! (sim/persecucion.js)
       setSay(world, e, "¡Vale, vale!", "help", 0.2);
       setAct(world, e, "flee", BRAWL.fleeT, null);
       e.fleeAt = null;
@@ -290,7 +307,13 @@ export function playerPunch(world, p) {
       const r = relOf(p, target.id); r.angryT = Math.max(r.angryT, 240); r.sales = Math.max(0, r.sales - 3);
     }
   }
-  if (policeSees(world, p)) { brawlArrest(world, p); return; }
+  const seenBy = policeSees(world, p);
+  if (seenBy) {                                  // te han visto pegar: persecución (sim/persecucion.js)
+    const pf = fightOf(world, pref);
+    if (pf) endFight(world, pf);
+    startChase(world, p, seenBy, "agresión en la vía pública");
+    return;
+  }
 
   if (target.hp <= 0) {
     const tf = fightOf(world, target.id);
@@ -334,21 +357,6 @@ function playerBeaten(world, p, by) {
     (lost ? `Al levantarte te faltan ${lost} €` : "Por suerte no llevabas un duro") + " y en el barrio se comenta (−1 reputación)." });
 }
 
-// La Policía te pilla pegándote
-function brawlArrest(world, p) {
-  const fine = 40 + Math.round(p.rep * 2);
-  const { lost, had, paid } = confiscate(p, fine);
-  p.rep = Math.max(0, p.rep - 2);
-  p.heat = 35; p.cacheoCd = 20;
-  const f = fightOf(world, refOf(p, true));
-  if (f) endFight(world, f);
-  addFloat(world, p, -26, "¡Detenido!", "#ff6b6b");
-  const cop = policeSees(world, p) || policeNear(world, p);
-  if (cop) cop.hold = 3;
-  openDialog(p, POLICE, "¡Quieto ahí! Agresión en plena calle. " +
-    (had ? `Te registran y te requisan ${lost}. ` : "") + `Multa de ${paid} € y una noche que no olvidarás (−2 reputación).`);
-}
-
 /* ---------- Avance ---------- */
 export function tickBrawl(world, dt) {
   const t = now(world);
@@ -367,6 +375,7 @@ export function tickBrawl(world, dt) {
       e.hp = Math.min(100, e.hp + BRAWL.hpRegen * dt);
       if (e.hp >= 100) { delete e.hp; delete e.fought; }
     }
+    if (e.seat && !e.act && e.hp == null && e.fleeAt == null) sitBack(e);   // ya tranquilo: vuelve a su silla
   }
   for (const p of Object.values(world.players)) {
     if (p.say && p.say.until < t) delete p.say;

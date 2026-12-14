@@ -505,6 +505,19 @@ function drawSceneProp(g, p) {
       for (let k = 0; k < 6; k++) { g.fillStyle = goods[(k + p.x) % goods.length]; g.fillRect(-11 + (k % 3) * 8, -5 + Math.floor(k / 3) * 8, 6, 5); }
       break;
     }
+    case "hat":        // gorra o funda en el suelo con monedas
+      g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(3, 4, 10, 7, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#2a2a2a"; g.beginPath(); g.ellipse(0, 0, 10, 7, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#4a3a2a"; g.beginPath(); g.ellipse(0, 0, 7, 4.5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#ffd34d"; for (const [a, b] of [[-3, -1], [2, 1], [0, -2], [3, -2]]) { g.beginPath(); g.arc(a, b, 1.6, 0, Math.PI * 2); g.fill(); }
+      break;
+    case "scrap": {    // montón de chatarra
+      g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.arc(3, 4, 14, 0, Math.PI * 2); g.fill();
+      const cols = ["#7a6a5a", "#5a5a5a", "#9a7a5a", "#6a5040", "#8a8a8a"];
+      for (let k = 0; k < 7; k++) { g.fillStyle = cols[k % cols.length]; g.save(); g.rotate(k * 0.9); g.fillRect(-12 + k * 2, -3 - (k % 3) * 3, 14 - k, 4); g.restore(); }
+      g.strokeStyle = "#c97a3a"; g.lineWidth = 1.5; g.beginPath(); g.arc(4, 3, 5, 0.3, 4); g.stroke();   // cable
+      break;
+    }
     case "scooter":    // scooter aparcado
       shadow(10, 26);
       g.fillStyle = "#1d1d1d"; g.fillRect(-3, -14, 6, 5); g.fillRect(-3, 9, 6, 5);   // ruedas

@@ -152,6 +152,7 @@ export function createRenderer2D(canvas, overlay) {
       ...world.npcs.filter(n => n.present && here(n)),
       ...world.locals.filter(here),
       ...(area === STREET ? world.walkers.filter(here) : []),
+      ...(area === STREET ? (world.cops || []).filter(here) : []),     // agentes de la Local a pie
       ...Object.values(world.players).filter(here).map(q => ({ player: q, x: q.x, y: q.y })),
     ].sort((a, b) => a.y - b.y);
     for (const e of people) {
@@ -160,6 +161,12 @@ export function createRenderer2D(canvas, overlay) {
         drawPerson(q.x, q.y, (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), 11, me ? "#1fd6c4" : "#ffffff");
         ctx.fillStyle = "#ffffff";
         ctx.beginPath(); ctx.arc(q.x + q.fx * 8, q.y + q.fy * 8, 3, 0, Math.PI * 2); ctx.fill();
+        continue;
+      }
+      if (e.kind === "cop") {   // uniforme azul marino, gorra y la franja reflectante
+        drawPerson(e.x, e.y, "#1b2b55", 9, "#4d8dff");
+        ctx.fillStyle = "#d8f03a"; ctx.fillRect(e.x - 7, e.y + 1, 14, 2.5);
+        ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(e.x + (e.fx || 0) * 7, e.y + (e.fy || 0) * 7, 2, 0, Math.PI * 2); ctx.fill();
         continue;
       }
       if (e.dog) {   // el perro va un poco por detrás

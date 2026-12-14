@@ -142,7 +142,7 @@ export const STASH_OPTIONS = {
   stashGoods(world, p, { stashId }) {
     const def = stashDef(stashId), s = def && getStash(world, def.id, p.id);
     if (!s || !canUse(def, s, p) || invTotal(p) === 0) return;
-    if (!crimeCheck(world, p)) return;               // meter género delante de la patrulla...
+    if (!crimeCheck(world, p, "esconder mercancía")) return;               // meter género delante de la patrulla...
     const moved = moveGoods(p.inv, s.inv, def.cap - stashTotal(s));
     if (!moved) return;
     raiseSuspicion(world, p, def, s);
@@ -200,7 +200,7 @@ export const STASH_OPTIONS = {
   takeAll(world, p, { stashId }) {
     const def = stashDef(stashId), s = def && getStash(world, def.id, p.id);
     if (!s || !canUse(def, s, p)) return;
-    if (stashTotal(s) > 0 && !crimeCheck(world, p)) return;
+    if (stashTotal(s) > 0 && !crimeCheck(world, p, "sacar mercancía de un escondite")) return;
     const moved = moveGoods(s.inv, p.inv, INV_CAP - invTotal(p));
     const cash = s.money;
     p.money += cash; s.money = 0;

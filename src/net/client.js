@@ -14,20 +14,13 @@ import { PLAYER_SPEED, PH } from "../config.js";
 
 const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints", "homePoints"];
 const SNAP_DIST = 160;      // si algo salta más que esto (puerta, teletransporte), no se suaviza
-const SMOOTH = 14;          // cuanto mayor, antes alcanza la posición del servidor
 
-export function connectOnline({ url, name, newChar = false, onStatus = () => {} }) {
+export function connectOnline({ url, token, newChar = false, onStatus = () => {}, onUpdate = () => {} }) {
+  let version = null, updating = false;
   let ws = null, world = null, myId = null, index = {}, ready = null;
-  let lastMove = "", lastMoveAt = 0, closedByUs = false;
-  // Ficha del personaje en el servidor. Va en sessionStorage (cada pestaña es su
-  // propio jugador; al recargar recuperas el tuyo) y también en localStorage para
-  // "Continuar" otro día. Con newChar se empieza un personaje nuevo.
-  const tokenKey = "lacalle.token";
-  if (newChar) { sessionStorage.removeItem(tokenKey); localStorage.removeItem(tokenKey); }
-  const store = {
-    getItem: k => sessionStorage.getItem(k) || localStorage.getItem(k),
-    setItem: (k, v) => { sessionStorage.setItem(k, v); localStorage.setItem(k, v); },
-  };
+  let closedByUs = false, lastPosAt = 0, lastPosKey = "", snapAt = 0, snapGap = 0.1;
+  // token: la ficha de la cuenta (ver src/net/login.js). Una cuenta = un personaje.
+  // newChar: empezar un personaje nuevo (solo la primera vez; al reconectar se recupera).
 
   // Predicción del propio jugador: te mueves al instante en tu pantalla y el
   // servidor solo corrige si no coincide (choque con un coche, un NPC...).
@@ -50,35 +43,38 @@ export function connectOnline({ url, name, newChar = false, onStatus = () => {} 
 
   // Copia los campos del servidor; x/y van a un "objetivo" que se alcanza poco a poco
   // (las instantáneas solo traen lo que cambia: puede venir x sin y, o al revés)
+  // Movimiento de los demás: va en línea recta desde donde se ve ahora hasta la posición
+  // nueva, a velocidad constante durante lo que tarda en llegar la siguiente instantánea
   function apply(e, o) {
     for (const k in o) if (k !== "x" && k !== "y") e[k] = o[k];
     if (o.x == null && o.y == null) return;
     const tx = o.x ?? e._tx ?? e.x, ty = o.y ?? e._ty ?? e.y;
     const fresh = e.x == null || e.y == null || o.area !== undefined
       || Math.abs(tx - e.x) > SNAP_DIST || Math.abs(ty - e.y) > SNAP_DIST;
-    e._tx = tx; e._ty = ty;
-    if (fresh) { e.x = tx; e.y = ty; }
+    e._tx = tx; e._ty = ty; e._fx = e.x; e._fy = e.y; e._it = 0;
+    if (fresh) { e.x = e._fx = tx; e.y = e._fy = ty; }
   }
 
-  // Mi jugador: el servidor manda dónde estaba hace ~rtt; se compara con dónde
-  // creíamos estar entonces y se corrige la diferencia
+  // Mi jugador: lo mueve el navegador y el servidor lo acepta si es posible. La posición
+  // del servidor siempre debería ser una por la que pasamos hace poco; si no lo es (nos
+  // ha frenado algo, o la sim nos ha movido), se vuelve a ella suavemente.
   function applyMe(me, o) {
     const areaChanged = o.area !== undefined && o.area !== me.area;
     for (const k in o) if (k !== "x" && k !== "y") me[k] = o[k];
     if (o.x != null) me._sx = o.x;
     if (o.y != null) me._sy = o.y;
     if (me._sx == null || me._sy == null) return;
-    if (me.x == null || areaChanged || !canPredict(me) || !hist.length) {
+    if (me.x == null || areaChanged || !canPredict(me)) {
       me.x = me._sx; me.y = me._sy; hist = []; corr.x = corr.y = 0;
       return;
     }
-    const t = clock - rtt - 0.05;
-    let h = hist[0];
-    for (const e of hist) { if (e.t > t) break; h = e; }
-    const ex = me._sx - h.x, ey = me._sy - h.y;
-    if (Math.abs(ex) > 200 || Math.abs(ey) > 200) { me.x = me._sx; me.y = me._sy; hist = []; corr.x = corr.y = 0; return; }
-    corr.x = Math.abs(ex) > 3 ? ex : 0;
-    corr.y = Math.abs(ey) > 3 ? ey : 0;
+    const sx = me._sx, sy = me._sy, R = 20;
+    const known = Math.abs(sx - me.x) < R && Math.abs(sy - me.y) < R
+      || hist.some(h => Math.abs(h.x - sx) < R && Math.abs(h.y - sy) < R);
+    if (known) return;
+    if (Math.abs(sx - me.x) > 200 || Math.abs(sy - me.y) > 200) { me.x = sx; me.y = sy; corr.x = corr.y = 0; }
+    else { corr.x = sx - me.x; corr.y = sy - me.y; }
+    hist = [];
   }
 
   function predict(me, dt) {
@@ -88,20 +84,36 @@ export function connectOnline({ url, name, newChar = false, onStatus = () => {} 
     const sp = PLAYER_SPEED * dt;
     if (!hitsArea(me.area, me.x + dx * sp, me.y, PH)) me.x += dx * sp;
     if (!hitsArea(me.area, me.x, me.y + dy * sp, PH)) me.y += dy * sp;
-    // Aplica parte de la corrección y desplaza el historial lo mismo
-    const k = Math.min(1, dt * 6), cx = corr.x * k, cy = corr.y * k;
+    // Aplica parte de la corrección
+    const k = Math.min(1, dt * 10), cx = corr.x * k, cy = corr.y * k;
     me.x += cx; me.y += cy; corr.x -= cx; corr.y -= cy;
-    for (const e of hist) { e.x += cx; e.y += cy; }
     hist.push({ t: clock, x: me.x, y: me.y });
-    while (hist.length && hist[0].t < clock - 2) hist.shift();
+    while (hist.length && hist[0].t < clock - 1.5) hist.shift();
+    // Manda la posición al servidor (20 veces por segundo como mucho, y solo si cambia)
+    if (clock - lastPosAt >= 0.05) {
+      const key = Math.round(me.x) + "," + Math.round(me.y) + "," + me.fx + "," + me.fy;
+      if (key !== lastPosKey) {
+        send({ t: "pos", x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, area: me.area, fx: me.fx, fy: me.fy });
+        lastPosKey = key; lastPosAt = clock;
+      }
+    }
   }
 
   function onSnap(s) {
+    // Cada cuánto llegan instantáneas (para repartir el movimiento de los demás)
+    if (snapAt) snapGap = snapGap * 0.8 + Math.min(0.3, Math.max(0.03, clock - snapAt)) * 0.2;
+    snapAt = clock;
     world.time = s.time;
     if (s.market) world.market = s.market;
     if (s.shopCd) world.shopCd = s.shopCd;
     if (s.stashes) world.stashes = s.stashes;
     if (s.homes) world.homes = s.homes;
+    if (s.hustleSpots) world.hustleSpots = s.hustleSpots;
+    // Agentes a pie: llega la lista entera; se reutilizan los que ya había (para suavizar)
+    if (s.cops) {
+      const old = new Map((world.cops || []).map(k => [k.id, k]));
+      world.cops = s.cops.map(o => { const k = old.get(o.id) || {}; apply(k, o); return k; });
+    }
     for (const col in s.ents) {
       for (const o of s.ents[col]) {
         let e = index[col].get(o.id);
@@ -124,27 +136,33 @@ export function connectOnline({ url, name, newChar = false, onStatus = () => {} 
     onStatus("conectando");
     ws = new WebSocket(url);
     ws.onopen = () => {
-      ws.send(JSON.stringify({ t: "hello", name, token: store.getItem(tokenKey) || undefined }));
+      ws.send(JSON.stringify({ t: "hello", token, newChar }));
+      newChar = false;
     };
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
-      if (m.t === "welcome") {
-        store.setItem(tokenKey, m.token);
-        if (!world || myId !== m.id) {
+      if (m.t === "hi" || m.t === "welcome") {
+        // Servidor con otra versión del juego: hay que recargar la página
+        if (version && m.version !== version) { updating = true; closedByUs = true; ws.close(); onUpdate("ready"); return; }
+        version = m.version;
+        if (m.t === "hi") return;
+        if (!world || myId !== m.id || world.seed !== m.seed) {
           world = createWorld(m.seed);
           world.online = true;
+          world.seed = m.seed;
           indexWorld();
         }
         myId = m.id;
         onStatus("conectado");
       } else if (m.t === "snap" && world) onSnap(m);
       else if (m.t === "pong") rtt = rtt * 0.8 + Math.min(1, (performance.now() - m.c) / 1000) * 0.2;
-      else if (m.t === "full" || m.t === "kicked") { closedByUs = true; onStatus(m.t, m.reason); }
+      else if (m.t === "update") { updating = true; onUpdate("start"); }
+      else if (m.t === "full" || m.t === "kicked" || m.t === "auth") { closedByUs = true; onStatus(m.t, m.reason); }
     };
     ws.onclose = () => {
       if (closedByUs) return;
-      onStatus("desconectado");
-      setTimeout(open, 2000);      // reintento automático; el servidor guarda tu personaje unos minutos
+      if (!updating) onStatus("desconectado");
+      setTimeout(open, updating ? 3000 : 2000);   // durante una actualización se reintenta hasta que el servidor nuevo conteste      // reintento automático; el servidor guarda tu personaje unos minutos
     };
   }
   open();
@@ -157,27 +175,28 @@ export function connectOnline({ url, name, newChar = false, onStatus = () => {} 
     get world() { return world; },
     get id() { return myId; },
     // Igual que dispatch() en local, pero viaja al servidor.
-    // "move" solo se manda cuando cambia (y cada segundo por si se perdió).
+    // "move" no viaja: el movimiento se hace aquí y se manda la posición (ver predict).
     send(action) {
-      if (action.type === "move") {
-        moveVec = { dx: Math.sign(action.dx || 0), dy: Math.sign(action.dy || 0) };
-        const k = action.dx + "," + action.dy, now = performance.now();
-        if (k === lastMove && now - lastMoveAt < 1000) return;
-        lastMove = k; lastMoveAt = now;
-      }
+      if (action.type === "move") { moveVec = { dx: Math.sign(action.dx || 0), dy: Math.sign(action.dy || 0) }; return; }
       send({ t: "act", a: action });
     },
     restart() { send({ t: "restart" }); },
-    // Cada fotograma: acerca lo dibujado a la última posición del servidor
+    // Cada fotograma: mueve tu personaje y lleva a los demás hacia su última posición
     frame(dt) {
       if (!world) return;
       clock += dt;
       const me = world.players[myId];
       if (canPredict(me) && me.x != null) predict(me, dt);
       else hist = [];
-      const f = 1 - Math.exp(-SMOOTH * dt);
-      const step = e => { if (e._tx != null) { e.x += (e._tx - e.x) * f; e.y += (e._ty - e.y) * f; } };
+      const dur = snapGap * 1.1;
+      const step = e => {
+        if (e._tx == null || e._fx == null) return;
+        e._it += dt;
+        const a = Math.min(1, e._it / dur);
+        e.x = e._fx + (e._tx - e._fx) * a; e.y = e._fy + (e._ty - e._fy) * a;
+      };
       for (const col of COLLECTIONS) for (const e of world[col]) step(e);
+      for (const k of world.cops || []) step(k);
       for (const id in world.players) if (id !== myId) step(world.players[id]);
     },
   };
