@@ -23,7 +23,7 @@ export function policeSees(world, p) {
 // Te quitan todo lo de la mochila y te multan: la multa sube con lo que llevabas
 // (no es lo mismo un cartón de tabaco que unos gramos de coca)
 export const FINE_PER_SEV = 8;
-function confiscate(p, baseFine) {
+export function confiscate(p, baseFine) {
   const lost = invList(p);
   const had = invTotal(p) > 0;
   const fine = Math.round(baseFine + invSeverity(p.inv) * FINE_PER_SEV);

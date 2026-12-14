@@ -19,6 +19,7 @@ import { tickHustle } from "./hustle.js";
 import { tickDeals } from "./deals.js";
 import { tickHomes } from "./properties.js";
 import { openDialog } from "./dialog.js";
+import { tickBrawl, isDown } from "./brawl.js";
 
 export const carRect = c => c.axis === "h"
   ? { x: c.x - 23, y: c.y - 11, w: 46, h: 22 }
@@ -55,6 +56,7 @@ function blocked(world, cars, p, nx, ny, ox, oy) {
 }
 
 function updatePlayer(world, cars, p, dt) {
+  if (isDown(world, p)) return;                     // tirado en el suelo tras una paliza
   let { dx, dy } = p.move;
   if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
   if (dx || dy) { p.fx = dx; p.fy = dy; }
@@ -68,7 +70,9 @@ function updatePlayer(world, cars, p, dt) {
 
 function updateWalker(world, cars, w, dt) {
   if (w.robbedCd > 0) w.robbedCd -= dt;
-  if (w.wait > 0) { w.wait -= dt; return; }
+  const act = w.act && w.act.until > world.time ? w.act.type : null;
+  if (act && act !== "flee") return;                 // saludando, discutiendo, peleando o en el suelo
+  if (w.wait > 0 && !act) { w.wait -= dt; return; }
   const [tx, ty] = w.path[w.idx];
   const gx = tc(tx), gy = tc(ty);
   const dx = gx - w.x, dy = gy - w.y, d = Math.hypot(dx, dy);
@@ -95,7 +99,7 @@ function updateWalker(world, cars, w, dt) {
   for (const c of cars) if (near(c, w) && overlap(ahead, carRect(c))) return;
   w.blockedT = 0; w.saidSorry = false;
 
-  const speed = w.robbedCd > 50 ? w.speed * 2 : w.speed; // tras un intento de robo, se aleja rápido
+  const speed = act === "flee" ? w.speed * 2.4 : w.robbedCd > 50 ? w.speed * 2 : w.speed; // tras un intento de robo, se aleja rápido
   const step = Math.min(d, speed * dt);
   w.x += vx * step; w.y += vy * step;
 }
@@ -196,6 +200,7 @@ export function tick(world, dt) {
   tickHustle(world, dt);
   tickHomes(world, dt);
   for (const p of players) tickDeals(world, p, dt);
+  tickBrawl(world, dt);
 
   const cars = activeCars(world);
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);

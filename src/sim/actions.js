@@ -7,6 +7,7 @@
      { type: "choose", index }         elegir opción del diálogo abierto
      { type: "closeDialog" }           cerrar un diálogo sin opciones
      { type: "look", name?, look }     nombre y aspecto del personaje (menú "Crear personaje")
+     { type: "punch" }                 pegar a quien tengas delante (tecla F, ver sim/brawl.js)
    La simulación valida todo (distancias, que exista el diálogo...), así que
    un servidor puede ejecutar este mismo código y fiarse de sus resultados.
    ===================================================================== */
@@ -22,6 +23,7 @@ import { STASH_OPTIONS } from "./stashes.js";
 import { TRADE_OPTIONS } from "./trade.js";
 import { HUSTLE_OPTIONS } from "./hustle.js";
 import { HOME_OPTIONS } from "./properties.js";
+import { playerPunch } from "./brawl.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
 export const LOOK_CHOICES = {
@@ -74,6 +76,10 @@ export function dispatch(world, playerId, action) {
       afterDialog(p);
       return;
     }
+
+    case "punch":
+      playerPunch(world, p);
+      return;
 
     case "closeDialog":
       if (p.dialog && !p.dialog.options) closeDialog(p);

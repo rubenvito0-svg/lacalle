@@ -88,6 +88,53 @@ export function createOverlay(canvas) {
     ctx.fillStyle = color; ctx.fillText(text, x, y + 2);
   }
 
+  /* ---------- Bocadillos y vida (roces y peleas, ver sim/brawl.js) ---------- */
+  const MOOD = {
+    greet:  { bg: "#fffdf5", fg: "#1a1a1a", edge: "rgba(0,0,0,.45)" },
+    insult: { bg: "#ffcf8a", fg: "#3a1a00", edge: "#b25a00" },
+    fight:  { bg: "#ff6b5a", fg: "#ffffff", edge: "#7a1010" },
+    help:   { bg: "#d6ecff", fg: "#10304a", edge: "#3a6a9a" },
+  };
+  function speechBubble(x, y, text, mood) {
+    const m = MOOD[mood] || MOOD.greet;
+    const loud = mood === "fight" || mood === "insult";
+    ctx.font = `${loud ? "bold " : ""}12px system-ui, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const w = Math.min(190, ctx.measureText(text).width + 14), h = 20;
+    const bx = x - w / 2, by = y - h - 8;
+    ctx.fillStyle = m.bg; ctx.strokeStyle = m.edge; ctx.lineWidth = loud ? 2 : 1;
+    roundRect(ctx, bx, by, w, h, 8); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 5, by + h - 1); ctx.lineTo(x + 1, y - 1); ctx.lineTo(x + 5, by + h - 1); ctx.closePath();
+    ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 5, by + h); ctx.lineTo(x + 1, y - 1); ctx.lineTo(x + 5, by + h); ctx.stroke();
+    ctx.fillStyle = m.fg; ctx.fillText(text, x, by + h / 2 + 1, w - 8);
+  }
+  function hpBar(x, y, hp) {
+    const w = 30;
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6);
+    ctx.fillStyle = hp > 50 ? "#7fe08a" : hp > 25 ? "#ffd34d" : "#ff6b6b";
+    ctx.fillRect(x - w / 2, y, w * Math.max(0, hp) / 100, 4);
+  }
+  function drawSpeech(world, p, view) {
+    const t = world.time, area = areaOfEntity(p), R = 520;
+    const people = [world.walkers, world.locals, world.npcs, Object.values(world.players)];
+    for (const list of people) for (const e of list) {
+      if (e.x == null || areaOfEntity(e) !== area || Math.abs(e.x - p.x) > R || Math.abs(e.y - p.y) > R) continue;
+      if (e.kind === "npc" && !e.present) continue;
+      const a = e.act && e.act.until > t ? e.act : null;
+      const h = view.head(e);
+      // vida: solo mientras hay pelea o justo después de un golpe
+      if (e.hp != null && e.hp < 100 && a && (a.type === "fight" || a.type === "punch" || a.type === "down" || (a.hurtAt && t - a.hurtAt < 3)))
+        hpBar(h.x, h.y - 4, e.hp);
+      if (a && a.type === "down") {   // estrellitas dando vueltas
+        ctx.font = "13px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#ffe27a";
+        for (let k = 0; k < 3; k++) { const ang = time * 4 + k * 2.1; ctx.fillText("✦", h.x + Math.cos(ang) * 12, h.y + 8 + Math.sin(ang) * 4); }
+      }
+      const s = e.say;
+      if (s && s.until > t && (s.at == null || s.at <= t)) speechBubble(h.x, h.y - 6, s.text, s.mood);
+    }
+  }
+
   /* ---------- Etiquetas sobre el mundo ---------- */
   function drawLabels(world, p, view) {
     ctx.save();
@@ -141,6 +188,8 @@ export function createOverlay(canvas) {
         smallLabel(f.x, f.y, near.name, "#d8d0c4");
       }
     }
+
+    drawSpeech(world, p, view);
 
     // Textos flotantes (solo los de tu zona)
     ctx.font = "bold 14px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -218,7 +267,7 @@ export function createOverlay(canvas) {
       }
     }
     ctx.textAlign = "right"; ctx.fillStyle = "#6b6359"; ctx.font = "12px system-ui, sans-serif";
-    ctx.fillText("WASD · E/clic: usar · M: mapa · V: vista 2D/3D · R: reiniciar", canvas.width - 14, 40);
+    ctx.fillText("WASD · E/clic: usar · F: pegar · M: mapa · V: vista 2D/3D · R: reiniciar", canvas.width - 14, 40);
 
     // --- Línea 3: mochila, zona y patrulla
     x = 14;
