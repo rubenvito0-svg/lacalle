@@ -49,7 +49,75 @@ export const ITEM_LOOK = {
   sofa:      { h: 0.7,  color: "#7a4a4a", top: "#8a5a5a" },
   rug:       { h: 0.01, color: "#7a3a2a", top: "#8a4a3a", shape: "flat", solid: false },
   sacks:     { h: 0.6,  color: "#c9b080", top: "#d9c090", goods: true },
+  // Detalles (no estorban al andar): van encima de mostradores o en rincones
+  register:  { h: 0.22, color: "#2a2a2e", top: "#3a3a40", front: "#6fe08a", glow: true, solid: false, onTop: 1.0 },  // caja registradora
+  coffee:    { h: 0.42, color: "#b8bcc0", top: "#2a2a2a", front: "#d4a52a", solid: false, onTop: 1.0 },              // cafetera de bar
+  taps:      { h: 0.4,  color: "#c9ccd0", top: "#d4a52a", solid: false, onTop: 1.0 },                                 // grifos de cerveza
+  scale:     { h: 0.18, color: "#e8e8e8", top: "#c9ccd0", front: "#9ed6a0", glow: true, solid: false, onTop: 1.0 },  // báscula
+  bin:       { h: 0.55, color: "#4a5a4a", top: "#2a2a2a", shape: "cyl", solid: false, size: 0.6 },                  // papelera
+  freezer:   { h: 0.9,  color: "#eef0f2", top: "#bfe6f2", front: "#3a8fd6" },                                       // arcón de helados
+  cooler:    { h: 1.3,  color: "#e8ecef", top: "#5fb0e0", shape: "cyl", size: 0.55 },                                // fuente de agua
+  coatrack:  { h: 1.7,  color: "#5a3a22", top: "#3a2618", shape: "cyl", solid: false, size: 0.3 },                  // perchero
+  dryer:     { h: 1.0,  color: "#c9ccd0", top: "#e0e2e4", front: "#3a4048" },                                       // secadora de pie (peluquería)
 };
+
+/* ---------- Ambientación de cada tipo de local ----------
+   Solo afecta al dibujo (no a por dónde se anda). Para cada tipo:
+     low:   cómo es la parte baja de la pared del fondo
+            azulejo (de los de València, con dibujo), blanco (azulejo de metro), madera,
+            ladrillo y piedra (toda la pared), pintura (zócalo pintado), marmol
+     lowH:  alto de ese zócalo en metros
+     tiles: colores del dibujo del azulejo / del zócalo
+     walls: tonos posibles de la pintura (cada local elige uno, siempre el mismo)
+     floors: suelos posibles (ver FLOORS); si no, el de SIZES
+     deco:  lo que cuelga de la pared del fondo, en orden de preferencia
+     lamp:  tipo de lámpara (colgante, fluor, bombilla, aplique, araña, neon) y su color */
+export const DECOR = {
+  finca:      { low: "azulejo", lowH: 1.1, tiles: ["#2f5f9a", "#e8c84a", "#f2ece0"], walls: ["#e0d4bc", "#e8dcc4", "#d9cdb4", "#e6d8c8"], floors: ["terrazo", "hidraulic", "marmol"], deco: ["retablo", "buzonera", "extintor", "ventana"], lamp: "aplique", lampC: "#ffd9a0" },
+  bar:        { low: "azulejo", lowH: 1.2, tiles: ["#1f6f6a", "#e0a83a", "#f4ecd8"], walls: ["#e8dcc0", "#efe0c0", "#e4d2b0"], floors: ["hidraulic", "terrazo"], deco: ["pizarra", "senyera", "cuadro", "reloj", "cartel"], lamp: "colgante", lampC: "#ffc98a" },
+  forn:       { low: "blanco",  lowH: 1.4, tiles: ["#f4f2ec", "#d9a06a"], walls: ["#f0e4cc", "#f4e8d4"], deco: ["precios", "cartel", "reloj"], lamp: "colgante", lampC: "#ffdcae" },
+  farmacia:   { low: "pintura", lowH: 0.9, tiles: ["#3f9a5a"], walls: ["#eef0ea", "#f2f4f0"], deco: ["cruz", "titulo", "cartel"], lamp: "fluor", lampC: "#f2fff6" },
+  estanc:     { low: "madera",  lowH: 1.0, tiles: ["#6b4a2e"], walls: ["#d9c9a8", "#e0cfa8"], deco: ["cartel", "calendario", "reloj"], lamp: "colgante", lampC: "#ffe0b0" },
+  fruteria:   { low: "blanco",  lowH: 1.3, tiles: ["#eef2e4", "#6a9a4a"], walls: ["#d9e0c9", "#e0e6cf"], deco: ["precios", "pizarra", "calendario"], lamp: "bombilla", lampC: "#ffe6b8" },
+  carnisseria:{ low: "blanco",  lowH: 1.6, tiles: ["#f4f6f6", "#b5452f"], walls: ["#eef0ee"], deco: ["precios", "cartel", "reloj"], lamp: "fluor", lampC: "#f4f8ff" },
+  bazar:      { low: "pintura", lowH: 0.9, tiles: ["#c9523a"], walls: ["#e0d0b0", "#e8d8a8", "#d8c8b0"], deco: ["cartel", "calendario", "cartel"], lamp: "fluor", lampC: "#f8f8ff" },
+  locutorio:  { low: "pintura", lowH: 0.9, tiles: ["#3a5a9a"], walls: ["#d9d0e0", "#d0d8e4"], deco: ["mapamundi", "cartel", "reloj"], lamp: "fluor", lampC: "#f0f4ff" },
+  super:      { low: "pintura", lowH: 0.6, tiles: ["#c9302c"], walls: ["#eeeeea"], deco: ["ofertas", "cartel"], lamp: "fluor", lampC: "#f4f8ff" },
+  tienda:     { low: "madera",  lowH: 0.9, tiles: ["#8a6a4a"], walls: ["#e8dcc8", "#e4e0d4", "#ead2c4", "#dfe4d4"], floors: ["madera", "terrazo", "hidraulic"], deco: ["cuadro", "cartel", "reloj"], lamp: "colgante", lampC: "#ffe2b4" },
+  perruqueria:{ low: "pintura", lowH: 0.9, tiles: ["#2a2a2e"], walls: ["#f0e0e8", "#e8e0f0", "#e0ecec"], deco: ["fotos", "cartel"], lamp: "aplique", lampC: "#fff0e8" },
+  bugaderia:  { low: "blanco",  lowH: 1.2, tiles: ["#e8f2f4", "#3a8fb0"], walls: ["#e0eef0"], deco: ["cartel", "reloj"], lamp: "fluor", lampC: "#eef6ff" },
+  apuestas:   { low: "pintura", lowH: 0.9, tiles: ["#1a1d24"], walls: ["#3a3f4a", "#33303f"], deco: ["neon", "cartel"], lamp: "neon", lampC: "#c77dff" },
+  oficina:    { low: "madera",  lowH: 0.9, tiles: ["#9a7a5a"], walls: ["#eceae4", "#e4e6e8"], deco: ["titulo", "cuadro", "reloj", "calendario"], lamp: "fluor", lampC: "#f4f6ff" },
+  compro:     { low: "marmol",  lowH: 0.9, tiles: ["#c9b07a"], walls: ["#e8dcc0"], deco: ["cartel", "reloj"], lamp: "aplique", lampC: "#ffe2a8" },
+  joyeria:    { low: "marmol",  lowH: 0.9, tiles: ["#d9c9c0"], walls: ["#f0e4e0"], deco: ["cuadro", "reloj"], lamp: "araña", lampC: "#fff0d0" },
+  taller:     { low: "ladrillo",lowH: 2.6, tiles: ["#9a5a42", "#7a4434"], walls: ["#a8a49c"], deco: ["herramientas", "peligro", "calendario", "grafiti"], lamp: "bombilla", lampC: "#ffe6b8" },
+  almacen:    { low: "ladrillo",lowH: 2.6, tiles: ["#8a8478", "#6e6a62"], walls: ["#9a968e"], deco: ["peligro", "grafiti", "ventana"], lamp: "bombilla", lampC: "#ffeacc" },
+  mercat:     { low: "azulejo", lowH: 1.4, tiles: ["#2f7d4f", "#e8c84a", "#f4ecd8"], walls: ["#e0d4b4"], deco: ["precios", "senyera", "reloj", "precios"], lamp: "colgante", lampC: "#ffe6b8" },
+  esglesia:   { low: "piedra",  lowH: 2.6, tiles: ["#d6ccb4", "#c2b89e"], walls: ["#efe6d2"], deco: ["estampa", "vidriera", "estampa"], lamp: "araña", lampC: "#ffd9a0" },
+  hogar:      { low: "pintura", lowH: 0.9, tiles: ["#8a7a6a"], walls: ["#e8e0d0"], deco: ["cuadro", "reloj", "cuadro"], lamp: "colgante", lampC: "#ffe0b0" },
+  calabozo:   { low: "pintura", lowH: 1.2, tiles: ["#6a7a6a"], walls: ["#c9c4b8"], deco: ["grafiti", "peligro"], lamp: "fluor", lampC: "#e8f0ff" },
+};
+const DECOR_DEFAULT = { low: "pintura", lowH: 0.9, tiles: ["#7a6a5a"], deco: ["cuadro", "cartel", "reloj"], lamp: "colgante", lampC: "#ffe2b4" };
+export const decorFor = kind => DECOR[kind] || DECOR_DEFAULT;
+
+/* Lámparas de una estancia, en metros (x, z) dentro del local. Las usan el 2D (charcos de
+   luz) y el 3D (lámpara, charco y hasta 4 luces de verdad). Las de pared (aplique, neon)
+   van pegadas a la pared del fondo; el resto cuelgan repartidas por el techo. */
+export function roomLamps(I) {
+  const D = decorFor(I.kind);
+  const inW = I.w - 2, inH = I.h - 2, lamps = [];
+  const type = D.lamp, color = D.lampC || I.light;
+  if (type === "aplique" || type === "neon") {
+    const n = Math.max(1, Math.round(inW / 3));
+    for (let k = 0; k < n; k++) lamps.push({ type, color, x: 1 + inW * (k + 0.5) / n, z: 1.12, y: 1.9 });
+    if (inH > 5) lamps.push({ type: type === "neon" ? "neon" : "colgante", color, x: I.w / 2, z: 1 + inH * 0.62, y: 2.25, hang: type !== "neon" });
+    return lamps;
+  }
+  const nx = Math.max(1, Math.round(inW / (type === "araña" ? 4.5 : 3.2))), nz = inH > 9 ? 3 : inH > 5 ? 2 : 1;
+  for (let j = 0; j < nz; j++) for (let k = 0; k < nx; k++)
+    lamps.push({ type, color, x: 1 + inW * (k + 0.5) / nx, z: 1 + inH * (j + 0.5) / nz - 0.2, y: type === "araña" ? 2.5 : 2.3, hang: true });
+  return lamps;
+}
 
 // Suelos (se pintan por casilla)
 export const FLOORS = {
@@ -103,6 +171,7 @@ function shopBase(R, w, h, counterType = "counter") {
   R.put(counterType, 1, 2, 4, 1);
   R.keeper(2.5, 1.5);
   for (let y = 1; y <= h - 3; y++) R.put("shelf", w - 2, y);
+  R.put("register", counterType === "glass" ? 3.6 : 3.4, 2.25, 0.5, 0.45);
   R.back(1, 1);
 }
 function clients(R, n, spots) {
@@ -119,6 +188,7 @@ export const TEMPLATES = {
     R.put("flatdoor", 3, 0.6, 1, 0.4, { label: "1ª" });
     R.put("plant", w - 2, h - 3);
     R.put("rug", 2, h - 3, 3, 1);
+    R.put("bin", 1.2, h - 2.6, 0.35, 0.35);
     R.back(3, 1);
     if (R.r(1) < 0.4) R.person("vecino", 3.5, 4.5, { exact: true, face: [0, 1] });
   },
@@ -126,6 +196,7 @@ export const TEMPLATES = {
   bar(R, w, h) {
     R.put("bottles", 1, 0.6, 6, 0.4);
     R.put("counter", 1, 2, 6, 1);
+    R.put("coffee", 1.2, 2.2, 0.6, 0.5); R.put("taps", 3.2, 2.25, 0.6, 0.4); R.put("register", 5.6, 2.25, 0.5, 0.45);
     R.keeper(3.5, 1.5);
     for (const x of [1.5, 3.5, 5.5]) R.put("stool", x - 0.2, 3.1, 0.4, 0.4);
     R.put("slot", w - 2, 1);
@@ -161,6 +232,7 @@ export const TEMPLATES = {
   },
   fruteria(R, w, h) {
     R.put("counter", 1, 1, 2, 1);
+    R.put("scale", 1.2, 1.25, 0.5, 0.45); R.put("register", 2.2, 1.25, 0.5, 0.45);
     R.keeper(1.5, 2.5);
     for (let x = 3; x <= w - 3; x += 2) R.put("crate", x, 1, 1, 1);
     R.put("crate", 3, 3, 2, 1); R.put("crate", 3, 4, 2, 1);
@@ -194,6 +266,8 @@ export const TEMPLATES = {
     R.put("fridge", 1, 0.6, w - 2, 0.6);
     R.put("shelf", 2, 3, 5, 1); R.put("shelf", 2, 5, 5, 1);
     R.put("counter", w - 3, h - 3, 2, 1);
+    R.put("register", w - 2.6, h - 2.8, 0.5, 0.45);
+    R.put("freezer", 1, h - 3, 1, 1);
     R.keeper(w - 2, h - 3.5);
     R.back(1, 2);
     clients(R, 2, [[3, 4], [5, 2]]);
@@ -208,8 +282,10 @@ export const TEMPLATES = {
     R.put("mirror", 1, 0.6, w - 2, 0.4);
     for (let x = 1.5; x < w - 2; x += 2) R.put("barber", x - 0.3, 1.2, 0.6, 0.6);
     R.put("counter", w - 3, h - 3, 2, 1);
+    R.put("register", w - 2.4, h - 2.8, 0.5, 0.45);
     R.keeper(2.5, 2.4);
     R.put("sofa", 1, h - 3, 2, 1);
+    R.put("coatrack", w - 2.2, h - 4.4, 0.4, 0.4);
     R.back(w - 2, 2);
     if (R.r(3) < 0.7) R.person("cliente", 1.5, 1.5, { exact: true, sit: true, face: [0, -1] });
     if (R.r(4) < 0.5) R.person("cliente", 1.5, h - 2.6, { exact: true, sit: true, face: [0, -1] });
@@ -218,6 +294,7 @@ export const TEMPLATES = {
     for (let x = 1; x <= w - 2; x++) R.put("washer", x, 1);
     R.put("washer", w - 2, 2); R.put("washer", w - 2, 3);
     R.put("pew", 1, 4, 3, 1);
+    R.put("bin", 4.3, 4.3, 0.4, 0.4);
     R.back(1, 2);
     if (R.r(3) < 0.6) R.person("cliente", 2.5, 4.45, { exact: true, sit: true, face: [0, -1] });
   },
@@ -237,12 +314,16 @@ export const TEMPLATES = {
     R.put("chair", w - 3.3, 3.1, 0.4, 0.4);
     R.put("plant", w - 2, 1); R.put("plant", 1, h - 3);
     R.put("sofa", w - 4, h - 3, 2, 1);
+    R.put("cooler", w - 2, h - 3.6, 0.6, 0.6);
+    R.put("coatrack", 1.2, 3.4, 0.4, 0.4);
+    R.put("bin", w - 3.3, 3.5, 0.35, 0.35);
     R.put("rug", 3, 4, 3, 1);
     R.back(w - 2, 3);
     clients(R, 1, [[2, 4]]);
   },
   compro(R, w, h) {
     R.put("glass", 1, 2, 4, 1);
+    R.put("register", 3.7, 2.25, 0.5, 0.45);
     R.keeper(2.5, 1.5);
     R.put("safe", w - 2, 1);
     R.put("shelf", 1, 0.6, 3, 0.4);

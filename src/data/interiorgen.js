@@ -12,7 +12,7 @@
 import { T } from "../config.js";
 import { hash } from "../util.js";
 import { BUILDINGS, ZONES, ZONE_GRID } from "./map.js";
-import { ITEM_LOOK, interiorSize, templateFor } from "./interiors.js";
+import { ITEM_LOOK, interiorSize, templateFor, decorFor } from "./interiors.js";
 import { HOME_LOOKS, HOME_TEMPLATES, TIERS, isHomeBid, listingByHomeBid } from "./properties.js";
 import { JAIL_BID, JAIL_LOOKS, JAIL_TEMPLATE, JAIL_SIZE, JAIL_FLOOR, JAIL_WALL, JAIL_LIGHT, JAIL_SPAWN } from "./jail.js";
 
@@ -68,7 +68,12 @@ export function getInterior(bid) {
   if (isHomeBid(bid)) return homeInterior(bid);
   const b = BUILDINGS[bid];
   if (!b) return null;
-  const [w, h, floor, wall, vis] = interiorSize(b.kind);
+  const [w, h, baseFloor, baseWall, vis] = interiorSize(b.kind);
+  // Cada local elige (siempre igual) un tono de pared y un suelo de los posibles para su tipo,
+  // para que no todos los bares o portales sean clavados (ver DECOR en interiors.js)
+  const D = decorFor(b.kind);
+  const wall = D.walls ? D.walls[Math.floor(hash(bid, 4242) * D.walls.length)] : baseWall;
+  const floor = D.floors ? D.floors[Math.floor(hash(bid, 515) * D.floors.length)] : baseFloor;
   const { solid, items, people, anchors, door, spawn } = buildRoom(bid, w, h, templateFor(b.kind));
 
   const keeperRole = b.kind in KEEPER_ROLE ? KEEPER_ROLE[b.kind] : "dependiente";
