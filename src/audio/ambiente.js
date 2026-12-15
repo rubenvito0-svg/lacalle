@@ -12,6 +12,8 @@
                 su tono según la velocidad (autobuses más graves)
      grillos    de noche en el jardín, los solares y La Sèquia
      nevera     el zumbido de una casa (dentro de tu piso)
+     olas       el mar rompiendo contra el muelle en El Port
+     agua       la acequia de La Sèquia y las fuentes de las plazas
 
    Sucesos al azar (con su frecuencia por minuto según el sitio y la hora):
      perros a lo lejos, motos y ciclomotores que pasan, bocinas,
@@ -20,9 +22,14 @@
      persianas que se suben y se bajan al abrir y cerrar las tiendas,
      vasos en las terrazas, risas, pregones en el mercado, la guitarra del
      músico callejero, una ambulancia lejana y las campanas de Sant Roc.
+
+   Cada barrio suena a lo suyo: golpes de chapa y pitidos de carretilla
+   en El Port, timbres de bici en L'Eixample, vencejos sobre los tejados
+   de Ciutat Vella, la radio de algún vecino en Sant Vicent, críos
+   jugando en La Sèquia y ensayos de trompeta y aplausos en el Teatre.
    ===================================================================== */
 import { T } from "../config.js";
-import { BUILDINGS, BLOCKS, STREETS, LOCAL_DEFS, districtAt } from "../data/map.js";
+import { BUILDINGS, BLOCKS, STREETS, LOCAL_DEFS, FOUNTAINS, districtAt } from "../data/map.js";
 import { getInterior, bidOf, STREET } from "../data/interiorgen.js";
 import { hourOf } from "../sim/player.js";
 import { daylightAt } from "../sim/clock.js";
@@ -30,6 +37,7 @@ import { clamp } from "./motor.js";
 import * as fx from "./efectos.js";
 
 const tile = n => n * T + T / 2;
+const ROWS_PX = 120 * T;   // borde sur del mapa (el mar está detrás)
 const near = (list, x, y) => {          // el más cercano de una lista de puntos {x, y} (en el mundo)
   let best = null, bd = Infinity;
   for (const p of list) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p; } }
@@ -51,6 +59,7 @@ const CHURCH = BUILDINGS.filter(b => b.kind === "esglesia").map(centerOf);
 const blocksOf = type => BLOCKS.filter(b => b.type === type).map(centerOf);
 const PARKS = blocksOf("park"), PLAZAS = [...blocksOf("plaza"), ...blocksOf("church"), ...blocksOf("market")];
 const SOLARS = blocksOf("solar");
+const FUENTES = FOUNTAINS.map(centerOf);
 const localsOf = role => LOCAL_DEFS.filter(l => l.role === role).map(l => ({ x: l.exact ? l.x * T : tile(l.x), y: l.exact ? l.y * T : tile(l.y) }));
 const TERRAZAS = localsOf("terraza"), MUSICOS = localsOf("musico");
 const AVENIDAS = STREETS.filter(s => s.kind === "avenida");
@@ -127,6 +136,14 @@ export function createAmbiente(m) {
   }
   grillos.connect(m.outBus);
 
+  // Olas contra el muelle (El Port): ruido grave que sube y baja como el mar
+  const olas = gain();
+  loop("brown", filt("lowpass", 520), filt("highpass", 60), olas).connect(m.outBus);
+  olas.connect(m.verbIn);
+  // Agua corriendo (la acequia, las fuentes): ruido agudo que borbotea
+  const agua = gain(), aguaBP = filt("bandpass", 2400, 0.9);
+  loop("pink", aguaBP, filt("highpass", 900), agua).connect(m.outBus);
+
   // Nevera / zumbido de casa
   const nevera = gain();
   for (const [f, a] of [[50, 1], [100, 0.5], [150, 0.15]]) { const o = ctx.createOscillator(); o.frequency.value = f; const g = gain(a); o.connect(g); g.connect(nevera); o.start(); }
@@ -166,6 +183,7 @@ export function createAmbiente(m) {
       mercado: near(MARKET, x, y), iglesia: near(CHURCH, x, y),
       parque: near(PARKS, x, y), plaza: near(PLAZAS, x, y), solar: near(SOLARS, x, y),
       tienda: near(SHOPS, x, y), avenida: fuera ? distAvenida(x, y) : 99,
+      fuente: near(FUENTES, x, y), sur: ROWS_PX - y,
     };
   }
 
@@ -260,6 +278,14 @@ export function createAmbiente(m) {
     const verde = Math.max(S.parque.d < 18 ? 1 - S.parque.d / 18 : 0, S.solar.d < 12 ? 0.7 - S.solar.d / 18 : 0, S.estilo === "residencial" ? 0.4 : 0);
     set(grillos.gain, fuera ? clamp(verde * (1 - luz) * 0.05, 0, 0.05) : 0, 1);
     set(nevera.gain, !fuera && S.interior && S.interior.kind === "hogar" ? 0.012 : 0, 0.8);
+    // El mar: en El Port y cerca del borde sur; va y viene como las olas
+    const mar = fuera ? (S.barrio === "port" ? 1 : 0) * 0.6 + clamp(1 - S.sur / (16 * T), 0, 1) * 0.5 : 0;
+    const ola = 0.6 + 0.4 * Math.sin(now * 0.55) * Math.sin(now * 0.21 + 1);
+    set(olas.gain, clamp(mar, 0, 1) * 0.11 * ola, 0.6);
+    // Agua: la acequia en toda La Sèquia (bajito) y las fuentes cuando estás cerca
+    const fuente = S.fuente.d < 7 ? 1 - S.fuente.d / 7 : 0;
+    set(agua.gain, fuera ? clamp((S.barrio === "sequia" ? 0.012 : 0) + fuente * 0.035, 0, 0.05) : 0, 0.8);
+    aguaBP.frequency.setTargetAtTime(2000 + m.rnd() * 1400, now, 0.05);
 
     /* ---- Sucesos ---- */
     const noche = S.noche;
@@ -312,6 +338,28 @@ export function createAmbiente(m) {
       if (toca("pregon", 5 * k, dt)) fx.pregon(m, cercaDe(S.mercado.p, 6));
       if (toca("caja", 3 * k, dt)) fx.caja(m, cercaDe(S.mercado.p, 6));
     }
+    // Lo propio de cada barrio
+    const dia = h >= 8 && h < 20;
+    if (fuera && S.barrio === "port") {
+      if (toca("metal", dia ? 2.5 : 0.6, dt)) fx.metal(m, alrededor(me, 6, 28));
+      if (dia && toca("pitido", 0.9, dt)) fx.pitido(m, alrededor(me, 8, 26));
+    }
+    if (fuera && S.barrio === "eixample" && h >= 7.5 && h < 22 && toca("timbre", 1.6 * tr, dt)) fx.timbre(m, alrededor(me, 2, 12));
+    if (fuera && S.barrio === "vella" && ((h >= 18 && h < 21.5) || (h >= 7 && h < 9)) && toca("vencejo", 5, dt)) fx.vencejo(m, alrededor(me, 4, 18));
+    if (fuera && S.barrio === "vicent" && h >= 9 && h < 23.5) {
+      if (toca("radio", 1, dt)) fx.radio(m, alrededor(me, 3, 12));
+      if (toca("vecina", 0.5, dt)) fx.grito(m, alrededor(me, 5, 20), 230 + m.rnd() * 60);   // "¡Paaaco, a ceeenar!"
+    }
+    if (fuera && S.barrio === "sequia" && h >= 10 && h < 21 && toca("crios", 1.6 * an, dt)) {
+      const p = alrededor(me, 6, 22);
+      fx.grito(m, p, 330 + m.rnd() * 90);
+      if (m.rnd() < 0.5) setTimeout(() => fx.risa(m, cercaDe(p, 2)), 500);
+    }
+    if (fuera && S.barrio === "teatre") {
+      if (h >= 11 && h < 24 && toca("ensayo", 1.3, dt)) fx.ensayo(m, alrededor(me, 5, 20));
+      if ((h >= 21 || h < 1) && toca("aplauso", 0.5, dt)) fx.aplauso(m, alrededor(me, 10, 30));
+    }
+
     // Ambulancia lejana
     if (toca("sirena", 0.06, dt)) fx.sirena(m, alrededor(me, 35, 60));
 

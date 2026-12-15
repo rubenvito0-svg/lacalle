@@ -26,6 +26,24 @@ solares y el núcleo original) está escrito a mano en `src/data/district.js`; l
 normales las rellena `src/data/mapgen.js` siempre igual (sin azar), para que en el futuro el
 servidor y todos los jugadores tengan exactamente el mismo mapa.
 
+## Cada barrio con su ambiente
+
+Los seis barrios ya no se ven ni suenan igual. La ficha de cada uno está en `src/data/barrios.js`
+(árbol, farola, tinte de la luz y lema) y ahí mismo se genera el decorado de sus calles, siempre igual
+y sin tocar la rejilla del mapa (no es sólido: el servidor y las partidas guardadas no cambian).
+
+| Barrio | Árboles | Farolas (luz de noche) | Suelo | Decorado | Suena |
+|---|---|---|---|---|---|
+| Ciutat Vella | naranjos | fernandinas (ámbar) | adoquín | macetas con geranios | vencejos al atardecer, fuentes |
+| L'Eixample | plátanos de sombra | isabelinas sobre columna (blanco cálido) | panot + carril bici en las avenidas | aparcabicis, jardineras | timbres de bici |
+| La Sèquia | palmeras (pinos y plátanos en el jardín) | LED (fría) | adoquín rojizo en espiga | jardineras con flores, contenedores | la acequia, críos jugando |
+| Sant Vicent | ficus | báculos (naranja) | baldosa gastada, rayuelas de tiza | contenedores, motos, sillas "a la fresca" | la radio del vecino, vecinas que gritan |
+| El Port | palmeras | vapor de sodio, altas (naranja intenso) | hormigón, vías del tren, marcas de carga | palés, bidones, vallas y patios de contenedores | olas, chapa, pitidos de carretilla |
+| Barri del Teatre | jacarandas | fernandinas | baldosa hidráulica de flor | guirnaldas de bombillas, columnas de carteles, motos | ensayos de trompeta, aplausos de noche |
+
+Además el aire de cada barrio tiene su tinte (cálido en Ciutat Vella, salino en El Port, violeta de verbena
+en el Teatre por la noche) y al cruzar de uno a otro sale abajo a la derecha su nombre con su lema.
+
 Three.js se carga de momento desde una CDN (import map en `index.html`), así que la vista 3D
 necesita conexión; sin ella el juego arranca en 2D. Con `npm install` ya queda instalado en local
 y se puede quitar el import map.
@@ -445,6 +463,7 @@ src/
     mapgen.js        genera rejilla, edificios, zonas, cruces, carriles, coches y peatones
     names.js         nombres de tiendas y callejones, colores, tipos de peatón
     map.js           punto de acceso único a los datos del mapa
+    barrios.js       ambiente de cada barrio (árboles, farolas, tinte, lema) y su decorado
     scenes.js        ambientación de los sitios de trapicheo (decoración y gente)
     properties.js    casas en venta: categorías, precios, interiores y escondites
     ocio.js          pubs, coctelerías y discotecas: locales, carta, interiores y efectos

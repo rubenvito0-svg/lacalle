@@ -161,9 +161,27 @@ function drawSidewalk(g, x, y, r, style) {
     g.fillStyle = "#b6b0a4";
     for (let k = 0; k < 4; k++) g.fillRect(x + 6 + (k % 2) * 14, y + 6 + Math.floor(k / 2) * 14, 6, 6);
   } else if (style === "residencial") {
-    g.fillStyle = "#cbc8c1"; g.fillRect(x, y, T, T);
-    g.fillStyle = "#bcb9b2"; g.fillRect(x, y + 15, T, 1); g.fillRect(x + 15, y, 1, T);
-    if (r < 0.06) { g.fillStyle = "rgba(90,110,60,.35)"; g.fillRect(x + 15, y + 4, 1, 10); }   // hierbajo en la junta
+    // La Sèquia: adoquín de hormigón rojizo en espiga, con hierbajos en las juntas
+    g.fillStyle = "#b8968a"; g.fillRect(x, y, T, T);
+    for (let row = 0; row < 4; row++) for (let k = 0; k < 4; k++) {
+      const v = hash(i3(x, k), y + row);
+      g.fillStyle = v < 0.4 ? "#ad8a7e" : v < 0.8 ? "#b39184" : "#a27f73";
+      if ((row + k) % 2) g.fillRect(x + k * 8 + 1, y + row * 8 + 1, 7, 6);
+      else g.fillRect(x + k * 8 + 1, y + row * 8 + 1, 6, 6);
+    }
+    g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(x, y, T, 1);
+    if (r < 0.08) { g.fillStyle = "rgba(90,120,60,.45)"; g.fillRect(x + 7, y + 3 + r * 100 % 20, 1, 6); g.fillRect(x + 23, y + 9, 1, 5); }   // hierbajo en la junta
+  } else if (style === "teatre") {
+    // Barri del Teatre: baldosa hidráulica de flor (crema, teja y verde), gastada
+    const c = r < 0.85 ? ["#d9c7a8", "#b0583c", "#4f6e52"] : ["#cdb998", "#9e5038", "#4a6650"];
+    g.fillStyle = c[0]; g.fillRect(x, y, T, T);
+    g.fillStyle = c[1];
+    for (const [a, b] of [[0, 0], [T, 0], [0, T], [T, T]]) { g.beginPath(); g.arc(x + a, y + b, 7, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = c[2];
+    g.beginPath(); g.moveTo(x + 16, y + 6); g.lineTo(x + 26, y + 16); g.lineTo(x + 16, y + 26); g.lineTo(x + 6, y + 16); g.closePath(); g.fill();
+    g.fillStyle = c[0]; g.beginPath(); g.arc(x + 16, y + 16, 3.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "rgba(60,40,30,.18)"; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+    if (r > 0.9) { g.fillStyle = "rgba(40,30,20,.16)"; g.fillRect(x + 3, y + 18, 12, 9); }   // baldosa rota
   } else if (style === "industrial") {
     g.fillStyle = "#94918a"; g.fillRect(x, y, T, T);
     g.fillStyle = "#88857e"; g.fillRect(x, y + T - 2, T, 2);
@@ -176,16 +194,60 @@ function drawSidewalk(g, x, y, r, style) {
     for (let k = 0; k < 4; k++) g.fillRect(x + 6 + (k % 2) * 14, y + 6 + Math.floor(k / 2) * 14, 6, 6);
     if (r < 0.12) { g.fillStyle = "rgba(40,30,20,.2)"; g.beginPath(); g.arc(x + 16, y + 16, 5, 0, Math.PI * 2); g.fill(); }
     if (r > 0.88) { g.fillStyle = "#958e82"; g.fillRect(x + 2, y + 2, 13, 13); }   // baldosa cambiada
+    if (r > 0.5 && r < 0.508) drawRayuela(g, x, y);                                  // los críos de Sant Vicent
     g.fillStyle = "rgba(30,30,30,.35)";
     for (let k = 0; k < 3; k++) if (hash(i3(x, k), y) < 0.25) g.fillRect(x + hash(k, x) * 28, y + hash(y, k) * 28, 2, 2);
   }
 }
 const i3 = (a, b) => a * 3 + b;
 
+// Rayuela pintada con tiza
+function drawRayuela(g, x, y) {
+  g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1;
+  for (let k = 0; k < 3; k++) g.strokeRect(x + 11, y + 2 + k * 9, 10, 9);
+  g.strokeRect(x + 3, y + 11, 8, 9); g.strokeRect(x + 21, y + 11, 8, 9);
+  g.fillStyle = "rgba(255,160,200,.6)"; g.fillRect(x + 14, y + 5, 3, 3);
+}
+
+// Carril bici pintado en las aceras del Eixample que dan a una avenida
+const AVENUES = STREETS.filter(s => s.kind === "avenida");
+const onAvenue = (i, j) => AVENUES.some(s => i >= s.x && i < s.x + s.w && j >= s.y && j < s.y + s.h);
+function drawBikeLane(g, i, j) {
+  const x = i * T, y = j * T;
+  const sides = [[0, -1], [0, 1], [-1, 0], [1, 0]].filter(([a, b]) => tileAt(i + a, j + b) === ROAD && onAvenue(i + a, j + b));
+  if (sides.length !== 1) return;
+  const [a, b] = sides[0];
+  g.fillStyle = "#9a4a3e";
+  if (b) g.fillRect(x, y + (b < 0 ? 4 : 10), T, 18); else g.fillRect(x + (a < 0 ? 4 : 10), y, 18, T);
+  g.fillStyle = "rgba(255,255,255,.75)";
+  if (b) { const yy = y + (b < 0 ? 4 : 27); for (let k = 0; k < 2; k++) g.fillRect(x + 3 + k * 16, yy, 10, 1); }
+  else { const xx = x + (a < 0 ? 4 : 27); for (let k = 0; k < 2; k++) g.fillRect(xx, y + 3 + k * 16, 1, 10); }
+  if ((i * 7 + j * 3) % 9 === 0) {   // bici pintada
+    const cx = b ? x + 16 : x + (a < 0 ? 13 : 19), cy = b ? y + (b < 0 ? 13 : 19) : y + 16;
+    g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(cx - 5, cy + 2, 3, 0, Math.PI * 2); g.arc(cx + 5, cy + 2, 3, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(cx - 5, cy + 2); g.lineTo(cx - 1, cy - 3); g.lineTo(cx + 5, cy + 2); g.moveTo(cx - 1, cy - 3); g.lineTo(cx + 2, cy - 3); g.stroke();
+  }
+}
+
+// Vías del tren del puerto, empotradas en las calles de El Port
+function drawRails(g, i, j) {
+  const s = STREETS.find(s => s.kind === "calle" && s.axis === "h" && j >= s.y && j < s.y + s.h && i >= s.x && i < s.x + s.w);
+  if (!s) return;
+  const x = i * T, y = j * T, cross = s.axis === "h" ? tileAt(i, s.y - 1) === ROAD : tileAt(s.x - 1, j) === ROAD;
+  const off = s.axis === "h" ? (j - s.y) * T : (i - s.x) * T;          // 0 o T dentro de la calle
+  const rails = [10, 2 * T - 10].map(v => v - off).filter(v => v >= 0 && v < T);
+  for (const v of rails) {
+    g.fillStyle = "#2e2c2e"; s.axis === "h" ? g.fillRect(x, y + v - 2, T, 4) : g.fillRect(x + v - 2, y, 4, T);
+    g.fillStyle = cross ? "#7a7670" : "#8f8a82"; s.axis === "h" ? g.fillRect(x, y + v - 1, T, 1.5) : g.fillRect(x + v - 1, y, 1.5, T);
+  }
+}
+
 function drawTile(g, i, j) {
   let t = GRID[j][i];
   const x = i * T, y = j * T, r = hash(i, j);
-  const style = districtAt(i, j).style;
+  const D = districtAt(i, j);
+  const style = D.id === "teatre" ? "teatre" : D.style;
   // árbol en el césped o en la mediana: el suelo es el de alrededor
   if (t === TREE) for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
     const n = tileAt(a, b);
@@ -207,6 +269,12 @@ function drawTile(g, i, j) {
       g.fillStyle = style === "industrial" ? "#4c4a4e" : "#47454b"; g.fillRect(x, y, T, T);
       if (r < 0.35) { g.fillStyle = "#3e3c42"; g.fillRect(x + (r * 60) % 26, y + (r * 90) % 26, 5, 3); }
       if (r > (style === "industrial" || style === "obrer" ? 0.8 : 0.93)) { g.fillStyle = "#38363b"; g.fillRect(x + 4, y + 10, 12 + r * 8, 8); } // bache parcheado
+    }
+    if (style === "industrial") {
+      // El Port: manchas de aceite y marcas amarillas de carga y descarga
+      if (r > 0.6 && r < 0.68) { g.fillStyle = "rgba(15,15,20,.3)"; g.beginPath(); g.ellipse(x + 16, y + 14, 9, 5, r * 3, 0, Math.PI * 2); g.fill(); }
+      if (D.id === "port" && (i + j * 3) % 37 === 0) { g.fillStyle = "rgba(230,190,40,.7)"; for (let k = 0; k < 4; k++) g.fillRect(x + 2 + k * 8, y + 2, 4, T - 4); }
+      if (D.id === "port") drawRails(g, i, j);
     }
     if (r > 0.5 && r < 0.515) {   // tapa de alcantarilla
       g.fillStyle = "#35333a"; g.beginPath(); g.arc(x + 16, y + 16, 7, 0, Math.PI * 2); g.fill();
@@ -239,6 +307,7 @@ function drawTile(g, i, j) {
     }
   } else {
     drawSidewalk(g, x, y, r, style);
+    if (D.id === "eixample" && t === WALK) drawBikeLane(g, i, j);
   }
 }
 

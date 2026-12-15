@@ -330,3 +330,83 @@ export function punteo(m, pos, midi, fuerza = 1) {
   m.tone(lp, t, { type: "triangle", freq: f * 2, gain: 0.1, attack: 0.002, decay: 0.6, detune: 4 });
 }
 export { clamp };
+
+/* ---------- Sonidos propios de cada barrio ---------- */
+// El Port: golpe metálico de una nave (chapa, cadena, contenedor)
+export function metal(m, pos) {
+  const out = m.voice(pos, { life: 2.5, gain: 0.9, ref: 8, range: 70, wet: 0.5 });
+  if (!out) return;
+  const t = m.now, f = r(m, 160, 420);
+  m.burst(out, t, { type: "lowpass", freq: 1800, gain: 0.6, attack: 0.001, decay: 0.08 });
+  for (const [mul, g, d] of [[1, 0.3, 1.4], [2.76, 0.16, 0.9], [5.4, 0.08, 0.5], [8.9, 0.04, 0.3]])
+    m.tone(out, t, { freq: f * mul, gain: g, attack: 0.001, decay: d });
+  if (m.rnd() < 0.4) m.burst(out, t + r(m, 0.25, 0.5), { type: "lowpass", freq: 1200, gain: 0.35, decay: 0.06 });   // rebote
+}
+// El Port: carretilla o camión dando marcha atrás (pitido)
+export function pitido(m, pos) {
+  const out = m.voice(pos, { life: 4, gain: 0.6, ref: 6, range: 55 });
+  if (!out) return;
+  const n = 3 + Math.floor(m.rnd() * 4), f = r(m, 950, 1150);
+  for (let i = 0; i < n; i++) m.tone(out, m.now + i * 0.6, { type: "square", freq: f, gain: 0.12, attack: 0.005, decay: 0.32 });
+}
+// L'Eixample: timbre de bici
+export function timbre(m, pos) {
+  const out = m.voice(pos, { life: 1.5, gain: 0.7, ref: 4, range: 30 });
+  if (!out) return;
+  const veces = m.rnd() < 0.5 ? 2 : 1;
+  for (let i = 0; i < veces; i++) {
+    const t = m.now + i * 0.16;
+    for (const [f, g] of [[2150, 0.2], [3230, 0.1], [5180, 0.04]]) m.tone(out, t, { freq: f, gain: g, attack: 0.001, decay: 0.7 });
+  }
+}
+// Ciutat Vella: vencejos chillando sobre los tejados al atardecer
+export function vencejo(m, pos) {
+  const out = m.voice(pos, { life: 1.5, gain: 0.6, ref: 6, range: 40 });
+  if (!out) return;
+  const n = 4 + Math.floor(m.rnd() * 6), f = r(m, 5200, 6800);
+  for (let i = 0; i < n; i++) {
+    const t = m.now + i * r(m, 0.04, 0.07);
+    m.tone(out, t, { type: "sawtooth", freq: f * r(m, 0.95, 1.05), to: f * 0.85, glide: 0.03, gain: 0.05, attack: 0.002, decay: 0.035 });
+  }
+}
+// Sant Vicent: la radio o la tele de un vecino por la ventana (voz y música apagadas)
+export function radio(m, pos) {
+  const dur = r(m, 2.5, 5);
+  const out = m.voice(pos, { life: dur + 0.5, gain: 0.5, ref: 5, range: 30 });
+  if (!out) return;
+  const ctx = m.ctx, bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1100; bp.Q.value = 1.2; bp.connect(out);
+  const t0 = m.now;
+  if (m.rnd() < 0.5) {   // copla o pasodoble lejano
+    const esc = [57, 59, 60, 62, 64, 65, 68, 69];
+    let t = t0;
+    while (t < t0 + dur) { const d = [0.25, 0.25, 0.5][Math.floor(m.rnd() * 3)]; m.tone(bp, t, { type: "sawtooth", freq: mtof(esc[Math.floor(m.rnd() * esc.length)] + 12), gain: 0.12, attack: 0.02, decay: d }); t += d; }
+  } else {               // locutor
+    let t = t0;
+    while (t < t0 + dur) { const d = r(m, 0.08, 0.18); m.burst(bp, t, { buf: "pink", freq: r(m, 500, 1600), q: 3, gain: 0.5, attack: 0.01, decay: d }); t += d + (m.rnd() < 0.1 ? 0.3 : 0); }
+  }
+}
+// Barri del Teatre: alguien ensaya con la trompeta o el saxo
+export function ensayo(m, pos) {
+  const out = m.voice(pos, { life: 6, gain: 0.7, ref: 6, range: 45, wet: 0.5 });
+  if (!out) return;
+  const ctx = m.ctx, lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800; lp.Q.value = 2; lp.connect(out);
+  const base = 58 + Math.floor(m.rnd() * 5), penta = [0, 3, 5, 7, 10, 12, 15];
+  let t = m.now, n = 5 + Math.floor(m.rnd() * 6), k = Math.floor(m.rnd() * 4);
+  for (let i = 0; i < n; i++) {
+    k = clamp(k + Math.floor(m.rnd() * 5) - 2, 0, penta.length - 1);
+    const d = [0.18, 0.18, 0.36, 0.54][Math.floor(m.rnd() * 4)] * (i === n - 1 ? 2.5 : 1);
+    m.tone(lp, t, { type: "sawtooth", freq: mtof(base + penta[k]), gain: 0.14, attack: 0.04, decay: d, detune: 6 });
+    t += d * 0.9;
+  }
+}
+// Barri del Teatre: aplausos que se escapan de una sala
+export function aplauso(m, pos) {
+  const dur = r(m, 2, 4);
+  const out = m.voice(pos, { life: dur + 0.5, gain: 0.5, ref: 8, range: 50, wet: 0.6 });
+  if (!out) return;
+  const n = Math.floor(dur * 45);
+  for (let i = 0; i < n; i++) {
+    const t = m.now + m.rnd() * dur, fade = Math.sin(Math.PI * Math.min(1, (t - m.now) / dur));
+    m.burst(out, t, { freq: r(m, 1200, 3500), q: 1.5, gain: 0.25 * fade, attack: 0.001, decay: 0.02 });
+  }
+}

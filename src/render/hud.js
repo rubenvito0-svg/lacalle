@@ -25,7 +25,8 @@ import { dayOf, clockText } from "../sim/clock.js";
 import { policeSees } from "../sim/police.js";
 import { CHASE } from "../sim/persecucion.js";
 import { streetPos } from "../sim/areas.js";
-import { VIS } from "../data/map.js";
+import { VIS, DISTRICTS } from "../data/map.js";
+import { BARRIOS } from "../data/barrios.js";
 import { missionObjective } from "../sim/missions.js";
 import { secretObjective } from "../sim/secretas.js";
 import { wrapText } from "./util.js";
@@ -136,6 +137,7 @@ export function createHUD(canvas) {
   let prev = null;            // foto del jugador del fotograma anterior (para los avisos)
   let toasts = [];            // avisos de la derecha
   let banner = null;          // cartel grande del centro
+  let barrioCard = null, lastBarrio = null;   // cartel con el nombre del barrio al entrar en él
   let money = null, moneyPop = 0, moneyDelta = null;
   const seen = new Map();     // clave de cada tarjeta "en marcha" → { born, max }
   const slotBorn = [];        // cuándo apareció cada hueco de la mochila
@@ -198,6 +200,14 @@ export function createHUD(canvas) {
       if (now.gang !== prev.gang) {
         if (now.gang) showBanner(GANGS[now.gang].name.toUpperCase(), "ya eres de la banda", GANGS[now.gang].colors.accent);
         else showBanner("SIN BANDA", `has dejado ${GANGS[prev.gang].name}`, NEON.red);
+      }
+      if (now.turf && now.turf !== lastBarrio) {
+        // al cruzar a otro barrio (no al salir de un local del mismo): su nombre y su lema
+        if (lastBarrio) {
+          const D = DISTRICTS.find(d => d.id === now.turf);
+          if (D) barrioCard = { name: D.name, lema: (BARRIOS[D.id] || {}).lema || "", color: GANGS[D.id] ? GANGS[D.id].colors.accent : NEON.amber, t: 0, life: 4.2 };
+        }
+        lastBarrio = now.turf;
       }
       if (now.turf !== prev.turf && now.turf && GANGS[now.turf]) {
         const G = GANGS[now.turf];
@@ -573,6 +583,33 @@ export function createHUD(canvas) {
     ctx.restore();
   }
 
+  // Nombre del barrio abajo a la derecha, como en las pelis: entra deslizándose y se va
+  function drawBarrio(dt, low) {
+    if (!barrioCard) return;
+    const B = barrioCard;
+    B.t += dt;
+    if (B.t > B.life) { barrioCard = null; return; }
+    const a = Math.min(ease(B.t / 0.5), 1 - ease((B.t - (B.life - 0.7)) / 0.7));
+    const x = canvas.width - 28 + (1 - ease(B.t / 0.6)) * 60, y = canvas.height - (low ? 250 : 92);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.textAlign = "right"; ctx.textBaseline = "alphabetic";
+    ctx.font = `38px ${DISPLAY}`;
+    const tw = ctx.measureText(B.name.toUpperCase()).width;
+    const g = ctx.createLinearGradient(x - tw - 80, 0, x + 10, 0);
+    g.addColorStop(0, "rgba(10,5,12,0)"); g.addColorStop(0.35, "rgba(10,5,12,.6)"); g.addColorStop(1, "rgba(10,5,12,.75)");
+    ctx.fillStyle = g; ctx.fillRect(x - tw - 80, y - 46, tw + 96, 76);
+    ctx.fillStyle = B.color; ctx.fillRect(x + 6, y - 42, 4, 68);
+    ctx.lineJoin = "round"; ctx.lineWidth = 7; ctx.strokeStyle = "#1b0f14"; ctx.strokeText(B.name.toUpperCase(), x - 4, y);
+    ctx.shadowColor = B.color; ctx.shadowBlur = 18; ctx.fillStyle = B.color;
+    ctx.fillText(B.name.toUpperCase(), x - 4, y);
+    ctx.shadowBlur = 0;
+    ctx.font = `19px ${TAG}`;
+    ctx.translate(x - 6, y + 22); ctx.rotate(-0.03);
+    inked(ctx, B.lema, 0, 0, "#f4ead8", 3, "#1b0f14");
+    ctx.restore();
+  }
+
   /* ---------- Persecución o registro (sim/persecucion.js) ---------- */
   function drawChase(world, p) {
     const w = p.wanted;
@@ -783,7 +820,7 @@ export function createHUD(canvas) {
   let arrestClock = null;
   /* ---------- Interfaz pública ---------- */
   return {
-    reset() { prev = null; toasts = []; banner = null; money = null; moneyDelta = null; seen.clear(); slotBorn.length = 0; dlg = null; },
+    reset() { prev = null; toasts = []; banner = null; barrioCard = null; lastBarrio = null; money = null; moneyDelta = null; seen.clear(); slotBorn.length = 0; dlg = null; },
     update(dt) { time += dt; },
     toast, showBanner,
     // Dibuja todo el HUD; mapOpen: con el mapa completo solo quedan diálogo y avisos
@@ -810,6 +847,7 @@ export function createHUD(canvas) {
         drawBag(p, dt, dialogUp);
         drawKeys(dialogUp ? 0 : 1);
         drawBanner(dt);
+        drawBarrio(dt, dialogUp);
         drawChase(world, p);
       }
       drawToasts(dt, mapOpen ? 16 : miniBottom);
