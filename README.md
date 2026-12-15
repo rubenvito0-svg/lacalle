@@ -44,6 +44,12 @@ siguiendo coches y peatones de un mundo de mentira, música callejera y dos opci
 La música (`src/menu/music.js`) es original y sale entera de código con WebAudio (boom-bap sobre la
 cadencia andaluza, sin archivos ni derechos de nadie). N la silencia; la preferencia se recuerda.
 
+A la izquierda del menú principal hay un **tablón de novedades** (`src/menu/novedades.js`) con lo
+último que se ha metido en el juego. Las entradas están en `src/data/novedades.js`: para añadir una,
+se pone arriba del todo con `id`, `fecha`, `titulo` y `texto`. Lo que aún no está instalado lleva
+`pronto: true` y sale al final como «EN CAMINO»; al instalarlo se le quita esa línea. Lo que el
+jugador no había visto aún sale marcado como «NUEVO».
+
 ## Misiones de introducción
 
 Antes, al crear personaje (en local y en online), salen 7 **tarjetas animadas** de bienvenida (`src/menu/tutorial.js`, solo HTML/CSS, estilo neón): moverse, hablar, compraventa, calor, peleas, mapa/día-noche y la Reme. E/→ siguiente, ←/A atrás, Esc saltar; mientras están abiertas el teclado no llega al juego.

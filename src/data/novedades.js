@@ -1,0 +1,47 @@
+/* =====================================================================
+   NOVEDADES — el tablón del menú de inicio (menu/novedades.js lo pinta).
+
+   Para añadir una: pon una entrada NUEVA ARRIBA DEL TODO (la primera es
+   la más reciente). Campos:
+     id:     texto único y corto (sirve para saber si el jugador ya la vio)
+     fecha:  "AAAA-MM-DD"
+     titulo: una línea
+     texto:  una o dos frases, con guasa si se puede
+     pronto: true si aún no está en el juego (sale al final, como "EN CAMINO").
+             Cuando se instale, quita esa línea y ponle la fecha del día.
+
+   Es un .js (y no un .json) para que lo sirvan igual Vite, el lanzador y
+   el servidor online, que solo publica .js de src/.
+   ===================================================================== */
+export const NOVEDADES = [
+  { id: "barrios", fecha: "2026-12-15", pronto: true,
+    titulo: "Cada barrio con su rollo",
+    texto: "Árboles, farolas, suelo, luz y sonido propios en cada barrio. Ya sabrás dónde estás sin mirar el mapa." },
+  { id: "bares", fecha: "2026-12-15", pronto: true,
+    titulo: "Bares, pubs y discotecas",
+    texto: "Cada local con su música. Y se puede pedir: bebidas, comida y cosas que tu madre no aprobaría." },
+  { id: "interiores", fecha: "2026-12-15", pronto: true,
+    titulo: "Interiores con más nivel",
+    texto: "Paredes, muebles y luces de verdad. Se acabaron las cajas de zapatos." },
+  { id: "mobiliario", fecha: "2026-12-15",
+    titulo: "Farolas fuera de las puertas",
+    texto: "Farolas, bancos y paradas ya no tapan la entrada de los locales. El Ayuntamiento no lo habría hecho tan rápido." },
+  { id: "jose-enrique", fecha: "2026-12-15",
+    titulo: "Misión secreta: José Enrique",
+    texto: "Un señor de la plaza ha perdido los audífonos. Si oyes «piii» por la calle, vas bien." },
+  { id: "nocturnas", fecha: "2026-12-15",
+    titulo: "Trabajadoras de la noche",
+    texto: "De 21:30 a 5:30 en algunas esquinas del Teatre y del Port. Cada una con su carácter (y aviso +18 al entrar)." },
+  { id: "pausa", fecha: "2026-12-14",
+    titulo: "Menú de pausa (P)",
+    texto: "Para el juego, cambia opciones y mira quién anda conectado." },
+  { id: "calabozo", fecha: "2026-12-14",
+    titulo: "Calabozo y detenciones",
+    texto: "Si te pilla la policía hay escena de detención, ficha y noche en la celda. Llama al abogado, que para eso cobra." },
+  { id: "social", fecha: "2026-12-14",
+    titulo: "Charla, gestos y sobornos",
+    texto: "Chatea con otros jugadores y con la gente del barrio, choca esos cinco o unta a quien haga falta." },
+  { id: "bandas", fecha: "2026-12-14",
+    titulo: "Bandas del barrio",
+    texto: "Cada zona tiene dueños. Pisa con cuidado en territorio ajeno." },
+];
