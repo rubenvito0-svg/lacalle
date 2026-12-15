@@ -36,6 +36,7 @@ import { shade } from "./util.js";
 import { HUD_H, jobGuide } from "./overlay.js";
 import { visionCones, paintCone } from "./vision.js";
 import { GANGS } from "../data/gangs.js";
+import { DECOR, FAROLAS, barrioAt, especieAt } from "../data/barrios.js";
 
 const TILT = 55 * Math.PI / 180;   // inclinación de la cámara (90° = cenital pura)
 const VIEW_H = 13;                 // metros de mundo visibles en vertical
@@ -540,7 +541,18 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   })();
   const glowMat = (color) => new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity: 0, visible: false,
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const poolMat = glowMat(0xffa850), haloMat = glowMat(0xffd08a);
+  // Cada modelo de farola tiene el color de su luz (sodio naranja en el puerto, LED fría en La Sèquia...)
+  const lampGlow = {};
+  for (const k in FAROLAS) lampGlow[k] = { pool: glowMat(FAROLAS[k].charco), halo: glowMat(FAROLAS[k].cristal) };
+  const LAMP_TYPE = new Map(LAMPS.map(l => [l, barrioAt(Math.floor(l.x), Math.floor(l.y)).farola]));
+  const lampType = l => LAMP_TYPE.get(l) || "fernandino";
+  const LAMP_SHAPES = {   // brazo (sencilla / doble de mediana), piezas y su altura respecto a lo alto del poste
+    fernandino: { arm: 0.55, armD: 0.55, headY: -0.08, glassY: -0.23, pool: 1 },
+    isabelina:  { arm: 0,    armD: 0.32, headY: 0.36,  glassY: 0.14,  pool: 1.05 },
+    led:        { arm: 0.7,  armD: 0.7,  headY: -0.06, glassY: -0.095, pool: 1.1 },
+    baculo:     { arm: 0.8,  armD: 0.8,  headY: -0.05, glassY: -0.105, pool: 1.15 },
+    sodio:      { arm: 1.0,  armD: 1.0,  headY: -0.05, glassY: -0.105, pool: 1.4 },
+  };
   const poolGeo = new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2);
   const haloGeo = new THREE.PlaneGeometry(1.1, 1.1);
   const LAMP_LIGHTS = Array.from({ length: 4 }, () => {   // cada luz cuesta en TODOS los píxeles, aunque esté apagada
@@ -548,7 +560,9 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     scene.add(l);
     return l;
   });
-  const tmpColor = new THREE.Color();
+  const tmpColor = new THREE.Color(), tmpColor2 = new THREE.Color();
+  const tintNow = new THREE.Color(0xffffff), tintGoal = new THREE.Color();
+  let tintK = 0;
   let lastDark = -1, lastMats = 0;
   function applyDayNight(world, inside) {
     const h = hourOf(world);
@@ -564,6 +578,15 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     // Cielo y rebote
     hemi.color.copy(DN.hemiSky).lerp(DN.nightSky, dark);
     hemi.groundColor.copy(DN.hemiGround).lerp(DN.nightGround, dark);
+    // Cada barrio tiñe un poco el aire (cálido en Ciutat Vella, frío y salino en El Port, violeta
+    // de verbena en el Teatre de noche). Se funde poco a poco al cruzar de un barrio a otro.
+    if (!inside) {
+      const B = barrioAt(Math.floor(camTarget.x), Math.floor(camTarget.z)).tinte;
+      tintGoal.set(B.dia).lerp(tmpColor2.set(B.noche), dark);
+      tintNow.lerp(tintGoal, 0.04); tintK += (B.fuerza - tintK) * 0.04;
+      hemi.color.lerp(tintNow, tintK);
+      hemi.groundColor.lerp(tintNow, tintK * 0.6);
+    }
     if (!inside) hemi.intensity = HEMI_STREET * (1 - 0.5 * dark);   // con 0.7 la gente de noche se veía negra del todo
     scene.environmentIntensity = DN.envI * (1 - 0.85 * dark);
     renderer.toneMappingExposure = DN.exposure;
@@ -579,8 +602,12 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     // Luz real de las farolas cercanas. Solo hay LAMP_LIGHTS luces: para que no se vea cómo
     // saltan de una farola a otra al moverse, cada una se apaga poco a poco al acercarse al
     // límite (la distancia de la primera farola que se queda sin luz).
-    poolMat.visible = haloMat.visible = dark > 0.02;
-    poolMat.opacity = 0.5 * dark; haloMat.opacity = 0.8 * dark;
+    bulbGlow.visible = dark > 0.02; bulbGlow.opacity = 0.7 * dark;
+    for (const k in lampGlow) {
+      const G = lampGlow[k];
+      G.pool.visible = G.halo.visible = dark > 0.02;
+      G.pool.opacity = (k === "led" ? 0.28 : 0.5) * dark; G.halo.opacity = (k === "led" ? 0.55 : 0.8) * dark;
+    }
     if (dark < 0.05) { for (const l of LAMP_LIGHTS) l.intensity = 0; return; }
     const d2 = l => (l.x - camTarget.x) ** 2 + (l.y - camTarget.z) ** 2;
     const near = LAMPS.filter(l => Math.abs(l.x - camTarget.x) < 22 && Math.abs(l.y - camTarget.z) < 18)
@@ -590,9 +617,11 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     LAMP_LIGHTS.forEach((L, i) => {
       const l = near[i];
       if (!l) { L.intensity = 0; return; }
-      L.position.set(l.x + (l.ax || 0) * 0.55, 2.3, l.y + (l.az || 0) * 0.55);
+      const type = lampType(l), F = FAROLAS[type], reach = LAMP_SHAPES[type].arm;
+      L.position.set(l.x + (l.ax || 0) * reach, F.alto - 0.4, l.y + (l.az || 0) * reach);
+      L.color.set(F.luz);
       const fade = Math.min(1, Math.max(0, (limit - Math.sqrt(d2(l))) / 4));
-      L.intensity = 5 * dark * fade;
+      L.intensity = (type === "led" ? 2.6 : type === "sodio" ? 4.2 : 5) * dark * fade;
     });
   }
 
@@ -622,6 +651,31 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const lanternGeo = new THREE.CylinderGeometry(0.12, 0.07, 0.2, 6);
   const poleBaseGeo = new THREE.CylinderGeometry(0.07, 0.1, 0.4, 8);
   const awningGeo = new THREE.BoxGeometry(1, 0.05, 0.75);
+  // cabezas y cristales de los otros modelos de farola
+  const isabHeadGeo = new THREE.ConeGeometry(0.2, 0.16, 8), isabGlassGeo = new THREE.CylinderGeometry(0.16, 0.1, 0.34, 8);
+  const ledHeadGeo = new THREE.BoxGeometry(0.16, 0.05, 0.42), ledGlassGeo = new THREE.BoxGeometry(0.12, 0.012, 0.34);
+  const cobraHeadGeo = new THREE.BoxGeometry(0.2, 0.09, 0.44), cobraGlassGeo = new THREE.BoxGeometry(0.15, 0.02, 0.32);
+  Object.assign(LAMP_SHAPES.fernandino, { head: headGeo, glass: lanternGeo });
+  Object.assign(LAMP_SHAPES.isabelina, { head: isabHeadGeo, glass: isabGlassGeo });
+  Object.assign(LAMP_SHAPES.led, { head: ledHeadGeo, glass: ledGlassGeo });
+  Object.assign(LAMP_SHAPES.baculo, { head: cobraHeadGeo, glass: cobraGlassGeo });
+  Object.assign(LAMP_SHAPES.sodio, { head: cobraHeadGeo, glass: cobraGlassGeo });
+  // hoja de palmera: una lanza plana que sale del centro hacia +z
+  const frondGeo = (() => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0); sh.quadraticCurveTo(0.2, 0.35, 0, 1.05); sh.quadraticCurveTo(-0.2, 0.35, 0, 0);
+    return new THREE.ShapeGeometry(sh, 4).rotateX(Math.PI / 2);
+  })();
+  // Forma de cada especie: tronco (alto, grosor, color), copa (tamaño, aplastada, tono HSL)
+  const TREE_SPECIES = {
+    naranjo:   { h: 1.1, thick: 1,   trunk: "#6b5040", size: 1,    flat: 0.85, leaf: [0.28, 0.6, 0.11], fruit: true },
+    platano:   { h: 1.9, thick: 1.6, trunk: "#a89c80", size: 1.45, flat: 0.8,  leaf: [0.21, 0.42, 0.2] },
+    jacaranda: { h: 1.4, thick: 1.1, trunk: "#5a4a3e", size: 1.3,  flat: 0.62, leaf: [0.74, 0.38, 0.42], mix: 0.22 },
+    ficus:     { h: 1.0, thick: 1.7, trunk: "#7a6e60", size: 1.35, flat: 0.9,  leaf: [0.31, 0.5, 0.075] },
+    pino:      { h: 2.4, thick: 1.1, trunk: "#7a5a40", size: 1.55, flat: 0.42, leaf: [0.3, 0.32, 0.1], lean: 0.3,
+                 lobes: [[0, 0, 0, 1.1], [0.45, -0.05, 0.1, 0.8], [-0.42, -0.04, 0.15, 0.8], [0.1, 0.05, -0.42, 0.75], [-0.1, 0.05, 0.42, 0.75]] },
+    palmera:   { h: 3.2, thick: 1.15, trunk: "#8a7458", palm: true, lean: 0.22 },
+  };
 
   // Relieve de fachada: una caja unidad que se escala por instancia (losas, alféizares,
   // cornisas, pretiles, impostas) y la barandilla de forja como plano recortado
@@ -818,8 +872,75 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     return { b, h, mesh, own: true, baseMats: materials, opacity: 1, extras };
   }
 
+  // El Port: algunas naves sin rótulo son patios de contenedores (tapia, verja y pilas de
+  // contenedores). Siguen siendo sólidas para el juego: solo cambia lo que se ve.
+  const CONTAINER_COLORS = ["#b5452f", "#2f6db5", "#3f7a4a", "#c9a030", "#7a3b6b", "#d06a2a", "#2a5a6a", "#c43b3b"];
+  const containerGeo = new THREE.BoxGeometry(1, 1, 1);
+  const containerTex = (() => {   // chapa ondulada en blanco: el color lo pone cada material
+    const c = document.createElement("canvas"); c.width = 64; c.height = 32;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, 64, 32);
+    for (let x = 0; x < 64; x += 4) { g.fillStyle = "rgba(0,0,0,.16)"; g.fillRect(x, 0, 2, 32); }
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, 64, 2); g.fillRect(0, 30, 64, 2);
+    return canvasTexture(c, renderer, true);
+  })();
+  const containerMats = new Map();
+  const containerMat = c => containerMats.get(c) || containerMats.set(c, new THREE.MeshStandardMaterial({ color: c, map: containerTex, roughness: 0.6, metalness: 0.2 })).get(c);
+  const isYard = b => b.style === "industrial" && !b.name && !b.core && b.w >= 3 && b.h >= 3 && hash(b.x * 13, b.y * 7) < 0.85;
+  function makeYard(b, group, disposables) {
+    const wallH = 1.1;
+    const wallMat = new THREE.MeshStandardMaterial({ color: "#b8b2a6", roughness: 0.95 });
+    disposables.push(wallMat);
+    const [dx, dy, side] = b.door;
+    const walls = [];
+    const wall = (x, z, w, d) => { const m = add(new THREE.Mesh(boxGeo, wallMat), group); m.position.set(x, wallH / 2, z); m.scale.set(w, wallH, d); walls.push(m); };
+    const t = 0.15;
+    // tapias con hueco para la verja delante de la puerta
+    const gap = (from, to, at, horiz, doorAt) => {
+      if (doorAt == null) { horiz ? wall((from + to) / 2, at, to - from, t) : wall(at, (from + to) / 2, t, to - from); return; }
+      const a0 = doorAt - 0.6, a1 = doorAt + 1.6;
+      if (a0 > from) horiz ? wall((from + a0) / 2, at, a0 - from, t) : wall(at, (from + a0) / 2, t, a0 - from);
+      if (to > a1) horiz ? wall((a1 + to) / 2, at, to - a1, t) : wall(at, (a1 + to) / 2, t, to - a1);
+    };
+    gap(b.x, b.x + b.w, b.y + t / 2, true, side === "N" ? dx : null);
+    gap(b.x, b.x + b.w, b.y + b.h - t / 2, true, side === "S" ? dx : null);
+    gap(b.y, b.y + b.h, b.x + t / 2, false, side === "W" ? dy : null);
+    gap(b.y, b.y + b.h, b.x + b.w - t / 2, false, side === "E" ? dy : null);
+    // suelo de hormigón con manchas
+    const floor = add(new THREE.Mesh(boxGeo, mat("#9a968e", { roughness: 1 })), group, false);
+    floor.position.set(b.x + b.w / 2, 0.02, b.y + b.h / 2); floor.scale.set(b.w - 0.1, 0.04, b.h - 0.1); floor.receiveShadow = true;
+    // verja corredera
+    const gate = add(new THREE.Mesh(fencePanelGeo, fenceMat), group, false);
+    gate.scale.set(2.0, wallH / 0.9, 1);
+    if (side === "S" || side === "N") gate.position.set(dx + 0.5, wallH / 2, side === "S" ? b.y + b.h - 0.05 : b.y + 0.05);
+    else { gate.position.set(side === "W" ? b.x + 0.05 : b.x + b.w - 0.05, wallH / 2, dy + 0.5); gate.rotation.y = Math.PI / 2; }
+    // contenedores en fila, de 1 a 3 de alto, lejos de la verja
+    const boxes = [];
+    const along = b.w >= b.h, L = along ? b.w : b.h, D = along ? b.h : b.w;
+    const rows = Math.max(1, Math.floor((D - 0.5) / 1.25)), slots = Math.max(1, Math.floor((L - 0.3) / 2.5));
+    const door = along ? dx + 0.5 : dy + 0.5, start = (along ? b.x : b.y) + (L - slots * 2.5) / 2;
+    for (let r = 0; r < rows; r++) for (let k = 0; k < slots; k++) {
+      const c = start + k * 2.5 + 1.25, depth = (along ? b.y : b.x) + (D - rows * 1.25) / 2 + r * 1.25 + 0.62;
+      if (Math.abs(c - door) < 1.6 && slots > 1) continue;              // la entrada, despejada
+      const hh = hash(b.x + k * 3, b.y + r * 7), n = 1 + Math.floor(hh * 3);
+      const [cx, cz] = along ? [c, depth] : [depth, c];
+      for (let q = 0; q < n; q++) boxes.push([cx, 0.5 + q * 1.0, cz, along, CONTAINER_COLORS[Math.floor(hash(b.x * 3 + k * 17 + q * 29, b.y * 5 + r * 13) * CONTAINER_COLORS.length)]]);
+    }
+    let h = wallH;
+    const stacks = [];
+    for (const [x, y, z, al, c] of boxes) {
+      const m = add(new THREE.Mesh(containerGeo, containerMat(c)), group);
+      m.position.set(x, y, z); m.rotation.y = al ? 0 : Math.PI / 2; m.scale.set(Math.min(2.4, (al ? b.w : b.h) - 0.4), 0.98, 1.15);
+      stacks.push(m);
+      h = Math.max(h, y + 0.5);
+    }
+    const extras = [...stacks, gate];
+    return { b, h, mesh: walls[0], own: true, baseMats: [wallMat], opacity: 1, extras };
+  }
+
   function makeBuilding(b, group, disposables, keys) {
     if (b.core) return makeCoreBuilding(b, group, disposables);
+    if (isYard(b)) return makeYard(b, group, disposables);
     const h = b.floors * FLOOR_H;
     const [dx, dy, side] = b.door;
     const doorOn = s => side !== s ? null
@@ -987,70 +1108,134 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       group.add(m); disposables.push(m);
     }
 
-    // Naranjos: tres mallas instanciadas por trozo (troncos, copas y naranjas)
-    const trees = TREES.filter(([i, j]) => inChunk(i, j));
-    if (trees.length) {
-      const trunks = new THREE.InstancedMesh(trunkGeo, mat("#6b5040"), trees.length);
-      // copa hecha de varias bolas de follaje, cada una con su tono de verde
-      const LOBES = [[0, 0, 0, 1.15], [0.28, -0.08, 0.12, 0.85], [-0.26, -0.05, 0.16, 0.8], [0.05, 0.18, -0.2, 0.8], [-0.1, 0.22, 0.2, 0.7]];
-      const canopies = new THREE.InstancedMesh(canopyGeo, mat("#ffffff", { flatShading: true, roughness: 0.85 }), trees.length * LOBES.length);
-      const leaf = new THREE.Color();
-      const oranges = new THREE.InstancedMesh(orangeGeo, mat("#f08a24"), trees.length * 8);
-      trees.forEach(([i, j], n) => {
-        dummy.position.set(i + 0.5, 0.55, j + 0.5); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    // Árboles: cada barrio con su especie (naranjos, plátanos, palmeras, jacarandas, ficus, pinos).
+    // Una malla instanciada por pieza y especie en cada trozo.
+    const trees = { };
+    const addT = (sp, x, z, rot) => (trees[sp] || (trees[sp] = [])).push([x, z, rot]);
+    for (const [i, j] of TREES) if (inChunk(i, j)) addT(especieAt(i, j), i + 0.5, j + 0.5, hash(i, j) * 6);
+    for (const d of DECOR) if (d.type === "arbol" && inChunk(Math.floor(d.x), Math.floor(d.y))) addT(d.sp, d.x, d.y, d.rot);
+    const leaf = new THREE.Color();
+    for (const sp in trees) {
+      const list = trees[sp], S = TREE_SPECIES[sp] || TREE_SPECIES.naranjo;
+      const ms = [];
+      const trunks = new THREE.InstancedMesh(trunkGeo, mat(S.trunk, { roughness: 0.9 }), list.length);
+      ms.push(trunks);
+      list.forEach(([x, z, rot], n) => {
+        const lean = S.lean ? (hash(x * 7, z * 3) - 0.5) * S.lean : 0;
+        dummy.position.set(x + Math.sin(lean) * S.h * 0.5 * Math.cos(rot), S.h / 2, z + Math.sin(lean) * S.h * 0.5 * Math.sin(rot));
+        dummy.rotation.set(Math.sin(rot) * lean, 0, -Math.cos(rot) * lean);
+        dummy.scale.set(S.thick, S.h / 1.1, S.thick); dummy.updateMatrix();
         trunks.setMatrixAt(n, dummy.matrix);
-        const rot = hash(i, j) * 6, cs = Math.cos(rot), sn = Math.sin(rot);
-        LOBES.forEach(([ox, oy, oz, sc], k) => {
-          dummy.position.set(i + 0.5 + ox * cs - oz * sn, 1.45 + oy, j + 0.5 + ox * sn + oz * cs);
-          dummy.scale.set(sc, sc * 0.85, sc); dummy.rotation.set(0, rot + k, 0); dummy.updateMatrix();
-          canopies.setMatrixAt(n * LOBES.length + k, dummy.matrix);
-          canopies.setColorAt(n * LOBES.length + k, leaf.setHSL(0.28 + hash(i + k, j) * 0.05, 0.6, 0.11 + hash(k, i + j) * 0.05 + oy * 0.12));
-        });
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
-        for (let k = 0; k < 8; k++) {
-          const a = hash(i + k, j) * Math.PI * 2, e = (hash(k, i + j) - 0.3) * 1.2;
-          dummy.position.set(i + 0.5 + Math.cos(a) * Math.cos(e) * 0.6, 1.45 + Math.sin(e) * 0.5, j + 0.5 + Math.sin(a) * Math.cos(e) * 0.6);
-          dummy.updateMatrix();
-          oranges.setMatrixAt(n * 8 + k, dummy.matrix);
-        }
       });
-      for (const m of [trunks, canopies]) { m.castShadow = true; m.receiveShadow = true; }
-      group.add(trunks, canopies, oranges);
-      disposables.push(trunks, canopies, oranges);
+      dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+      // copa: varias bolas de follaje con su tono, o las hojas de la palmera
+      const top = ([x, z, rot]) => {
+        const lean = S.lean ? (hash(x * 7, z * 3) - 0.5) * S.lean : 0;
+        return [x + Math.sin(lean) * S.h * Math.cos(rot), z + Math.sin(lean) * S.h * Math.sin(rot)];
+      };
+      if (S.palm) {
+        const N = 9;
+        const fronds = new THREE.InstancedMesh(frondGeo, mat("#ffffff", { side: THREE.DoubleSide, roughness: 0.8 }), list.length * N);
+        const dates = new THREE.InstancedMesh(orangeGeo, mat("#8a5a2a"), list.length * 4);
+        list.forEach((t, n) => {
+          const [tx, tz] = top(t), rot = t[2];
+          for (let k = 0; k < N; k++) {
+            const up = k >= N - 2;                         // dos hojas nuevas casi de pie
+            dummy.rotation.set(up ? -0.9 - hash(k, n) * 0.4 : 0.15 + hash(k + n, tx) * 0.55, rot + k * (Math.PI * 2 / N) + hash(k, tz) * 0.4, 0, "YXZ");
+            const len = up ? 0.75 : 1 + hash(n, k) * 0.35;
+            dummy.scale.set(1, 1, len);
+            dummy.position.set(tx, S.h - 0.02, tz); dummy.updateMatrix();
+            fronds.setMatrixAt(n * N + k, dummy.matrix);
+            fronds.setColorAt(n * N + k, leaf.setHSL(0.24 + hash(k, n) * 0.05, 0.45, up ? 0.3 : 0.16 + hash(n + k, 3) * 0.08));
+          }
+          dummy.rotation.set(0, 0, 0, "XYZ"); dummy.scale.set(1.3, 1.3, 1.3);
+          for (let k = 0; k < 4; k++) {
+            const a = rot + k * 1.6;
+            dummy.position.set(tx + Math.cos(a) * 0.13, S.h - 0.18, tz + Math.sin(a) * 0.13); dummy.updateMatrix();
+            dates.setMatrixAt(n * 4 + k, dummy.matrix);
+          }
+          dummy.scale.set(1, 1, 1);
+        });
+        ms.push(fronds, dates);
+      } else {
+        const LOBES = S.lobes || [[0, 0, 0, 1.15], [0.28, -0.08, 0.12, 0.85], [-0.26, -0.05, 0.16, 0.8], [0.05, 0.18, -0.2, 0.8], [-0.1, 0.22, 0.2, 0.7]];
+        const canopies = new THREE.InstancedMesh(canopyGeo, mat("#ffffff", { flatShading: true, roughness: 0.85 }), list.length * LOBES.length);
+        list.forEach((t, n) => {
+          const [tx, tz] = top(t), rot = t[2], i = Math.floor(tx), j = Math.floor(tz);
+          const cs = Math.cos(rot), sn = Math.sin(rot);
+          LOBES.forEach(([ox, oy, oz, sc], k) => {
+            const w = S.size;
+            dummy.position.set(tx + (ox * cs - oz * sn) * w, S.h + 0.35 * w + oy * w, tz + (ox * sn + oz * cs) * w);
+            dummy.scale.set(sc * w, sc * w * S.flat, sc * w); dummy.rotation.set(0, rot + k, 0); dummy.updateMatrix();
+            canopies.setMatrixAt(n * LOBES.length + k, dummy.matrix);
+            const [hu, sa, li] = S.leaf;
+            // la jacaranda mezcla alguna bola verde entre las moradas
+            const green = S.mix && hash(k * 3 + i, j) < S.mix;
+            canopies.setColorAt(n * LOBES.length + k, green ? leaf.setHSL(0.27, 0.45, 0.14)
+              : leaf.setHSL(hu + hash(i + k, j) * 0.04, sa, li + hash(k, i + j) * 0.05 + oy * 0.1));
+          });
+        });
+        dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+        ms.push(canopies);
+        if (S.fruit) {   // naranjas
+          const oranges = new THREE.InstancedMesh(orangeGeo, mat("#f08a24"), list.length * 8);
+          list.forEach(([x, z], n) => {
+            const i = Math.floor(x), j = Math.floor(z);
+            for (let k = 0; k < 8; k++) {
+              const a = hash(i + k, j) * Math.PI * 2, e = (hash(k, i + j) - 0.3) * 1.2;
+              dummy.position.set(x + Math.cos(a) * Math.cos(e) * 0.6, S.h + 0.35 + Math.sin(e) * 0.5, z + Math.sin(a) * Math.cos(e) * 0.6);
+              dummy.updateMatrix();
+              oranges.setMatrixAt(n * 8 + k, dummy.matrix);
+            }
+          });
+          ms.push(oranges);
+        }
+      }
+      for (const m of ms) { m.castShadow = true; m.receiveShadow = true; }
+      group.add(...ms);
+      disposables.push(...ms);
     }
 
-    // Farolas: poste, brazo (dos en las medianas) y luminaria
-    const lamps = LAMPS.filter(l => inChunk(Math.floor(l.x), Math.floor(l.y)));
-    if (lamps.length) {
+    // Farolas: cada barrio tiene su modelo (ver FAROLAS en data/barrios.js).
+    // Poste, brazo (dos en las medianas), cabeza y cristal; de noche, mancha de luz y halo.
+    const byType = {};
+    for (const l of LAMPS) if (inChunk(Math.floor(l.x), Math.floor(l.y))) (byType[lampType(l)] || (byType[lampType(l)] = [])).push(l);
+    for (const type in byType) {
+      const lamps = byType[type], F = FAROLAS[type], P = LAMP_SHAPES[type];
       const arms = lamps.reduce((s, l) => s + (l.double ? 2 : 1), 0);
-      const poles = new THREE.InstancedMesh(poleGeo, mat("#2e2e30"), lamps.length);
-      const armM = new THREE.InstancedMesh(armGeo, mat("#2e2e30"), arms);
-      // farol de tipo fernandino: sombrerete oscuro, cristal cálido y pie más grueso
-      const heads = new THREE.InstancedMesh(headGeo, mat("#2e2e30", { roughness: 0.5, metalness: 0.5 }), arms);
-      const glass = new THREE.InstancedMesh(lanternGeo, mat("#fff0c0", { emissive: "#ffcf7a", emissiveIntensity: 0.5, roughness: 0.2 }), arms);
-      const bases = new THREE.InstancedMesh(poleBaseGeo, mat("#2e2e30", { roughness: 0.5, metalness: 0.5 }), lamps.length);
-      const pools = new THREE.InstancedMesh(poolGeo, poolMat, arms), haloM = new THREE.InstancedMesh(haloGeo, haloMat, arms);
+      const metal = mat(F.metal, { roughness: 0.5, metalness: 0.5 });
+      const poles = new THREE.InstancedMesh(poleGeo, metal, lamps.length);
+      const bases = new THREE.InstancedMesh(poleBaseGeo, metal, lamps.length);
+      const armM = new THREE.InstancedMesh(armGeo, metal, arms);
+      const heads = new THREE.InstancedMesh(P.head, metal, arms);
+      const glass = new THREE.InstancedMesh(P.glass, mat(F.cristal, { emissive: F.luz, emissiveIntensity: 0.5, roughness: 0.2 }), arms);
+      const pools = new THREE.InstancedMesh(poolGeo, lampGlow[type].pool, arms), haloM = new THREE.InstancedMesh(haloGeo, lampGlow[type].halo, arms);
       pools.renderOrder = haloM.renderOrder = 2;
       let a = 0;
       lamps.forEach((l, n) => {
-        dummy.position.set(l.x, 1.35, l.y); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        dummy.rotation.set(0, 0, 0);
+        dummy.position.set(l.x, F.alto / 2, l.y); dummy.scale.set(1, F.alto / 2.7, 1); dummy.updateMatrix();
         poles.setMatrixAt(n, dummy.matrix);
+        dummy.scale.set(1, 1, 1);
         dummy.position.set(l.x, 0.2, l.y); dummy.updateMatrix();
         bases.setMatrixAt(n, dummy.matrix);
+        const reach = l.double ? P.armD : P.arm;
         for (const sgn of l.double ? [1, -1] : [1]) {
-          const ax = l.ax * sgn, az = l.az * sgn;
-          dummy.rotation.y = Math.atan2(ax, az);
-          dummy.position.set(l.x + ax * 0.27, 2.62, l.y + az * 0.27); dummy.updateMatrix();
+          const ax = l.ax * sgn, az = l.az * sgn, hx = l.x + ax * reach, hz = l.y + az * reach;
+          dummy.rotation.set(0, Math.atan2(ax, az), 0);
+          dummy.position.set(l.x + ax * reach / 2, F.alto - 0.08, l.y + az * reach / 2);
+          dummy.scale.set(1, 1, Math.max(0.01, reach / 0.55)); dummy.updateMatrix();
           armM.setMatrixAt(a, dummy.matrix);
-          dummy.position.set(l.x + ax * 0.55, 2.62, l.y + az * 0.55); dummy.updateMatrix();
+          dummy.scale.set(1, 1, 1);
+          dummy.position.set(hx, F.alto + P.headY, hz); dummy.updateMatrix();
           heads.setMatrixAt(a, dummy.matrix);
-          dummy.position.y = 2.47; dummy.updateMatrix();
+          dummy.position.y = F.alto + P.glassY; dummy.updateMatrix();
           glass.setMatrixAt(a, dummy.matrix);
           dummy.rotation.set(-TILT, 0, 0); dummy.updateMatrix();   // el halo mira a la cámara (inclinación fija)
           haloM.setMatrixAt(a, dummy.matrix);
-          dummy.rotation.set(0, 0, 0); dummy.position.set(l.x + ax * 0.55, 0.04, l.y + az * 0.55); dummy.updateMatrix();
+          dummy.rotation.set(0, 0, 0); dummy.position.set(hx, 0.04, hz); dummy.scale.set(P.pool, 1, P.pool); dummy.updateMatrix();
           pools.setMatrixAt(a, dummy.matrix);
+          dummy.scale.set(1, 1, 1);
           a++;
         }
         dummy.rotation.set(0, 0, 0);
@@ -1059,6 +1244,9 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       group.add(poles, armM, heads, glass, bases, pools, haloM);
       disposables.push(poles, armM, heads, glass, bases, pools, haloM);
     }
+
+    // Decorado de cada barrio (data/barrios.js): macetas, bicis, contenedores, motos, palés...
+    buildDecor(group, inChunk);
 
     // Fuentes
     for (const f of FOUNTAINS) {
@@ -1195,8 +1383,141 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const stopRoof = new THREE.BoxGeometry(2.0, 0.06, 0.8), stopGlass = new THREE.BoxGeometry(1.85, 1.6, 0.03);
   const stopPost = new THREE.BoxGeometry(0.06, 2.2, 0.06), stopBench = new THREE.BoxGeometry(1.2, 0.06, 0.3);
   const stopSign = new THREE.BoxGeometry(0.06, 0.35, 0.35);
+  /* ---------- Decorado de cada barrio (data/barrios.js) ---------- */
+  // Todo en coordenadas locales: +z mira a la calle (desde la pared) o a la calzada (desde el bordillo)
+  const potGeo = new THREE.CylinderGeometry(0.1, 0.075, 0.18, 10), plantGeo = new THREE.IcosahedronGeometry(0.14, 1);
+  const flowerGeo = new THREE.SphereGeometry(0.035, 6, 4);
+  const planterGeo = new THREE.BoxGeometry(0.85, 0.36, 0.38), shrubGeo = new THREE.IcosahedronGeometry(0.3, 1);
+  const wheelGeo = new THREE.TorusGeometry(0.16, 0.018, 6, 16), bikeBarGeo = new THREE.BoxGeometry(0.025, 0.025, 0.42);
+  const rackGeo = new THREE.BoxGeometry(1.1, 0.04, 0.04), rackLegGeo = new THREE.BoxGeometry(0.04, 0.5, 0.04);
+  const cubGeo = new THREE.BoxGeometry(0.52, 0.72, 0.5), cubLidGeo = new THREE.BoxGeometry(0.56, 0.05, 0.54);
+  const iglooGeo = new THREE.CylinderGeometry(0.24, 0.29, 0.8, 12);
+  const chairSeatGeo = new THREE.BoxGeometry(0.34, 0.04, 0.32), chairBackGeo = new THREE.BoxGeometry(0.34, 0.36, 0.035);
+  const palletGeo = new THREE.BoxGeometry(0.62, 0.12, 0.5), drumGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.44, 12);
+  const drumRingGeo = new THREE.CylinderGeometry(0.155, 0.155, 0.025, 12);
+  const fencePostGeo = new THREE.BoxGeometry(0.04, 1.0, 0.04), fenceFootGeo = new THREE.BoxGeometry(0.22, 0.09, 0.14);
+  const fencePanelGeo = new THREE.PlaneGeometry(1.0, 0.9);
+  const columnGeo = new THREE.CylinderGeometry(0.25, 0.27, 2.1, 14), posterGeo = new THREE.CylinderGeometry(0.275, 0.275, 1.05, 16, 1, true);
+  const capGeo = new THREE.SphereGeometry(0.29, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), bulbGeo = new THREE.SphereGeometry(0.045, 6, 4);
+  const scooterBody = new THREE.BoxGeometry(0.2, 0.3, 0.75), scooterSeat = new THREE.BoxGeometry(0.18, 0.12, 0.32);
+  const scooterBar = new THREE.BoxGeometry(0.45, 0.04, 0.04), scooterStem = new THREE.BoxGeometry(0.06, 0.5, 0.06);
+  const scooterWheel = new THREE.CylinderGeometry(0.15, 0.15, 0.08, 12);
+  const bulbHaloGeo = new THREE.PlaneGeometry(0.42, 0.42);
+  const DECOR_GEOS = [potGeo, plantGeo, flowerGeo, planterGeo, shrubGeo, wheelGeo, bikeBarGeo, rackGeo, rackLegGeo, cubGeo, cubLidGeo,
+    iglooGeo, chairSeatGeo, chairBackGeo, palletGeo, drumGeo, drumRingGeo, fencePostGeo, fenceFootGeo, fencePanelGeo, columnGeo,
+    posterGeo, capGeo, bulbGeo, scooterBody, scooterSeat, scooterBar, scooterStem, scooterWheel, bulbHaloGeo];
+  // carteles de la columna del Teatre
+  const posterMat = (() => {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 96;
+    const g = c.getContext("2d");
+    g.fillStyle = "#e9e2cf"; g.fillRect(0, 0, 256, 96);
+    const P = [["#c43b3b", "TEATRE"], ["#2a4f8a", "CONCERT"], ["#e0a030", "CIRC"], ["#3a7a5a", "JAZZ"], ["#7a3b6b", "FLAMENC"], ["#1d1d1d", "RAP"]];
+    P.forEach(([col, t], k) => {
+      const x = k * 43, y = (k % 2) * 6;
+      g.fillStyle = col; g.fillRect(x + 2, y + 4, 40, 84);
+      g.fillStyle = "rgba(255,255,255,.85)"; g.font = "bold 9px system-ui, sans-serif"; g.textAlign = "center";
+      g.save(); g.translate(x + 22, y + 46); g.rotate(-Math.PI / 2); g.fillText(t, 0, 3); g.restore();
+      g.fillStyle = "rgba(255,255,255,.3)"; g.fillRect(x + 8, y + 10, 28, 10);
+    });
+    return new THREE.MeshStandardMaterial({ map: canvasTexture(c, renderer), roughness: 0.9 });
+  })();
+  const fenceMat = new THREE.MeshStandardMaterial({ color: "#a0a6ac", map: railMat.map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.5 });
+  const bulbGlow = glowMat(0xffd890);
+  const BULBS = ["#fff2c0", "#ff5a5a", "#ffd34d", "#5ad48a", "#5a9aff", "#ff8ad0"];
+  const CUBOS = ["#e0c030", "#2f6db5", "#3f8a3a", "#5a5f58", "#8a5a30"];   // envases, papel, vidrio, resto, orgánico
+  const FLORES = ["#e0303a", "#ff6aa0", "#f2f2f2", "#ffb030", "#b05ad0"];
+
+  function buildDecor(group, inChunk) {
+    for (const d of DECOR) {
+      if (d.type === "arbol" || !inChunk(Math.floor(d.x), Math.floor(d.y))) continue;
+      const g = new THREE.Group();
+      g.position.set(d.x, 0, d.y); g.rotation.y = d.rot || 0;
+      const put = (geo, color, x, y, z, extra, shadows = true) => { const m = add(new THREE.Mesh(geo, color.isMaterial ? color : mat(color, extra)), g, shadows); m.position.set(x, y, z); return m; };
+      const r = hash(Math.floor(d.x * 10), Math.floor(d.y * 10));
+      if (d.type === "maceta") {
+        for (let k = 0; k < d.n; k++) {
+          const x = (k - (d.n - 1) / 2) * 0.26, s = 0.85 + hash(k, r * 100) * 0.4;
+          put(potGeo, k % 2 ? "#a8543a" : "#b86a44", x, 0.09 * s, 0).scale.setScalar(s);
+          const p = put(plantGeo, hash(k, 7) < 0.5 ? "#3f6a2e" : "#4f7a34", x, 0.24 * s, 0, { flatShading: true });
+          p.scale.set(s, s * 0.9, s);
+          for (let f = 0; f < 3; f++) put(flowerGeo, FLORES[Math.floor(hash(k + f, r * 50) * FLORES.length)], x + (hash(f, k) - 0.5) * 0.2, 0.3 * s, (hash(k, f) - 0.5) * 0.2, {}, false);
+        }
+      } else if (d.type === "jardinera") {
+        put(planterGeo, "#b0aca2", 0, 0.18, 0);
+        const sh = put(shrubGeo, d.verde ? "#4a7a3a" : "#5a8040", 0, 0.42, 0, { flatShading: true }); sh.scale.set(1.3, 0.7, 0.55);
+        if (!d.verde) for (let f = 0; f < 4; f++) put(flowerGeo, FLORES[(f + Math.floor(r * 5)) % FLORES.length], -0.3 + f * 0.2, 0.55, (hash(f, r) - 0.5) * 0.2, {}, false);
+      } else if (d.type === "bicis") {
+        // aparcabicis: barra y bicis de cara a la calzada
+        put(rackGeo, "#7a7e82", 0, 0.5, -0.05, { metalness: 0.6, roughness: 0.4 });
+        for (const x of [-0.52, 0.52]) put(rackLegGeo, "#7a7e82", x, 0.25, -0.05, { metalness: 0.6, roughness: 0.4 });
+        for (let k = 0; k < d.n; k++) {
+          const x = -0.42 + k * (0.84 / Math.max(1, d.n - 1)), col = ["#c43b3b", "#2a4f8a", "#e9e9e9", "#3a6a3a", "#1d1d1d"][Math.floor(hash(k, r * 70) * 5)];
+          for (const z of [-0.22, 0.22]) put(wheelGeo, "#1d1d1d", x, 0.17, z, {}, false).rotation.y = Math.PI / 2;
+          put(bikeBarGeo, col, x, 0.32, 0, {}, false);
+          put(bikeBarGeo, col, x, 0.25, -0.1, {}, false).rotation.x = 0.9;
+          put(bikeBarGeo, "#3a3a3a", x, 0.45, 0.2, {}, false).scale.set(1, 1, 0.3);
+        }
+      } else if (d.type === "contenedores") {
+        // contenedores de reciclaje en fila, de espaldas a la calzada
+        for (let k = 0; k < d.n; k++) {
+          const x = (k - (d.n - 1) / 2) * 0.58, col = CUBOS[(k + Math.floor(r * 3)) % CUBOS.length];
+          if (col === "#3f8a3a") { put(iglooGeo, col, x, 0.4, 0); continue; }   // el iglú del vidrio
+          put(cubGeo, col, x, 0.36, 0);
+          put(cubLidGeo, shade(col, -0.25), x, 0.74, 0);
+        }
+      } else if (d.type === "moto") {
+        g.rotation.y += Math.PI / 2 + (r - 0.5) * 0.3;                   // de lado contra la pared
+        put(scooterBody, d.color, 0, 0.32, 0); put(scooterSeat, "#2a2a2a", 0, 0.52, 0.12);
+        put(scooterStem, "#555555", 0, 0.55, -0.33); put(scooterBar, "#9a9a9a", 0, 0.8, -0.33);
+        for (const z of [-0.33, 0.33]) put(scooterWheel, "#1d1d1d", 0, 0.15, z).rotation.z = Math.PI / 2;
+      } else if (d.type === "silla") {
+        // silla de enea o de plástico, de cara a la calle: los vecinos "a la fresca"
+        put(chairSeatGeo, d.color, 0, 0.42, 0);
+        put(chairBackGeo, d.color, 0, 0.62, -0.15);
+        for (const [x, z] of [[-0.15, -0.14], [0.15, -0.14], [-0.15, 0.14], [0.15, 0.14]]) put(chairLeg, shade(d.color, -0.3), x, 0.21, z, {}, false);
+      } else if (d.type === "pales") {
+        for (let k = 0; k < d.n + 1; k++) { const m = put(palletGeo, k % 2 ? "#b8935a" : "#a8834a", 0, 0.06 + k * 0.13, 0); m.rotation.y = (hash(k, r * 30) - 0.5) * 0.25; }
+      } else if (d.type === "bidones") {
+        for (let k = 0; k < d.n; k++) {
+          const x = (k - (d.n - 1) / 2) * 0.32, col = ["#2a5a9a", "#b03a2a", "#5a5f58", "#2f6a3a"][Math.floor(hash(k, r * 40) * 4)];
+          put(drumGeo, col, x, 0.22, 0, { roughness: 0.5, metalness: 0.4 });
+          for (const y of [0.12, 0.32]) put(drumRingGeo, shade(col, -0.3), x, y, 0, {}, false);
+        }
+      } else if (d.type === "valla") {
+        // valla de obra metálica sobre sus pies de hormigón
+        g.rotation.y += Math.PI / 2;
+        for (const x of [-0.5, 0.5]) { put(fencePostGeo, "#9aa0a6", x, 0.55, 0); put(fenceFootGeo, "#b8b4aa", x, 0.045, 0); }
+        put(fencePanelGeo, fenceMat, 0, 0.55, 0, {}, false);
+      } else if (d.type === "columna") {
+        put(columnGeo, "#2f4f3a", 0, 1.05, 0);
+        put(posterGeo, posterMat, 0, 1.2, 0, {}, false).rotation.y = r * 6;
+        put(capGeo, "#2a4434", 0, 2.1, 0);
+      }
+      if (d.type === "guirnalda") {
+        // cable colgando entre fachadas con bombillas de colores (de noche brillan)
+        g.rotation.y = 0; g.position.set(0, 0, 0);
+        const pts = [], N = 12, sag = 0.35;
+        for (let k = 0; k <= N; k++) {
+          const t = k / N;
+          pts.push(new THREE.Vector3(d.x + (d.x2 - d.x) * t, 3.1 - sag * 4 * t * (1 - t), d.y + (d.y2 - d.y) * t));
+        }
+        const lg = new THREE.BufferGeometry().setFromPoints(pts);
+        const line = new THREE.Line(lg, cableMat);
+        g.add(line); group.userData.lines = (group.userData.lines || []).concat(lg);
+        for (let k = 1; k < N; k++) {
+          const p = pts[k], col = BULBS[(k + Math.floor(r * 6)) % BULBS.length];
+          put(bulbGeo, mat(col, { emissive: col, emissiveIntensity: 0.6 }), p.x, p.y - 0.06, p.z, {}, false);
+          const h = new THREE.Mesh(bulbHaloGeo, bulbGlow); h.position.set(p.x, p.y - 0.06, p.z); h.rotation.x = -TILT; h.renderOrder = 2; g.add(h);
+        }
+      }
+      group.add(g);
+    }
+  }
+  const cableMat = new THREE.LineBasicMaterial({ color: "#2a2a2a" });
+
   const sharedGeos = new Set([benchSeat, benchBack, benchLeg, binBig, binSmall, signGeo, trunkGeo, canopyGeo, orangeGeo,
     tankGeo, acGeo, antennaGeo, chimneyGeo, skyGeo, poleGeo, armGeo, headGeo, lanternGeo, poleBaseGeo, awningGeo, umbrellaGeo,
+    isabHeadGeo, isabGlassGeo, ledHeadGeo, ledGlassGeo, cobraHeadGeo, cobraGlassGeo, frondGeo, ...DECOR_GEOS,
     stopRoof, stopGlass, stopPost, stopBench, stopSign, bollardGeo, chairSeat, chairBack, chairLeg, boxGeo, railGeo]);
 
   function disposeChunk(c) {
@@ -1206,6 +1527,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     scene.remove(x.group);
     for (const d of x.disposables) d.dispose();
     for (const bd of x.blds) if (bd.fadeMats) bd.fadeMats.forEach(m => m.dispose());
+    for (const g of x.group.userData.lines || []) g.dispose();
     release(x.keys);
   }
 
