@@ -5,6 +5,7 @@
    la fila 0 y la última, y las columnas de los extremos, son paredes;
    la puerta de salida está siempre en el centro de la pared sur.
    ===================================================================== */
+import { OCIO_LOOKS, OCIO_FLOORS, OCIO_SIZES, OCIO_TEMPLATES } from "./ocio.js";
 
 // Aspecto de cada mueble: alto en metros, color base y color de "encima" (2D y 3D).
 // shape: box (por defecto), cyl (redondo), wall (pegado a la pared, fino), flat (en el suelo)
@@ -87,6 +88,7 @@ const SIZES = {
   mercat:     [16, 12,"piedra",    "#e0d4b4", "alta"],
   esglesia:   [11, 14,"marmol",    "#efe6d2", "media"],
 };
+Object.assign(SIZES, OCIO_SIZES);   // pubs, coctelerías y discotecas (data/ocio.js)
 export const interiorSize = kind => SIZES[kind] || SIZES.tienda;
 
 /* ---------- Plantillas ----------
@@ -301,5 +303,8 @@ export const TEMPLATES = {
     R.back(w - 2, h - 3);
   },
 };
+Object.assign(TEMPLATES, OCIO_TEMPLATES);
+Object.assign(ITEM_LOOK, OCIO_LOOKS);
+Object.assign(FLOORS, OCIO_FLOORS);
 // Los que no tienen plantilla propia usan la de tienda
 export const templateFor = kind => TEMPLATES[kind] || TEMPLATES.tienda;

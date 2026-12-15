@@ -30,6 +30,7 @@ import { createMotor } from "./motor.js";
 import { createAmbiente } from "./ambiente.js";
 import { createPersecucion } from "./persecucion.js";
 import * as fx from "./efectos.js";
+import { createLocales, beber, comer, mechero, vomito, piano } from "./locales.js";
 
 const ZANCADA = 40;            // unidades del mundo entre paso y paso
 
@@ -38,11 +39,12 @@ const POR_NOMBRE = {
   golpe: (m, p) => fx.golpe(m, p), puñetazo: (m, p) => fx.golpe(m, p, 1.2), aire: fx.aire, caida: fx.caida,
   insulto: (m, p) => fx.insulto(m, p), grito: (m, p) => fx.grito(m, p), saludo: (m, p) => fx.saludo(m, p), risa: fx.risa,
   bocina: (m, p) => fx.bocina(m, p), sirena: fx.aviso, petardo: (m, p) => fx.petardo(m, p), traca: (m, p) => fx.petardo(m, p, true),
+  beber, comer, mechero, vomito, piano: (m, p) => piano(m, p), pianoMal: (m, p) => piano(m, p, true),   // ocio (audio/locales.js)
   ladrido: (m, p) => fx.ladrido(m, p), moto: m => fx.moto(m, 0.6), paloma: fx.paloma, gaviota: fx.gaviota, persiana: fx.persiana, vasos: fx.vasos, campana: (m, p) => fx.campana(m, p),
 };
 
 export function createSonido(stage) {
-  let m = null, amb = null, persec = null, running = false;
+  let m = null, amb = null, persec = null, locales = null, running = false;
   const pasos = { x: 0, y: 0, area: null, acc: 0, lado: 1 };
   const visto = new Map();     // id → { hurt, act, say } ya sonados
 
@@ -160,7 +162,7 @@ export function createSonido(stage) {
     // Desde un clic o una tecla (p. ej. al elegir en el menú)
     start() {
       try {
-        if (!m) { m = createMotor(); amb = createAmbiente(m); persec = createPersecucion(m); }
+        if (!m) { m = createMotor(); amb = createAmbiente(m); persec = createPersecucion(m); locales = createLocales(m); }
         m.resume(2.5);
         running = true;
       } catch (err) { console.warn("Sin sonido:", err); }
@@ -174,6 +176,7 @@ export function createSonido(stage) {
       m.setInside((me.area || STREET) !== STREET);
       try {
         amb.update(world, me, dt);
+        locales.update(world, me, dt);   // música de pubs, coctelerías y discotecas (audio/locales.js)
         actualizarPasos(me);
         peleas(world, me);
         eventos(world, me);

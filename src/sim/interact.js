@@ -16,6 +16,7 @@ import { talkHome } from "./properties.js";
 import { jailInteract } from "./jail.js";
 import { missionInteract } from "./missions.js";
 import { talkNocturna, talkChulo } from "./nocturnas.js";
+import { venueDoor, isBarStaff, talkBarra, talkOcioSpot } from "./ocio.js";
 import { talkGangLeader, talkGangMember, talkGangSpot, gangJobIntercept } from "./gangs.js";
 
 export function interact(world, p, n) {
@@ -30,8 +31,11 @@ export function interact(world, p, n) {
   if (n.kind === "gspot") return talkGangSpot(world, p, n);                      // bandas (sim/gangs.js)
   if (n.kind === "local" && n.role === "nocturna") return talkNocturna(world, p, n);   // sim/nocturnas.js
   if (n.kind === "local" && n.role === "chulo") return talkChulo(world, p, n);
+  if (n.kind === "local" && n.role === "portero" && n.venue != null) return venueDoor(world, p, { bid: n.venue }) || enterBuilding(world, p, n.venue);   // discotecas (sim/ocio.js)
   if (n.kind === "local" && n.gang) return talkGangMember(world, p, n);
+  if (n.kind === "local" && isBarStaff(world, n)) return talkBarra(world, p, n);   // la barra: pedir, para llevar, rondas (sim/ocio.js)
   if (n.kind === "local") return talkLocal(world, p, n);
+  if (n.kind === "hspot" && n.type === "ocio") return talkOcioSpot(world, p, n);   // pista, billar, diana, gramola
   if (n.kind === "hspot") return talkHustleSpot(world, p, n);
   if (n.kind === "home") return talkHome(world, p, n);
   if (gangJobIntercept(world, p, n)) return;
@@ -52,5 +56,6 @@ export function interact(world, p, n) {
 function useDoor(world, p, door) {
   const cop = policeSees(world, p);
   if (cop && !p.wanted && p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) { startCacheo(world, p, cop); return; }
+  if (venueDoor(world, p, door)) return;   // pubs, coctelerías y discotecas: horario y portero (sim/ocio.js)
   enterBuilding(world, p, door.bid);
 }

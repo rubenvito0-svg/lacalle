@@ -499,7 +499,7 @@ export function createHUD(canvas) {
   /* ---------- Teclas (abajo a la derecha) ---------- */
   function drawKeys(alpha) {
     if (alpha <= 0.01) return;
-    const items = [["WASD", "moverse"], ["E", "usar"], ["ESPACIO", "pegar"], ["M", "mapa"], ["V", "2D/3D"], ["F", "pantalla"], ["P", "pausa"]];
+    const items = [["WASD", "moverse"], ["E", "usar"], ["ESPACIO", "pegar"], ["C", "tomar"], ["M", "mapa"], ["V", "2D/3D"], ["F", "pantalla"], ["P", "pausa"]];
     ctx.globalAlpha = alpha * 0.85;
     let x = canvas.width - 16;
     const y = canvas.height - 32;

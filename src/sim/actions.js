@@ -12,6 +12,7 @@
      { type: "ditch" }                 tirar el género en plena persecución (tecla G, ver sim/persecucion.js)
      { type: "social" }                tratar con el jugador más cercano (tecla T, ver sim/social.js)
      { type: "chat", text }            decir algo en voz alta (Enter, ver sim/social.js)
+     { type: "consume" }               tomarse algo de la bolsa o de la mochila (tecla C, ver sim/consumo.js)
    La simulación valida todo (distancias, que exista el diálogo...), así que
    un servidor puede ejecutar este mismo código y fiarse de sus resultados.
    ===================================================================== */
@@ -36,6 +37,8 @@ import { MISSION_OPTIONS, missionBefore, missionAfterChoose, missionEvent } from
 import { SOCIAL_OPTIONS, openSocial, chat } from "./social.js";
 import { CHARLA_OPTIONS } from "./charla.js";
 import { NOCHE_OPTIONS } from "./nocturnas.js";
+import { OCIO_OPTIONS } from "./ocio.js";
+import { CONSUMO_OPTIONS, openConsumir } from "./consumo.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
 export const LOOK_CHOICES = {
@@ -59,6 +62,8 @@ const OPTIONS = {
   ...SOCIAL_OPTIONS,   // entre jugadores (sim/social.js)
   ...CHARLA_OPTIONS,   // charlar con la gente y sobornos (sim/charla.js)
   ...NOCHE_OPTIONS,    // trabajadoras de la noche y el chulo (sim/nocturnas.js)
+  ...OCIO_OPTIONS,     // bares, pubs, coctelerías y discotecas (sim/ocio.js)
+  ...CONSUMO_OPTIONS,  // comer, beber y tomarse cosas (sim/consumo.js)
 };
 
 export function dispatch(world, playerId, action) {
@@ -107,6 +112,10 @@ export function dispatch(world, playerId, action) {
 
     case "social":
       openSocial(world, p);
+      return;
+
+    case "consume":
+      if (!p.dialog) openConsumir(world, p);
       return;
 
     case "chat":

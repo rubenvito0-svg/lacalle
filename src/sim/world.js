@@ -25,6 +25,7 @@ import { ensureHomes } from "./properties.js";
 import { startMissions } from "./missions.js";
 import { ensureGangs } from "./gangs.js";
 import { ensureNocturnas } from "./nocturnas.js";
+import { ensureOcio } from "./ocio.js";
 
 export function createWorld(seed = Date.now()) {
   const world = {
@@ -105,6 +106,7 @@ export function createWorld(seed = Date.now()) {
   ensureHomes(world);   // casas en venta, sus camas y sus escondites (ver sim/properties.js)
   ensureGangs(world);   // bandas de barrio: líderes, miembros, paredes y esquinas (ver sim/gangs.js)
   ensureNocturnas(world);   // trabajadoras de la noche y el chulo (ver sim/nocturnas.js)
+  ensureOcio(world);        // pubs, coctelerías y discotecas: porteros y sitios (ver sim/ocio.js)
 
   return world;
 }
@@ -128,6 +130,7 @@ export function addPlayer(world, id) {
     manta: null,      // puesto de manta montado: { spotId, t, sold }
     gig: null, delivery: null, gigStats: { fightWins: 0, raceWins: 0 }, gigBan: {},   // curros (sim/gigs.js)
     gang: null, gangRep: {},   // bandas de barrio (ver sim/gangs.js)
+    bolsa: {}, efx: { alc: 0, t: {} },   // lo que llevas para tomar y lo que te has tomado (ver sim/consumo.js)
   };
   world.players[id] = p;
   openDialog(p, NARRATOR,

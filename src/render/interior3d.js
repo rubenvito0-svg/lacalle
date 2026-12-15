@@ -10,6 +10,7 @@ import { hash } from "../util.js";
 import { ITEM_LOOK } from "../data/interiors.js";
 import { drawInteriorFloor } from "./interior2d.js";
 import { shade } from "./util.js";
+import { decorVenue } from "./ocio3d.js";
 
 const WALL_H = 2.6, FRONT_H = 0.3, WALL_T = 0.3;
 const GOODS = ["#d45a3a", "#e0c04a", "#5a9a4a", "#4a7ac9", "#e8e8e8", "#a05ac9", "#d48a3a"];
@@ -66,7 +67,9 @@ export function buildInterior3D(THREE, I, tools) {
   // La luz del local la pone el render (una sola luz fija en la escena, para no
   // recompilar materiales al entrar y salir): aquí solo se dice dónde y de qué tono.
   const light = { color: I.light, x: I.w / 2, y: WALL_H + 0.4, z: I.h / 2 + 0.5, range: Math.max(I.w, I.h) * 1.6 };
-  return { group, disposables, light };
+  // Pubs, coctelerías y discotecas: neón, pista, bola de espejos... (render/ocio3d.js)
+  const venue = I.venue ? decorVenue(THREE, I, { group, own, mat, canvasTexture }) : null;
+  return { group, disposables, light, tick: venue ? venue.tick : null };
 }
 
 function buildItem(THREE, group, it, box, mat, own, items = []) {

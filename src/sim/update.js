@@ -28,6 +28,8 @@ import { tickGangs, gangHeatMult } from "./gangs.js";
 import { tickSocial } from "./social.js";
 import { tickCharla } from "./charla.js";
 import { tickNocturnas } from "./nocturnas.js";
+import { tickOcio } from "./ocio.js";
+import { tickConsumo, moveMods, wobbleMove, heatDecayMult } from "./consumo.js";
 
 export const carRect = c => c.axis === "h"
   ? { x: c.x - 23, y: c.y - 11, w: 46, h: 22 }
@@ -68,8 +70,11 @@ function updatePlayer(world, cars, p, dt) {
   let { dx, dy } = p.move;
   if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
   if (dx || dy) { p.fx = dx; p.fy = dy; }
+  // Lo que te has tomado (sim/consumo.js): más rápido, más lento o haciendo eses
+  const mods = moveMods(world, p);
+  [dx, dy] = wobbleMove(world, p, dx, dy, mods.wobble);
 
-  const sp = PLAYER_SPEED * dt;
+  const sp = PLAYER_SPEED * mods.speed * dt;
   const nx = p.x + dx * sp;
   if (!blocked(world, cars, p, nx, p.y, p.x, p.y)) p.x = nx;
   const ny = p.y + dy * sp;
@@ -177,7 +182,8 @@ export function tick(world, dt) {
   for (const p of players) {
     p.playTime += dt;
     if (p.job) p.job.time += dt;
-    p.heat = Math.max(0, p.heat - HEAT_DECAY * gangHeatMult(p) * dt);
+    p.heat = Math.max(0, p.heat - HEAT_DECAY * gangHeatMult(p) * heatDecayMult(p) * dt);
+    tickConsumo(world, p, dt);   // alcohol, subidones y bajones (sim/consumo.js)
     if (p.cacheoCd > 0) p.cacheoCd -= dt;
     if (p.arrest) tickArrest(world, p, dt); // escena de la detención (sim/jail.js)
     else if (p.jail || p.area === JAIL_AREA) tickJail(world, p, dt);   // cumpliendo condena en el calabozo
@@ -217,6 +223,7 @@ export function tick(world, dt) {
   tickSocial(world, dt);    // ofertas entre jugadores (sim/social.js)
   tickCharla(world, dt);    // mensajes de ligues y cacheos sin contestar (sim/charla.js)
   tickNocturnas(world, dt); // trabajadoras de la noche y el chulo (sim/nocturnas.js)
+  tickOcio(world, dt);      // pubs y discotecas: horario, portero y gente bailando (sim/ocio.js)
 
   const cars = activeCars(world);
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);

@@ -106,6 +106,15 @@ export function drawInterior2D(g, I, time) {
   for (const it of I.items) {
     const L = ITEM_LOOK[it.t];
     if (!L || !L.glow) continue;
+    if (it.t === "pista") {   // pista de baile (data/ocio.js): baldosas que se encienden al ritmo
+      const beat = Math.floor(time * 2.1);
+      for (let j = 0; j < it.h; j++) for (let i = 0; i < it.w; i++) {
+        if ((i + j + beat) % 2) continue;
+        g.fillStyle = `hsla(${((i + j) * 35 + beat * 47) % 360},100%,55%,.55)`;
+        g.fillRect((it.x + i) * T + 2, (it.y + j) * T + 2, T - 4, T - 4);
+      }
+      continue;
+    }
     g.fillStyle = `rgba(255,255,255,${0.08 + k * 0.12})`;
     g.fillRect(it.x * T + 2, it.y * T + 2, it.w * T - 4, it.h * T - 4);
   }

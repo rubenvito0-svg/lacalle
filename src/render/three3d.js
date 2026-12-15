@@ -1490,7 +1490,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
        punch (pega), hurt (encaja), down (cae y se queda en el suelo), flee (huye)
      y la cara de e.say.mood: "angry" | "happy" | "scared" | "sad". */
   const ANIM_LEN = { punch: 0.4, hit: 0.45, fall: 0.6 };
-  const ACT_POSE = { greet: "wave", insult: "insult", fight: "guard", punch: "punch", hurt: "hit", down: "fall", scared: "scared" };
+  const ACT_POSE = { greet: "wave", insult: "insult", fight: "guard", punch: "punch", hurt: "hit", down: "fall", scared: "scared",
+    cheer: "cheer", dance: "dance", drink: "drink", eat: "drink", smoke: "smoke", vomit: "vomit" };   // ocio: sim/ocio.js y sim/consumo.js
   const actOf = (e, now) => e.act && e.act.type && (e.act.until == null || now < e.act.until) ? e.act : null;
   const MOOD_FACE = { angry: "angry", happy: "smile", scared: "surprised", sad: "sad", greet: "smile", insult: "angry", fight: "angry", help: "surprised" };
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -1554,7 +1555,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
         expr = "surprised";
       } else if (kind) {
         const len = ANIM_LEN[kind], once = kind === "punch" || kind === "hit" || kind === "fall";
-        expr = poseAction(U, kind, once ? Math.min(tt, len) : tt, len || 1) || expr;
+        U.seed = a.seed;   // para que no bailen todos igual
+        expr = poseAction(U, kind, once ? Math.min(tt, len) : tt + (kind === "dance" ? a.seed : 0), len || 1) || expr;
       }
     } else a.actType = null;
     // parpadeo cada pocos segundos
@@ -1616,6 +1618,38 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       legs[0].rotation.x = 0.15; legs[1].rotation.x = -0.1;
       body.position.x = Math.sin(t * 30) * 0.004;   // tiembla
       return "surprised";
+    }
+    // Ocio (sim/ocio.js, sim/consumo.js): bailar, beber o comer, fumar y vomitar
+    if (kind === "dance") {
+      const bpm = 2 * Math.PI * 2.1, beat = Math.sin(t * bpm);
+      const style = Math.floor(t / 4 + (U.seed || 0)) % 3;
+      body.position.y += Math.abs(beat) * 0.05;
+      body.rotation.y = Math.sin(t * bpm / 2) * 0.35;
+      legs[0].rotation.x = Math.max(0, beat) * 0.5; legs[1].rotation.x = Math.max(0, -beat) * 0.5;
+      if (style === 0) {        // brazos arriba
+        R.rotation.z = -2.5 + beat * 0.3; L.rotation.z = 2.5 - beat * 0.3; R.rotation.x = L.rotation.x = -0.2;
+      } else if (style === 1) { // puños al ritmo
+        R.rotation.x = -1.2 + beat * 0.5; L.rotation.x = -1.2 - beat * 0.5; R.rotation.z = 0.3; L.rotation.z = -0.3;
+      } else {                  // uno arriba, otro a la cadera
+        R.rotation.z = -2.7 + Math.sin(t * bpm) * 0.25; L.rotation.z = 0.7; L.rotation.x = 0.3;
+      }
+      head.rotation.x += Math.sin(t * bpm) * 0.12;
+      return "smile";
+    }
+    if (kind === "drink" || kind === "smoke") {   // la mano a la boca (y vuelta)
+      const up = Math.min(1, t / 0.35), down = kind === "drink" ? Math.max(0, (t - 1.3) / 0.4) : Math.max(0, (t - 1.9) / 0.4);
+      const k2 = up * (1 - Math.min(1, down));
+      R.rotation.x = lerp(R.rotation.x, -2.2, k2); R.rotation.z = lerp(R.rotation.z, 0.55, k2);
+      if (kind === "drink") head.rotation.x -= 0.35 * k2;
+      return kind === "smoke" && k2 > 0.9 ? "neutral" : "smile";
+    }
+    if (kind === "vomit") {     // doblado hacia delante, con arcadas
+      const s2 = Math.min(1, t / 0.3);
+      body.rotation.x += 0.7 * s2 + Math.max(0, Math.sin(t * 9)) * 0.12;
+      head.rotation.x += 0.4 * s2;
+      R.rotation.x = -0.6 * s2; L.rotation.x = -0.5 * s2; R.rotation.z = 0.2; L.rotation.z = -0.2;
+      legs[0].rotation.x = -0.2 * s2; legs[1].rotation.x = 0.2 * s2;
+      return "hurt";
     }
     if (kind === "fall" || kind === "down") {
       // cae de lado y se queda tumbado (de lado se lee mejor desde arriba que de espaldas)
@@ -2005,7 +2039,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
         roomLight.position.set(room.light.x, room.light.y, room.light.z);
         roomLight.distance = room.light.range;
         roomLight.intensity = 14;
-        hemi.intensity = HEMI_ROOM;
+        if (room.tick) room.tick(time, roomLight);   // pubs y discotecas: luces que se mueven (render/ocio3d.js)
+        hemi.intensity = I.venue && I.kind === "disco" ? HEMI_ROOM * 0.45 : HEMI_ROOM;
       } else {
         outside.visible = true;
         roomLight.intensity = 0;
