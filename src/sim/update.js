@@ -30,6 +30,7 @@ import { tickCharla } from "./charla.js";
 import { tickNocturnas } from "./nocturnas.js";
 import { tickOcio } from "./ocio.js";
 import { tickConsumo, moveMods, wobbleMove, heatDecayMult } from "./consumo.js";
+import { tickSecretas } from "./secretas.js";
 
 export const carRect = c => c.axis === "h"
   ? { x: c.x - 23, y: c.y - 11, w: 46, h: 22 }
@@ -224,6 +225,7 @@ export function tick(world, dt) {
   tickCharla(world, dt);    // mensajes de ligues y cacheos sin contestar (sim/charla.js)
   tickNocturnas(world, dt); // trabajadoras de la noche y el chulo (sim/nocturnas.js)
   tickOcio(world, dt);      // pubs y discotecas: horario, portero y gente bailando (sim/ocio.js)
+  tickSecretas(world, dt);  // misiones secretas: audífonos de José Enrique (sim/secretas.js)
 
   const cars = activeCars(world);
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);

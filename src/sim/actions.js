@@ -39,6 +39,7 @@ import { CHARLA_OPTIONS } from "./charla.js";
 import { NOCHE_OPTIONS } from "./nocturnas.js";
 import { OCIO_OPTIONS } from "./ocio.js";
 import { CONSUMO_OPTIONS, openConsumir } from "./consumo.js";
+import { SECRET_OPTIONS } from "./secretas.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
 export const LOOK_CHOICES = {
@@ -64,6 +65,7 @@ const OPTIONS = {
   ...NOCHE_OPTIONS,    // trabajadoras de la noche y el chulo (sim/nocturnas.js)
   ...OCIO_OPTIONS,     // bares, pubs, coctelerías y discotecas (sim/ocio.js)
   ...CONSUMO_OPTIONS,  // comer, beber y tomarse cosas (sim/consumo.js)
+  ...SECRET_OPTIONS,   // misiones secretas (sim/secretas.js)
 };
 
 export function dispatch(world, playerId, action) {
