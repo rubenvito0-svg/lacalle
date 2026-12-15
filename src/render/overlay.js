@@ -26,6 +26,7 @@ import { homeLabel, homeLabelColor } from "./homeSigns.js";
 import { createMapUI } from "./mapa/index.js";
 import { createHUD, DISPLAY, keycap } from "./hud.js";
 import { missionTarget } from "../sim/missions.js";
+import { secretTarget } from "../sim/secretas.js";
 import { DOORS } from "../data/interiorgen.js";
 import { hostileTo, isRival } from "../sim/gangs.js";
 import { GANGS } from "../data/gangs.js";
@@ -62,7 +63,7 @@ export function dealsSummary(world, p) {
 }
 
 // Sin encargo, guía hacia el objetivo de la misión de introducción (sim/missions.js)
-export const jobTarget = (world, p) => { const id = jobTargetId(p); return id ? npcById(world, id) || entityById(world, id) : deliveryTarget(p) || missionTarget(world, p); };
+export const jobTarget = (world, p) => { const id = jobTargetId(p); return id ? npcById(world, id) || entityById(world, id) : deliveryTarget(p) || missionTarget(world, p) || secretTarget(world, p); };
 // Un reparto en marcha (sim/gigs.js) guía hacia la puerta de destino
 const deliveryTarget = p => p.delivery ? DOORS[p.delivery.bid] || null : null;
 

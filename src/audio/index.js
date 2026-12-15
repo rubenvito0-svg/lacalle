@@ -145,6 +145,21 @@ export function createSonido(stage) {
     }
   }
 
+  // El navegador no deja sonar nada hasta que la persona toca algo. Si la partida arranca sola
+  // (p. ej. al recargar tras una actualización de la web), el audio se queda dormido: lo
+  // despertamos con el primer clic o tecla.
+  function despertar() {
+    if (!m || m.ctx.state === "running") return;
+    const go = () => {
+      if (!running || !m) return;
+      m.resume(1.5);
+      if (m.ctx.state === "running") quitar();
+      else m.ctx.resume().then(() => { if (m.ctx.state === "running") quitar(); }).catch(() => {});
+    };
+    const quitar = () => { for (const ev of ["pointerdown", "keydown", "touchstart"]) window.removeEventListener(ev, go, true); };
+    for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, go, true);
+  }
+
   return {
     get muted() { return m ? m.muted : localStorage.getItem("lacalle.sonido") === "no"; },
     // Para el menú de pausa (menu/pause.js)
@@ -163,6 +178,7 @@ export function createSonido(stage) {
         if (!m) { m = createMotor(); amb = createAmbiente(m); persec = createPersecucion(m); }
         m.resume(2.5);
         running = true;
+        despertar();
       } catch (err) { console.warn("Sin sonido:", err); }
     },
     stop() { running = false; if (m) m.suspend(); },

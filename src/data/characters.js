@@ -25,6 +25,8 @@ const CORE_NPCS = [
   { id: "sento",  name: "Sento",          place: "el carreró",                tx: 7,  ty: 17, color: "#9a7ab8" },
   // La mentora de las misiones de introducción (data/missions.js), en su silla junto a donde empiezas
   { id: "reme",   name: "Iaia Reme",      place: "su silla de la plaza",      tx: 9,  ty: 7,  color: "#e8b4d8" },
+  // Misión secreta (data/secretas.js): no sale en el mapa hasta que hablas con él
+  { id: "joseenrique", name: "José Enrique", place: "la plaza, con las palomas", tx: 26, ty: 6, color: "#b8a27a" },
   { id: "amparo", name: "Amparo",         place: "la joyería",                tx: 19, ty: 15, color: "#b04a6a", home: { bid: coreBuilding("Joyería Amparo") } },
 ].map(d => ({ ...d, tx: d.tx + CORE.x, ty: d.ty + CORE.y }));
 
@@ -168,6 +170,7 @@ export const PLACE = { freeNear, shopIn, zoneSpot, alleyIn };
 export const LINES = {
   lola:   ["Aquí se entera una de todo, entre el periódico y la lotería."],
   reme:   ["Xe, nano, ¿qué te cuentas?"],   // la Reme habla por sim/missions.js
+  joseenrique: ["¿¿EHHH??"],                 // José Enrique habla por sim/secretas.js
   ramon:  ["En esta esquina llevo cuarenta años. He visto pasar de todo."],
   pepe:   ["Cortado y una barreja, ¿no? Ah, que no tomas nada. Pues no ocupes mesa.",
            "Si ves a Kiko dile que me debe dos cañas y un bocata."],
