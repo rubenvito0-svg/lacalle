@@ -25,6 +25,7 @@ import { roundRect, wrapText } from "./util.js";
 import { homeLabel, homeLabelColor } from "./homeSigns.js";
 import { createMapUI } from "./mapa/index.js";
 import { createHUD, DISPLAY, keycap } from "./hud.js";
+import { drawColocon } from "./colocon.js";
 import { missionTarget } from "../sim/missions.js";
 import { secretTarget } from "../sim/secretas.js";
 import { DOORS } from "../data/interiorgen.js";
@@ -277,6 +278,7 @@ export function createOverlay(canvas) {
       if (p.arrest) { /* escena de la detención: sin mapa */ }
       else if (map.open) map.drawFull(world, p, target, area);
       else map.drawMini(world, p, target);
+      if (!map.open && !p.arrest) drawColocon(ctx, canvas, p, lastDt, { dialogUp: !!p.dialog });   // bolsa y efectos (render/colocon.js)
       hud.draw(world, p, lastDt, { mapOpen: map.open, miniBottom: HUD_H + 240 });   // HUD, misión, avisos y diálogo
     },
     toggleMap() { map.toggle(); },

@@ -10,6 +10,7 @@
    ===================================================================== */
 import { createWorld } from "../sim/world.js";
 import { hitsArea } from "../sim/areas.js";
+import { moveMods, wobbleMove } from "../sim/consumo.js";
 import { PLAYER_SPEED, PH } from "../config.js";
 
 const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stashPoints", "homePoints"];
@@ -82,7 +83,9 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     let { dx, dy } = moveVec;
     if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
     if (dx || dy) { me.fx = dx; me.fy = dy; }
-    const sp = PLAYER_SPEED * dt;
+    const mods = moveMods(world, me);   // lo que te has tomado (sim/consumo.js)
+    [dx, dy] = wobbleMove(world, me, dx, dy, mods.wobble);
+    const sp = PLAYER_SPEED * mods.speed * dt;
     if (!hitsArea(me.area, me.x + dx * sp, me.y, PH)) me.x += dx * sp;
     if (!hitsArea(me.area, me.x, me.y + dy * sp, PH)) me.y += dy * sp;
     // Aplica parte de la corrección
@@ -116,6 +119,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
       world.cops = s.cops.map(o => { const k = old.get(o.id) || {}; apply(k, o); return k; });
     }
     if (s.graffiti) world.graffiti = s.graffiti;
+    if (s.ocio) world.ocio = s.ocio;   // gramolas de los pubs (sim/ocio.js)
     for (const col in s.ents) {
       for (const o of s.ents[col]) {
         let e = index[col].get(o.id);

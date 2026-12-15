@@ -36,6 +36,7 @@ const SHOP = {
   fruteria: ["#5a9a3a", "f", "Fruteria"], carnisseria: ["#a03a3a", "C", "Carnisseria"], taller: ["#5a5a5a", "wrench", "Taller"],
   almacen: ["#7a6a55", "N", "Nave"], mercat: ["#7a2e2e", "M", "Mercat"], esglesia: ["#6a5a4a", "church", "Església"],
   compro: ["#b08a1f", "€", "Compro Oro"], joyeria: ["#6a2c3a", "gem", "Joyería"],
+  pub: ["#8a2a1a", "♪", "Pub"], cocteleria: ["#1a5a8a", "Y", "Coctelería"], disco: ["#a0206a", "♫", "Discoteca"],
 };
 // Se pueden mangar (ver SHOPLIFT en data/economy.js)
 const MANGABLE = new Set(["estanc", "super", "bazar", "locutorio", "farmacia", "perruqueria", "tienda", "oficina", "apuestas"]);

@@ -14,6 +14,7 @@ import { hash } from "../util.js";
 import { BUILDINGS, ZONES, ZONE_GRID } from "./map.js";
 import { ITEM_LOOK, interiorSize, templateFor, decorFor } from "./interiors.js";
 import { HOME_LOOKS, HOME_TEMPLATES, TIERS, isHomeBid, listingByHomeBid } from "./properties.js";
+import { OCIO_LIGHT } from "./ocio.js";
 import { JAIL_BID, JAIL_LOOKS, JAIL_TEMPLATE, JAIL_SIZE, JAIL_FLOOR, JAIL_WALL, JAIL_LIGHT, JAIL_SPAWN } from "./jail.js";
 
 Object.assign(ITEM_LOOK, HOME_LOOKS);   // muebles de las casas que se compran (ver data/properties.js)
@@ -25,10 +26,10 @@ export const bidOf = area => (area && area !== STREET ? Number(area.slice(1)) : 
 
 // Rol de quien atiende según el local (si no vive allí un personaje con nombre)
 const KEEPER_ROLE = {
-  bar: "camarero", taller: "mecanicoIn", almacen: "operario", finca: null, mercat: null, esglesia: null,
+  bar: "camarero", pub: "camarero", cocteleria: "coctelero", disco: "camarero", taller: "mecanicoIn", almacen: "operario", finca: null, mercat: null, esglesia: null,
 };
 // Luz del local en 3D: cálida en bares y portales, fría en súper y farmacias, de neón en las apuestas
-const LIGHT = { bar: "#ffd6a0", apuestas: "#b0a8ff", super: "#f4f8ff", farmacia: "#f0fff4", finca: "#ffe6b8", esglesia: "#ffe0b0" };
+const LIGHT = { ...OCIO_LIGHT, bar: "#ffd6a0", apuestas: "#b0a8ff", super: "#f4f8ff", farmacia: "#f0fff4", finca: "#ffe6b8", esglesia: "#ffe0b0" };
 
 // Casilla de acera delante de la puerta de un edificio, y punto de la puerta en la fachada
 export function doorFront(b) {
@@ -85,6 +86,7 @@ export function getInterior(bid) {
     light: LIGHT[b.kind] || "#fff2dc",
     name: b.name || `Portal, ${streetName(b)}`,
     district: b.district,
+    venue: b.venue || null,   // pub, coctelería o discoteca (data/ocio.js)
     exit: { id: `exit-${bid}`, kind: "exit", area, bid, x: (door[0] + 0.5) * T, y: (h - 1) * T - 2, name: "Salir a la calle" },
   };
   cache.set(bid, interior);

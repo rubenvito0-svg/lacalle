@@ -212,7 +212,7 @@ export function createAmbiente(m) {
       charla = S.gente * an * 0.55 + bares + terraza * (S.noche ? 0.4 : 1) + mercado;
     } else {
       const k = S.interior && S.interior.kind;
-      charla = k === "hogar" ? 0 : S.gente * (k === "bar" ? 1.6 : k === "mercat" ? 2 : 0.7);
+      charla = k === "hogar" ? 0 : S.gente * (k === "bar" || k === "pub" || k === "cocteleria" ? 1.6 : k === "disco" ? 1.1 : k === "mercat" ? 2 : 0.7);
     }
     charla = clamp(charla, 0, 9);
     vocesActivas = Math.round(clamp(charla * 0.9, 0, VOCES.length));

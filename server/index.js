@@ -32,6 +32,7 @@ import { buildSnapshot } from "./snapshot.js";
 import { register, login, me, checkToken, getAccount, savePlayer } from "./accounts.js";
 import { isAdmin, bannedFor, adminCommand } from "./admin.js";
 import { playerZone } from "../src/sim/player.js";
+import { moveMods } from "../src/sim/consumo.js";
 import { GANGS } from "../src/data/gangs.js";
 
 const PORT = Number(process.env.PORT) || 8080;
@@ -303,7 +304,8 @@ function movePlayer(sess, m) {
   const now = performance.now();
   const dtReal = Math.min(1, (now - (sess.lastPos || now)) / 1000);
   sess.lastPos = now;
-  sess.budget = Math.min(PLAYER_SPEED * 0.75, (sess.budget ?? PLAYER_SPEED * 0.5) + PLAYER_SPEED * 1.2 * dtReal);
+  const sp = PLAYER_SPEED * Math.max(1, p ? moveMods(world, p).speed : 1);   // café, coca... (sim/consumo.js)
+  sess.budget = Math.min(sp * 0.75, (sess.budget ?? sp * 0.5) + sp * 1.2 * dtReal);
   if (!p || p.status !== "playing" || p.dialog) return;
   if (m.area !== p.area) return;                       // aún no se ha enterado de que ha cruzado una puerta
   let x = Number(m.x), y = Number(m.y);

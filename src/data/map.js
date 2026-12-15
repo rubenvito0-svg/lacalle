@@ -7,6 +7,7 @@
 import { T } from "../config.js";
 import { MAP } from "./mapgen.js";
 import { CORE } from "./district.js";
+import { assignVenues } from "./ocio.js";
 
 export { ROAD, WALK, BUILD, PLAZA, TREE, WATER, PROP, DIRT, GRASS, MEDIAN, SOLID } from "./mapgen.js";
 export { CORE } from "./district.js";
@@ -30,6 +31,8 @@ export const LOCAL_DEFS = MAP.locals;        // gente "parada" en la calle (banc
 export const ZONES = MAP.zones;
 export const ZONE_GRID = MAP.zoneGrid;
 export const DISTRICTS = MAP.districts;
+// Pubs, coctelerías y discotecas (data/ocio.js): algunos bares y una nave cambian de tipo y de rótulo
+export const VENUE_BIDS = assignVenues(MAP.buildings, MAP.districts);
 export const DISTRICT_GRID = MAP.districtGrid;
 export const DEFAULT_ZONE = { name: "El barri", vis: "media", district: "" };
 

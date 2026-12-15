@@ -19,7 +19,7 @@ Al usar módulos JavaScript ya no funciona abriendo `index.html` con doble clic.
 Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir opciones,
 **M** para el mapa completo del barrio, **V** para cambiar entre vista 3D (por defecto) y 2D,
 **T** para tratar con otro jugador, **Enter** para chatear,
-R para reiniciar, **N** para silenciar el sonido y **− / +** para el volumen.
+**C** para tomarte algo de la bolsa o la mochila, R para reiniciar, **N** para silenciar el sonido y **− / +** para el volumen.
 
 El barrio mide 160 × 120 casillas. El trazado (calles, avenidas, plazas, mercado, jardín,
 solares y el núcleo original) está escrito a mano en `src/data/district.js`; las manzanas
@@ -361,6 +361,53 @@ Datos en `src/data/nocturnas.js`, lógica en `src/sim/nocturnas.js`.
 - **Aviso +18** (`src/menu/aviso18.js`): la primera vez, antes del menú principal, hay que confirmar la mayoría de edad
   (se recuerda en `localStorage`). En el menú queda una etiqueta "+18".
 
+## Bares, pubs y discotecas
+
+Datos en `src/data/ocio.js`, lógica en `src/sim/ocio.js` (locales) y `src/sim/consumo.js` (tomar cosas).
+
+Algunos bares del mapa (y una nave del Port) pasan a ser locales de ocio, cada uno con su interior, su horario,
+su rótulo de neón y su música (`assignVenues`, que llama `data/map.js`; se eligen sin azar, los más alejados del
+centro de cada barrio para no pisar los bares de los contactos y curros):
+
+| Local | Barrio | Tipo | Música | Horario |
+|---|---|---|---|---|
+| Pub La Gramola | Ciutat Vella | pub (billar, diana, gramola) | rock | 19:00-3:30 |
+| Cocteleria Blau | L'Eixample | coctelería (piano) | lounge | 18:00-3:00 |
+| Pub El Rogle | La Sèquia | pub | rumba | 19:00-3:30 |
+| Sala Sabrosura | Sant Vicent | discoteca | dembow | 23:30-6:30 |
+| Sala Neó | Barri del Teatre | discoteca | techno | 23:30-6:30 |
+| Pub El Camerino | Barri del Teatre | pub | rock | 19:00-3:30 |
+| La Nau | El Port (nave) | discoteca | bakalao | 23:30-6:30 |
+
+- **Horario**: cerrados no se puede entrar (persiana bajada); al cerrar te sacan a la calle. Los bares de siempre no cierran.
+- **Discotecas**: portero en la puerta (solo cuando abre). Entrada de 12 € con copa incluida; gratis con reputación 10 o
+  con colores de banda. Ciego, fichado o con mucho calor, no entras.
+- **La barra** (camareros de bares, pubs, coctelerías y discos): "Pedir algo…" (lo de la carta del local para tomártelo
+  allí; cada bar tiene la suya: el Kebab, dürüm; la Orxateria, horchata con fartons; la Cafeteria, esmorzaret),
+  "Algo para llevar…" (a la **bolsa**) e "Invitar a una ronda" (la gente lo celebra; +1 de reputación la primera de la
+  noche en cada sitio). Si vas ciego, a veces no te sirven.
+- **Dentro**: la pista (bailar; con pastillas cuenta doble; a la cuarta, +1 de reputación por noche; ciego, te caes),
+  billar (5 o 15 €) y diana (3 €) contra un parroquiano (borracho fallas más), la gramola (1 €: cambia la canción del
+  local para todos, `world.ocio.song`) y el piano de la coctelería (a veces cae propina). La gente baila (act `dance`)
+  y la clientela de los locales compra género (`OCIO_DEMAND`: en las discos se piden pastillas).
+- **Tecla C: tomarse algo** (`{ type: "consume" }`): lo de la bolsa (8 huecos, aparte de la mochila), abrir un cartón
+  de tabaco de la mochila (10 cigarros: calman) y las sustancias de la mochila (maría, hachís, pastillas, coca).
+- **Efectos** (`p.efx = { alc, t }`): el alcohol pasa por contentillo, pedo (andas haciendo eses) y ciego (más lento,
+  vomitonas); a partir de 110 te desmayas (fundido a negro, te sacan del local y alguien te aligera la cartera). Café y
+  energéticas: más rápido. Porros: más lento pero el calor baja antes. Coca y pastillas: subidón y luego **bajón**;
+  mezclar con mucho alcohol puede acabar en un chungo. Comer cura golpes y baja el alcohol, el agua también.
+  Tomarte algo de la mochila delante de la patrulla sube el calor, y muy pedo por la calle das el cante.
+- **En pantalla** (`render/colocon.js`): panel "BOLSA" junto a la mochila con los efectos y su tiempo, vista 3D borrosa
+  y balanceándose con el alcohol, colores que respiran con el subidón, gris con el bajón.
+- **3D** (`render/ocio3d.js`): rótulo de neón, pista de baldosas que se encienden al ritmo, bola de espejos, láseres y
+  luz de colores que late en las discotecas; lámpara de billar en los pubs; velitas en la coctelería. Nuevas poses:
+  bailar, beber, fumar y vomitar (`three3d.js`).
+- **Música** (`audio/locales.js`, toda hecha con código): techno, bakalao, dembow, rock, rumba y lounge. Dentro suena a
+  tope; desde la calle, cerca de la puerta de un local abierto, se oye el bombo ahogado. En los bares, la radio bajita.
+- **Online**: todo vive en el jugador (`bolsa`, `efx`, `ocio`) y en `world.ocio` (gramolas, viaja en la instantánea).
+  El movimiento con eses y la velocidad también se predicen en el navegador (`net/client.js`) y el servidor acepta la
+  velocidad extra del café o la coca.
+
 ## Interfaz ("neón de barrio")
 
 La interfaz de partida sigue el estilo del menú de inicio: Bungee con degradado naranja-rosa, firmas en
@@ -400,6 +447,7 @@ src/
     map.js           punto de acceso único a los datos del mapa
     scenes.js        ambientación de los sitios de trapicheo (decoración y gente)
     properties.js    casas en venta: categorías, precios, interiores y escondites
+    ocio.js          pubs, coctelerías y discotecas: locales, carta, interiores y efectos
   sim/               la lógica del juego (sin dibujo, sin teclado)
     world.js         crea el estado "world" (todo serializable a JSON)
     actions.js       dispatch(world, playerId, acción): única entrada desde fuera
@@ -418,6 +466,8 @@ src/
     properties.js    casas: comprar, entrar, dormir, alquilar a inquilinos y vender
     gangs.js         bandas de barrio: reputación, encargos, pertenencia y territorio
     nocturnas.js     trabajadoras de la noche: charla, el rato (fuera de cámara), recados y el chulo
+    ocio.js          bares, pubs y discotecas: horario, portero, barra, pista, billar y gramola
+    consumo.js       comer, beber y tomarse cosas: bolsa, alcohol, subidones y bajones
     random.js        azar con semilla guardada en world.rng
     clock.js         hora del día, luz del sol y número de día (a partir de world.time)
   render/            dibuja el mundo; solo lee "world"

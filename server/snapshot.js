@@ -98,7 +98,7 @@ export function buildSnapshot(world, pid, cache) {
   const hadCops = cache.get("cops");
   cache.set("cops", copsNear.length > 0);
   const g = cache.get("g") || {}; cache.set("g", g);
-  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {}, hustleSpots: world.hustleSpots || [], graffiti: world.graffiti || {} }, g) || {};
+  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {}, hustleSpots: world.hustleSpots || [], graffiti: world.graffiti || {}, ocio: world.ocio || null }, g) || {};   // ocio: canción de cada gramola (sim/ocio.js)
 
   const copsOut = copsNear.length || hadCops ? { cops: copsNear } : {};
   return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob, ...copsOut };
