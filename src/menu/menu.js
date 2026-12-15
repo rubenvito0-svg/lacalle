@@ -16,6 +16,7 @@ import { savedSummary, ago } from "./save.js";
 import { MENU_CSS } from "./styles.js";
 import { LOOK_CHOICES } from "../sim/actions.js";
 import { adultOk, showAviso18, addAdultTag } from "./aviso18.js";
+import { addNovedades } from "./novedades.js";
 
 const GHOST = "menu-cam";          // "jugador" invisible que hace de cámara
 const SHOT_S = 9;                  // segundos por plano
@@ -131,6 +132,7 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     <div class="lc-fade"></div>`;
   stage.appendChild(root);
   addAdultTag(root);   // etiqueta "+18" (menu/aviso18.js)
+  const news = addNovedades(root);   // tablón de novedades a la izquierda (menu/novedades.js, datos en data/novedades.js)
   const $ = s => root.querySelector(s);
   const fade = $(".lc-fade"), nav = $(".lc-nav"), create = $(".lc-create"), help = $(".lc-help"), muteBtn = $(".lc-mute");
 
@@ -375,6 +377,7 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
       return;
     }
     buildNav();
+    news.refresh();
     setStep("main");
     root.focus();
   }
