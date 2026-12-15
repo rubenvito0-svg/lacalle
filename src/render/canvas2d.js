@@ -148,7 +148,7 @@ export function createRenderer2D(canvas, overlay) {
 
   // Personajes de una zona ordenados por Y (los de abajo tapan a los de arriba)
   function drawPeople(world, p, area) {
-    const here = e => (e.area || STREET) === area && inView(e);
+    const here = e => (e.area || STREET) === area && !e.off && inView(e);   // off: sim/nocturnas.js
     const people = [
       ...world.npcs.filter(n => n.present && here(n)),
       ...world.locals.filter(here),

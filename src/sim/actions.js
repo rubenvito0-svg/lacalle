@@ -35,6 +35,7 @@ import { GANG_OPTIONS } from "./gangs.js";
 import { MISSION_OPTIONS, missionBefore, missionAfterChoose, missionEvent } from "./missions.js";
 import { SOCIAL_OPTIONS, openSocial, chat } from "./social.js";
 import { CHARLA_OPTIONS } from "./charla.js";
+import { NOCHE_OPTIONS } from "./nocturnas.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
 export const LOOK_CHOICES = {
@@ -57,6 +58,7 @@ const OPTIONS = {
   ...GANG_OPTIONS,
   ...SOCIAL_OPTIONS,   // entre jugadores (sim/social.js)
   ...CHARLA_OPTIONS,   // charlar con la gente y sobornos (sim/charla.js)
+  ...NOCHE_OPTIONS,    // trabajadoras de la noche y el chulo (sim/nocturnas.js)
 };
 
 export function dispatch(world, playerId, action) {

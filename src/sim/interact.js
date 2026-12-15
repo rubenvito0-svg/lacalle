@@ -15,6 +15,7 @@ import { policeSees, startCacheo } from "./police.js";
 import { talkHome } from "./properties.js";
 import { jailInteract } from "./jail.js";
 import { missionInteract } from "./missions.js";
+import { talkNocturna, talkChulo } from "./nocturnas.js";
 import { talkGangLeader, talkGangMember, talkGangSpot, gangJobIntercept } from "./gangs.js";
 
 export function interact(world, p, n) {
@@ -27,6 +28,8 @@ export function interact(world, p, n) {
   if (n.kind === "spot") return interactSpot(world, p, n);
   if (n.kind === "walker") return talkWalker(world, p, n);
   if (n.kind === "gspot") return talkGangSpot(world, p, n);                      // bandas (sim/gangs.js)
+  if (n.kind === "local" && n.role === "nocturna") return talkNocturna(world, p, n);   // sim/nocturnas.js
+  if (n.kind === "local" && n.role === "chulo") return talkChulo(world, p, n);
   if (n.kind === "local" && n.gang) return talkGangMember(world, p, n);
   if (n.kind === "local") return talkLocal(world, p, n);
   if (n.kind === "hspot") return talkHustleSpot(world, p, n);

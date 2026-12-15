@@ -88,7 +88,7 @@ function candidates(world) {
   const nearSome = e => players.some(p => Math.abs(p.x - e.x) < R && Math.abs(p.y - e.y) < R);
   const out = [];
   for (const w of world.walkers) if (!(w.meetCd > 0) && !busy(world, w) && !(w.robbedCd > 0) && nearSome(w)) out.push(w);
-  for (const l of world.locals) if ((l.area || STREET) === STREET && !(l.meetCd > 0) && !busy(world, l) && nearSome(l)) out.push(l);
+  for (const l of world.locals) if (!l.off && (l.area || STREET) === STREET && !(l.meetCd > 0) && !busy(world, l) && nearSome(l)) out.push(l);
   return out;
 }
 
@@ -156,7 +156,7 @@ function startFight(world, a, aPlayer, b, bPlayer, delay = 0, byPlayer = false) 
   // La gente de alrededor se entera
   let shouted = 0;
   for (const l of world.locals) {
-    if (shouted >= 2 || l === a || l === b || !sameArea(l, a) || dist(l, a) > 140 || busy(world, l)) continue;
+    if (shouted >= 2 || l.off || l === a || l === b || !sameArea(l, a) || dist(l, a) > 140 || busy(world, l)) continue;
     setSay(world, l, pick(world, CROWD_LINES), "help", delay + rand(world, 0.5, 2));
     shouted++;
   }
@@ -278,7 +278,7 @@ function punchTarget(world, p) {
     if (s < bestS) { bestS = s; best = e; }
   };
   for (const n of world.npcs) if (n.present) consider(n);
-  for (const l of world.locals) consider(l);
+  for (const l of world.locals) if (!l.off) consider(l);
   if (!isInside(p)) for (const w of world.walkers) consider(w);
   // En online también se puede pegar a otros jugadores (sim/social.js para lo demás)
   if (world.online) for (const q of Object.values(world.players)) if (q !== p && q.status === "playing" && !q.invisible) consider(q);

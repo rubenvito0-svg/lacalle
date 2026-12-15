@@ -334,6 +334,33 @@ sala común y zona de guardia separadas por rejas.
   `world.time`), así que aguanta reinicios. En online va con el jugador y se guarda en la cuenta; el catre viaja en
   `hustleSpots` y los presos y guardias como `locals`. `wanted` ya no se guarda en la cuenta (`TRANSIENT`).
 
+## Trabajadoras de la noche
+
+De 21:30 a 5:30 salen a la calle cinco mujeres adultas (todas pasan de los 25), cada una con su vida y su guasa.
+Datos en `src/data/nocturnas.js`, lógica en `src/sim/nocturnas.js`.
+
+| Quién | Dónde | Cómo es |
+|---|---|---|
+| La Yoli | Avinguda del Port (Teatre) | la veterana, ex-peluquera; si alguna tiene un problema, habla con ella |
+| Desirée | Avinguda del Túria (Teatre) | canaria, ahorra para abrir su academia de baile |
+| Valentina | Avinguda dels Tarongers (El Port) | estudia Enfermería; lo ve todo (chivatazos de la Local) |
+| Nadia | Avinguda del Port (Solar de les Fonts) | rumana y más valencianista que nadie |
+| Lady Brenda | Carrer de la Palla (Teatre) | ex-cupletista gaditana, «la Madrina» |
+
+- **Charlar**: cada charla (una cada 45 s) sube su confianza (`p.noche.like`). Con 6 te hace precio (−25 %) y te cuenta
+  rumores (`makeRumor` de `sim/charla.js`). Regatear la mosquea.
+- **Pasar un rato** (60 € aprox.): todo **fuera de cámara**. El diálogo lleva `fx: "fundido"` y `render/fundido.js` pone
+  la pantalla a negro con "UN RATO DESPUÉS..." y un texto con guasa. Efectos: el calor se queda en un 40 % y se curan los
+  golpes. Si la patrulla te ve contratar, multa de 100 € al cliente (ordenanza), sube el calor y a ella no le hace gracia.
+- **Tabaco**: si llevas, te lo pagan bien y les caes mejor.
+- **El Richi (el chulo)**: algunas noches (65 %) se planta junto a una de ellas y le da la lata. Puedes asustarle (reputación
+  10 o colores de banda), pagarle 60 € para que se largue o partirle la cara (pelea de `sim/brawl.js`; también vale con
+  Espacio). Si le tumbas, +1 reputación y todas te tienen más confianza.
+- **De día** siguen en `world.locals` con `off: true` (ni se dibujan ni se puede hablar con ellas). Así el cambio viaja en
+  online como un campo más. Las partidas guardadas de antes las reciben solas (`ensureNocturnas`).
+- **Aviso +18** (`src/menu/aviso18.js`): la primera vez, antes del menú principal, hay que confirmar la mayoría de edad
+  (se recuerda en `localStorage`). En el menú queda una etiqueta "+18".
+
 ## Interfaz ("neón de barrio")
 
 La interfaz de partida sigue el estilo del menú de inicio: Bungee con degradado naranja-rosa, firmas en
@@ -390,6 +417,7 @@ src/
     stashes.js       escondites: acceso, alijo, sospecha, alquiler
     properties.js    casas: comprar, entrar, dormir, alquilar a inquilinos y vender
     gangs.js         bandas de barrio: reputación, encargos, pertenencia y territorio
+    nocturnas.js     trabajadoras de la noche: charla, el rato (fuera de cámara), recados y el chulo
     random.js        azar con semilla guardada en world.rng
     clock.js         hora del día, luz del sol y número de día (a partir de world.time)
   render/            dibuja el mundo; solo lee "world"
