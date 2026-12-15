@@ -14,13 +14,13 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
-  { id: "barrios", fecha: "2026-12-15", pronto: true,
+  { id: "barrios", fecha: "2026-12-15",
     titulo: "Cada barrio con su rollo",
     texto: "Árboles, farolas, suelo, luz y sonido propios en cada barrio. Ya sabrás dónde estás sin mirar el mapa." },
-  { id: "bares", fecha: "2026-12-15", pronto: true,
+  { id: "bares", fecha: "2026-12-15",
     titulo: "Bares, pubs y discotecas",
     texto: "Cada local con su música. Y se puede pedir: bebidas, comida y cosas que tu madre no aprobaría." },
-  { id: "interiores", fecha: "2026-12-15", pronto: true,
+  { id: "interiores", fecha: "2026-12-15",
     titulo: "Interiores con más nivel",
     texto: "Paredes, muebles y luces de verdad. Se acabaron las cajas de zapatos." },
   { id: "mobiliario", fecha: "2026-12-15",
