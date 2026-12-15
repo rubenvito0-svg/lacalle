@@ -1230,6 +1230,20 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     return r;
   }
 
+  // Dentro de un local, las luces de las farolas (que en la calle no se usan de día y aquí
+  // sobran) se cuelgan de sus lámparas; el sol entra más flojo, como por la puerta y ventanas.
+  function lightRoom(room) {
+    sun.intensity *= 0.55;
+    LAMP_LIGHTS.forEach((L, i) => {
+      const l = room.lamps && room.lamps[i];
+      if (!l) { L.intensity = 0; return; }
+      L.color.set(l.color);
+      L.position.set(l.x, l.y, l.z);
+      L.distance = l.range;
+      L.intensity = l.power;
+    });
+  }
+
   /* ---------- Personajes ---------- */
   // Cuerpo articulado: piernas y brazos cuelgan de un pivote (cadera y hombro) y la
   // cabeza va en su propio grupo, para poder animarlos. El frente es +z.
@@ -2004,7 +2018,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
         roomLight.color.set(room.light.color);
         roomLight.position.set(room.light.x, room.light.y, room.light.z);
         roomLight.distance = room.light.range;
-        roomLight.intensity = 14;
+        roomLight.intensity = 10;
         hemi.intensity = HEMI_ROOM;
       } else {
         outside.visible = true;
@@ -2018,6 +2032,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
         updateBuildingFade(p, dt);
       }
       applyDayNight(world, !!I);
+      if (I) lightRoom(interiorFor(I));
       syncWorld(world, p, area);
       renderer.render(scene, camera);
       overlay.clear();
