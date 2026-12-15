@@ -27,6 +27,7 @@ import { CHASE } from "../sim/persecucion.js";
 import { streetPos } from "../sim/areas.js";
 import { VIS } from "../data/map.js";
 import { missionObjective } from "../sim/missions.js";
+import { secretObjective } from "../sim/secretas.js";
 import { wrapText } from "./util.js";
 import { drawDetencion } from "./detencion.js";
 import { drawFundido } from "./fundido.js";
@@ -370,6 +371,8 @@ export function createHUD(canvas) {
     const m = missionObjective(world, p);   // misión de la historia (sim/missions.js)
     if (m) out.push({ key: `m:${m.n}:${m.step}`, icon: "★", color: NEON.amber, title: `MISIÓN ${m.n}/${m.total} · ${m.title.toUpperCase()}`,
       text: m.text, sub: m.hint || "", dots: m.steps > 1 ? [m.step, m.steps] : null, wrap: true });
+    const sm = secretObjective(world, p);   // misión secreta (sim/secretas.js)
+    if (sm) out.push({ key: `s:${sm.text}`, icon: "✦", color: "#ff9ad5", title: `SECRETA · ${sm.title.toUpperCase()}`, text: sm.text, sub: sm.hint, wrap: true });
     if (p.job) {
       const left = Math.ceil(p.job.limit - p.job.time);
       out.push({ key: "job:" + p.job.steps[p.job.step].text, icon: "▶", color: NEON.gold, title: "ENCARGO",

@@ -31,7 +31,7 @@ import { fightOf, gangAttack, scareOff, isDown } from "./brawl.js";
 import { advanceJob } from "./jobs.js";
 
 const GANGS_VERSION = 1;
-const NOT_TARGETS = new Set(["reme", "lola", "ramon"]);
+const NOT_TARGETS = new Set(["reme", "lola", "ramon", "joseenrique"]);
 
 /* ---------- Consultas ---------- */
 export const gangDef = id => GANGS[id] || null;
