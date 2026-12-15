@@ -29,6 +29,7 @@ import { VIS } from "../data/map.js";
 import { missionObjective } from "../sim/missions.js";
 import { wrapText } from "./util.js";
 import { drawDetencion } from "./detencion.js";
+import { drawFundido } from "./fundido.js";
 
 export const DISPLAY = `"Bungee", "Impact", "Arial Black", sans-serif`;
 export const TAG = `"Permanent Marker", "Segoe Script", cursive`;
@@ -809,6 +810,7 @@ export function createHUD(canvas) {
         drawChase(world, p);
       }
       drawToasts(dt, mapOpen ? 16 : miniBottom);
+      drawFundido(ctx, canvas.width, canvas.height, p, dt);   // "Un rato después..." (render/fundido.js)
       drawDialog(p, dt);
     },
     optionAt(sx, sy) { return optRects.findIndex(o => sx >= o.x && sx <= o.x + o.w && sy >= o.y && sy <= o.y + o.h); },

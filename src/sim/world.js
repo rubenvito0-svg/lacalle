@@ -24,6 +24,7 @@ import { openDialog } from "./dialog.js";
 import { ensureHomes } from "./properties.js";
 import { startMissions } from "./missions.js";
 import { ensureGangs } from "./gangs.js";
+import { ensureNocturnas } from "./nocturnas.js";
 
 export function createWorld(seed = Date.now()) {
   const world = {
@@ -103,6 +104,7 @@ export function createWorld(seed = Date.now()) {
   }
   ensureHomes(world);   // casas en venta, sus camas y sus escondites (ver sim/properties.js)
   ensureGangs(world);   // bandas de barrio: líderes, miembros, paredes y esquinas (ver sim/gangs.js)
+  ensureNocturnas(world);   // trabajadoras de la noche y el chulo (ver sim/nocturnas.js)
 
   return world;
 }
@@ -163,7 +165,7 @@ const inArea = (e, area) => (e.area || STREET) === area;
 export function interactables(world, area = STREET) {
   const list = [
     ...world.npcs.filter(n => n.present && inArea(n, area)),
-    ...world.locals.filter(l => inArea(l, area)),
+    ...world.locals.filter(l => !l.off && inArea(l, area)),   // off: fuera de su horario (sim/nocturnas.js)
     ...world.stashPoints.filter(s => inArea(s, area)),
     ...world.hustleSpots.filter(s => inArea(s, area)),
     ...(world.homePoints || []).filter(s => inArea(s, area)),

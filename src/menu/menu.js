@@ -15,6 +15,7 @@ import { createMusic } from "./music.js";
 import { savedSummary, ago } from "./save.js";
 import { MENU_CSS } from "./styles.js";
 import { LOOK_CHOICES } from "../sim/actions.js";
+import { adultOk, showAviso18, addAdultTag } from "./aviso18.js";
 
 const GHOST = "menu-cam";          // "jugador" invisible que hace de cámara
 const SHOT_S = 9;                  // segundos por plano
@@ -129,6 +130,7 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     <div class="lc-help"></div>
     <div class="lc-fade"></div>`;
   stage.appendChild(root);
+  addAdultTag(root);   // etiqueta "+18" (menu/aviso18.js)
   const $ = s => root.querySelector(s);
   const fade = $(".lc-fade"), nav = $(".lc-nav"), create = $(".lc-create"), help = $(".lc-help"), muteBtn = $(".lc-mute");
 
@@ -365,6 +367,13 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
 
   function wake() {
     music.start();
+    // La primera vez: aviso de contenido para adultos (menu/aviso18.js)
+    if (!adultOk()) {
+      if (step === "aviso") return;
+      step = "aviso";
+      showAviso18(root, () => { step = "press"; wake(); });
+      return;
+    }
     buildNav();
     setStep("main");
     root.focus();

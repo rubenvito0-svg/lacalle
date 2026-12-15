@@ -133,7 +133,7 @@ export function createOverlay(canvas) {
     const people = [world.walkers, world.locals, world.npcs, Object.values(world.players)];
     for (const list of people) for (const e of list) {
       if (e.x == null || areaOfEntity(e) !== area || Math.abs(e.x - p.x) > R || Math.abs(e.y - p.y) > R) continue;
-      if (e.kind === "npc" && !e.present) continue;
+      if ((e.kind === "npc" && !e.present) || e.off) continue;
       const a = e.act && e.act.until > t ? e.act : null;
       const h = view.head(e);
       // vida: solo mientras hay pelea o justo después de un golpe
@@ -192,6 +192,12 @@ export function createOverlay(canvas) {
       if (!l.gang || !sameArea(l, p) || dist(l, p) >= 90) continue;
       const f = view.foot(l);
       smallLabel(f.x, f.y, l.name, hostileTo(p, l.gang) ? "#ff6b6b" : GANGS[l.gang].colors.accent);
+    }
+    // Trabajadoras de la noche y el chulo (sim/nocturnas.js): su nombre cuando estás cerca
+    for (const l of world.locals) {
+      if ((l.role !== "nocturna" && l.role !== "chulo") || l.off || !sameArea(l, p) || dist(l, p) >= 90) continue;
+      const f = view.foot(l);
+      smallLabel(f.x, f.y, l.name, l.role === "chulo" ? "#ff6b6b" : l.color);
     }
     for (const s of world.gangSpots || []) {
       if (!sameArea(s, p)) continue;

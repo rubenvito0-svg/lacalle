@@ -149,8 +149,14 @@ export function createSonido(stage) {
     get muted() { return m ? m.muted : localStorage.getItem("lacalle.sonido") === "no"; },
     // Para el menú de pausa (menu/pause.js)
     get volume() { return m ? m.volume : parseFloat(localStorage.getItem("lacalle.volumen") || "0.8"); },
-    setVolume(v) { return m ? m.setVolume(v) : v; },
-    toggleMute() { return m ? m.toggleMute() : false; },
+    setVolume(v) {
+      if (m) return m.setVolume(v);
+      v = Math.max(0, Math.min(1, Math.round(v * 10) / 10)); localStorage.setItem("lacalle.volumen", String(v)); return v;
+    },
+    toggleMute() {
+      if (m) return m.toggleMute();
+      const muted = localStorage.getItem("lacalle.sonido") !== "no"; localStorage.setItem("lacalle.sonido", muted ? "no" : "si"); return muted;
+    },
     // Desde un clic o una tecla (p. ej. al elegir en el menú)
     start() {
       try {

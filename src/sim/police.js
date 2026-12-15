@@ -126,7 +126,7 @@ const LOOKAWAY_ROLES = new Set(["chavales", "aguador", "colgado"]);
 export function witnesses(world, p, victim) {
   let n = 0;
   for (const q of world.npcs) if (q.present && q !== victim && sameArea(q, p) && !NO_WITNESS.has(q.id) && dist(q, p) < 110) n++;
-  for (const l of world.locals) if (l !== victim && sameArea(l, p) && !LOOKAWAY_ROLES.has(l.role) && dist(l, p) < 110) n++;
+  for (const l of world.locals) if (!l.off && l !== victim && sameArea(l, p) && !LOOKAWAY_ROLES.has(l.role) && dist(l, p) < 110) n++;
   if (!isInside(p)) for (const w of world.walkers) if (w !== victim && dist(w, p) < 110) n++;
   return n;
 }

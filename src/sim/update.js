@@ -27,6 +27,7 @@ import { tickMissions } from "./missions.js";
 import { tickGangs, gangHeatMult } from "./gangs.js";
 import { tickSocial } from "./social.js";
 import { tickCharla } from "./charla.js";
+import { tickNocturnas } from "./nocturnas.js";
 
 export const carRect = c => c.axis === "h"
   ? { x: c.x - 23, y: c.y - 11, w: 46, h: 22 }
@@ -215,6 +216,7 @@ export function tick(world, dt) {
   tickGangs(world, dt);
   tickSocial(world, dt);    // ofertas entre jugadores (sim/social.js)
   tickCharla(world, dt);    // mensajes de ligues y cacheos sin contestar (sim/charla.js)
+  tickNocturnas(world, dt); // trabajadoras de la noche y el chulo (sim/nocturnas.js)
 
   const cars = activeCars(world);
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);

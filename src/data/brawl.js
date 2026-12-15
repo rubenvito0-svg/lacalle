@@ -46,6 +46,7 @@ export const TEMPER = {
   chavales: 0.8, banda: 0.9, aguador: 0.6, colgado: 0.35, fumador: 0.3, terraza: 0.15, parada: 0.1,
   banco: 0, crio: 0, perro: 0.05, mecanico: 0.5, mecanicoIn: 0.5, operario: 0.45, barrendero: 0.3, camarero: 0.3,
   musico: 0.05, feligres: 0, mossen: 0, dependiente: 0.15, cliente: 0.15, jugador: 0.4, vendedor: 0.25, vecino: 0.15,
+  nocturna: 0.35, chulo: 0.95,   // trabajadoras de la noche y el chulo (data/nocturnas.js)
 };
 
 // Ajustes

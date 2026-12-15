@@ -1898,7 +1898,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   function syncWorld(world, p, area) {
     curWorld = world; curPlayer = p;
     const street = area === STREET;
-    const here = e => (e.area || STREET) === area;
+    const here = e => (e.area || STREET) === area && !e.off;   // off: fuera de su horario (sim/nocturnas.js)
     for (const a of actors.values()) a.seen = false;
     for (const n of world.npcs) syncActor(`npc:${n.id}`, n, n.color, null, n.present && here(n), 0, 1, Math.abs(Math.sin(time * 2 + n.x)) * 0.02);
     for (const l of world.locals) if (here(l) || actors.has(`local:${l.id}`)) syncActor(`local:${l.id}`, l, l.color, null, here(l), l.face[0], l.face[1], l.sit ? 0 : Math.abs(Math.sin(time * 1.5 + l.x)) * 0.015);
