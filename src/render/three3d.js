@@ -420,6 +420,7 @@ function looksFor(key, e) {
   const [w, belly] = BUILDS[L.build] || BUILDS.normal;
   L.width = w * (L.kid ? 0.85 : 1); L.belly = belly;
   L.height = clamp(+L.height || 1, 0.6, 1.2);
+  L.bling = e.bling || 0;   // joyas puestas (sim/consumo.js): cadena, reloj y medallón
   return L;
 }
 
@@ -1585,6 +1586,9 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const shoeGeo = new THREE.BoxGeometry(0.08, 0.05, 0.14); shoeGeo.translate(0, -0.315, 0.025);
   const armGeo2 = new THREE.CylinderGeometry(0.042, 0.035, 0.27, 8); armGeo2.translate(0, -0.135, 0);
   const handGeo = new THREE.SphereGeometry(0.038, 8, 6); handGeo.translate(0, -0.29, 0);
+  const chainGeo = new THREE.TorusGeometry(0.082, 0.011, 6, 18);           // joyas del jugador
+  const watchGeo = new THREE.CylinderGeometry(0.044, 0.044, 0.03, 10); watchGeo.translate(0, -0.25, 0);
+  const medalGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.008, 12); medalGeo.rotateX(Math.PI / 2);
   const neckGeo = new THREE.CylinderGeometry(0.045, 0.05, 0.06, 8);
   const headGeoP = new THREE.SphereGeometry(0.13, 18, 14);
   const earGeo = new THREE.SphereGeometry(0.03, 6, 5); earGeo.scale(0.5, 1, 0.8);
@@ -1751,6 +1755,14 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       add(new THREE.Mesh(handGeo, skin), arm, false);
       if (sit) { arm.rotation.x = -0.6; arm.rotation.z = -sx * 0.12; }   // manos hacia la mesa o el regazo
       body.add(arm); arms.push(arm);
+    }
+    // Joyas puestas: 1 cadena de oro, 2 + reloj, 3 + medallón
+    if (look.bling > 0) {
+      const gold = mat("#ffcf3a", { metalness: 0.85, roughness: 0.25, emissive: "#5a4000" });
+      const ch = add(new THREE.Mesh(chainGeo, gold), body, false);
+      ch.position.set(0, 0.665 + lift, 0.02); ch.rotation.x = Math.PI / 2 - 0.35; ch.scale.set(1, 0.8, 1);
+      if (look.bling > 1) add(new THREE.Mesh(watchGeo, gold), arms[0], false);
+      if (look.bling > 2) add(new THREE.Mesh(medalGeo, gold), body, false).position.set(0, 0.59 + lift, 0.105);
     }
     // complexión y estatura de cada uno (los críos, pequeños; los mayores, algo encorvados)
     body.scale.set(look.width, look.height, look.width);
@@ -2277,7 +2289,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     for (const q of Object.values(world.players)) {
       const me = q === p;
       const gang = q.gang && !q.gangHide && GANGS[q.gang];          // con los colores de su banda (sim/gangs.js)
-      const lk = (q.look ? ":" + Object.values(q.look).join("") : "") + (gang ? ":" + q.gang : "");   // si cambia el aspecto, se rehace el muñeco
+      const lk = (q.look ? ":" + Object.values(q.look).join("") : "") + (gang ? ":" + q.gang : "") + (q.bling ? ":b" + q.bling : "");   // si cambia el aspecto (o las joyas), se rehace el muñeco
       syncActor(`player:${q.id}${lk}`, q, gang ? gang.colors.shirt : (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), me ? "#1fd6c4" : "#d6a21f", here(q),
         q.fx || q.fy ? q.fx : 0, q.fx || q.fy ? q.fy : 1);
     }

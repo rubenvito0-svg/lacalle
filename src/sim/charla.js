@@ -27,6 +27,7 @@ import { GROUP_OF, TALK, TALK_NIGHT, TALK_HOT, TALK_FAMOUS, TALK_GANG, SMOKERS, 
 import { dist } from "../util.js";
 import { entityById, npcById, activeCars, addFloat } from "./world.js";
 import { nightNow } from "./player.js";
+import { PERFUME, JOYAS } from "../data/ocio.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { sameArea, reachDist, streetPos } from "./areas.js";
 import { crimeCheck, witnesses, cacheoGoods } from "./police.js";
@@ -307,7 +308,9 @@ export const CHARLA_OPTIONS = {
     r.flirtAt = world.time;
     const line = pick(world, FLIRT_LINES);
     p.say = { text: line, mood: "greet", at: world.time, until: world.time + 2.6 };
-    const ch = Math.min(FLIRT.max, FLIRT.base + r.like * FLIRT.perLike + p.rep * FLIRT.perRep + (nightNow(world) ? FLIRT.night : 0));
+    const perfumado = p.efx && p.efx.t && p.efx.t.perfume > 0;   // perfume y joyas puestas (sim/consumo.js)
+    const ch = Math.min(FLIRT.max, FLIRT.base + r.like * FLIRT.perLike + p.rep * FLIRT.perRep + (nightNow(world) ? FLIRT.night : 0)
+      + (perfumado ? PERFUME.flirt : 0) + (p.bling || 0) * JOYAS.flirt);
     if (random(world) < ch) {
       r.ligue = true;
       addLike(p, e.id, 3);

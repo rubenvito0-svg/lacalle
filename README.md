@@ -415,7 +415,10 @@ centro de cada barrio para no pisar los bares de los contactos y curros):
   local para todos, `world.ocio.song`) y el piano de la coctelería (a veces cae propina). La gente baila (act `dance`)
   y la clientela de los locales compra género (`OCIO_DEMAND`: en las discos se piden pastillas).
 - **Tecla C: tomarse algo** (`{ type: "consume" }`): lo de la bolsa (8 huecos, aparte de la mochila), abrir un cartón
-  de tabaco de la mochila (10 cigarros: calman) y las sustancias de la mochila (maría, hachís, pastillas, coca).
+  de tabaco de la mochila (te fumas uno y los otros 9 van a la bolsa: calman), las sustancias de la mochila (maría,
+  hachís, pastillas, coca), **echarte perfume** (`perfume`: 150 s ligando mejor) y **ponerte o quitarte joyas** (`p.bling`,
+  hasta 3: cadena, reloj y medallón en el muñeco; +4% al ligar y +3% al vender a compradores por pieza; si te detienen te
+  las requisan). Si hay más de 5 opciones, el menú va por páginas con «Más…» (`consumirMas`).
 - **Efectos** (`p.efx = { alc, t }`): el alcohol pasa por contentillo, pedo (andas haciendo eses) y ciego (más lento,
   vomitonas); a partir de 110 te desmayas (fundido a negro, te sacan del local y alguien te aligera la cartera). Café y
   energéticas: más rápido. Porros: más lento pero el calor baja antes. Coca y pastillas: subidón y luego **bajón**;

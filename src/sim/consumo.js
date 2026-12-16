@@ -19,7 +19,9 @@
    ===================================================================== */
 import { ITEMS } from "../data/economy.js";
 import { NARRATOR } from "../data/characters.js";
-import { CONSUMIBLES, BOLSA_CAP, CIGS_PER_CARTON, EFECTOS, SUSTANCIAS, ALCOHOL } from "../data/ocio.js";
+import { CONSUMIBLES, BOLSA_CAP, CIGS_PER_CARTON, EFECTOS, SUSTANCIAS, ALCOHOL, PERFUME, JOYAS } from "../data/ocio.js";
+import { invTotal } from "./player.js";
+import { INV_CAP } from "../config.js";
 import { SMOKE } from "../data/charla.js";
 import { addFloat } from "./world.js";
 import { openDialog, opt } from "./dialog.js";
@@ -175,7 +177,7 @@ export function desmayo(world, p, why = "alcohol") {
 }
 
 /* ---------- Menú de la tecla C ---------- */
-export function openConsumir(world, p) {
+export function openConsumir(world, p, page = 0) {
   if (p.dialog || p.jail || p.arrest) return;
   const b = bolsaOf(p);
   const opts = [];
@@ -185,27 +187,66 @@ export function openConsumir(world, p) {
     const label = k === "cigarro" ? `Fumarte un cigarro (te quedan ${b[k]})` : `${C.tipo === "comida" ? "Comer" : "Beber"}: ${C.llevar || C.name} (${b[k]})`;
     opts.push(opt(label, "consumir", { item: k, from: "bolsa" }));
   }
-  if (p.inv.tabaco > 0 && !(b.cigarro > 0)) opts.push(opt(`Abrir un cartón de tabaco (${CIGS_PER_CARTON} cigarros)`, "consumir", { item: "tabaco", from: "carton" }));
+  // Tabaco: si no te quedan cigarros sueltos, te fumas uno del cartón (y el resto a la bolsa)
+  if (p.inv.tabaco > 0 && !(b.cigarro > 0)) opts.push(opt(`Fumarte uno del cartón de tabaco (${p.inv.tabaco} cartón${p.inv.tabaco > 1 ? "es" : ""})`, "consumir", { item: "tabaco", from: "carton" }));
   for (const k of Object.keys(SUSTANCIAS)) if (p.inv[k] > 0) opts.push(opt(`${SUSTANCIAS[k].verb} (${p.inv[k]} ${ITEMS[k].name.toLowerCase()})`, "consumir", { item: k, from: "inv" }));
+  if (p.inv.perfume > 0) opts.push(opt(`Echarte perfume (${p.inv.perfume} frasco${p.inv.perfume > 1 ? "s" : ""})`, "consumir", { item: "perfume", from: "perfume" }));
+  const bling = p.bling || 0;
+  if (p.inv.joyas > 0 && bling < JOYAS.max) opts.push(opt(`Ponerte una joya (${p.inv.joyas} en la mochila, llevas ${bling})`, "consumir", { item: "joyas", from: "ponerse" }));
+  if (bling > 0) opts.push(opt(`Quitarte una joya (llevas ${bling})`, "consumir", { item: "joyas", from: "quitarse" }));
   if (!opts.length) {
     openDialog(p, NARRATOR, "No llevas nada que tomarte. En los bares, pubs y discotecas puedes pedir algo para llevar (C abre este menú).");
     return;
   }
-  const list = opts.slice(0, 5);
+  // Como mucho 5 opciones + "Nada" (teclas 1-6): si hay más, van por páginas con "Más…"
+  const PER = 4, pages = opts.length > 5 ? Math.ceil(opts.length / PER) : 1;
+  const pg = Math.max(0, Math.min(pages - 1, page | 0));
+  const list = pages > 1 ? opts.slice(pg * PER, pg * PER + PER) : opts;
+  if (pages > 1) list.push(opt(`Más… (${pg + 1}/${pages})`, "consumirMas", { page: (pg + 1) % pages }));
   list.push(opt("Nada"));
   const tr = alcTramo(p);
   openDialog(p, NARRATOR, `¿Qué te tomas?${tr ? ` (Vas ${tr.label.toLowerCase()}.)` : ""}`, list);
 }
 
 export const CONSUMO_OPTIONS = {
+  consumirMas(world, p, { page }) { p.dialog = null; openConsumir(world, p, page); },
   consumir(world, p, { item, from }) {
     if (p.jail || p.arrest) return;
     if (from === "inv") return takeSustancia(world, p, item);
     if (from === "carton") {
       if (!(p.inv.tabaco > 0)) return;
       p.inv.tabaco--;
-      addBolsa(p, "cigarro", CIGS_PER_CARTON);
-      openDialog(p, NARRATOR, `Abres un cartón. ${CIGS_PER_CARTON} cigarros a la bolsa (C para fumarte uno). El resto del cartón, ya no se puede vender.`);
+      addBolsa(p, "cigarro", CIGS_PER_CARTON - 1);
+      const text = applyConsumible(world, p, "cigarro");
+      addFloat(world, p, -26, "🚬", "#ffe9a0");
+      openDialog(p, NARRATOR, `Abres un cartón. ${text} Los otros ${CIGS_PER_CARTON - 1} cigarros, a la bolsa (C para fumarte otro). Un cartón abierto ya no se puede vender.`);
+      return;
+    }
+    if (from === "perfume") {
+      if (!(p.inv.perfume > 0)) return;
+      p.inv.perfume--;
+      startFx(p, "perfume", PERFUME.secs);
+      act(world, p, "drink", 1.2);
+      addFloat(world, p, -26, `${EFECTOS.perfume.icon} ${EFECTOS.perfume.label}`, EFECTOS.perfume.color);
+      openDialog(p, NARRATOR, "Pssst, pssst. Hueles a anuncio de Navidad. Un rato ligas con más facilidad (y te ahorras la ducha).");
+      return;
+    }
+    if (from === "ponerse") {
+      if (!(p.inv.joyas > 0) || (p.bling || 0) >= JOYAS.max) return;
+      p.inv.joyas--;
+      p.bling = (p.bling || 0) + 1;
+      const piece = ["una cadena de oro", "un reloj que brilla más que el sol", "un anillo gordo"][p.bling - 1];
+      addFloat(world, p, -26, "✨ ¡Qué pinta!", "#ffd34d");
+      openDialog(p, NARRATOR, `Te pones ${piece}. Ahora llevas ${p.bling} joya${p.bling > 1 ? "s" : ""}: ligas más y los compradores te pagan un pelín mejor (+${Math.round(p.bling * JOYAS.sell * 100)}%). Ojo, que son robadas: si te detienen, adiós.`);
+      return;
+    }
+    if (from === "quitarse") {
+      if (!(p.bling > 0)) return;
+      if (invTotal(p) + ITEMS.joyas.size > INV_CAP) { openDialog(p, NARRATOR, "No te cabe en la mochila. Haz sitio antes de quitártela."); return; }
+      p.bling--;
+      p.inv.joyas = (p.inv.joyas || 0) + 1;
+      if (!p.bling) delete p.bling;
+      openDialog(p, NARRATOR, "Te la quitas y la guardas en la mochila. Lista para vender.");
       return;
     }
     if (!takeBolsa(p, item)) return;

@@ -247,7 +247,13 @@ export const EFECTOS = {
   pastillas: { label: "Subidón",    icon: "✨", color: "#e39ad6", speed: 1.08, dance: 2, then: ["bajon", 60] },
   bajon:     { label: "Bajón",      icon: "🌧", color: "#8a9ab0", speed: 0.85 },
   lleno:     { label: "Lleno",      icon: "🍽", color: "#e0a85a" },
+  perfume:   { label: "Perfumado",  icon: "🌸", color: "#d6a8ff" },   // ligas más (sim/charla.js)
 };
+// Otras cosas de la mochila que puedes usar tú en vez de venderlas (tecla C, sim/consumo.js)
+export const PERFUME = { secs: 150, flirt: 0.12 };
+//   joyas puestas (p.bling): hasta max piezas; cada una, +flirt al ligar y +sell al vender a compradores.
+//   Son robadas: si te detienen, también te las requisan.
+export const JOYAS = { max: 3, flirt: 0.04, sell: 0.03 };
 // Sustancias de la mochila (data/economy.js ITEMS) que se pueden tomar: efecto, segundos y lo que pasa
 export const SUSTANCIAS = {
   maria:     { fx: "maria",     secs: 70, verb: "Liarse un porro",          text: "Te lías uno en una esquina. El barrio va más despacio... y tú también." },

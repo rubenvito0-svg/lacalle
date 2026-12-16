@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "bling", fecha: "2026-12-16",
+    titulo: "Perfume, joyas y cartones de tabaco",
+    texto: "Con la C ya puedes echarte perfume, ponerte hasta tres joyas (se ven puestas) y fumarte un cigarro del cartón. Y el menú de pausa ya no parpadea." },
   { id: "barrios", fecha: "2026-12-15",
     titulo: "Cada barrio con su rollo",
     texto: "Árboles, farolas, suelo, luz y sonido propios en cada barrio. Ya sabrás dónde estás sin mirar el mapa." },
