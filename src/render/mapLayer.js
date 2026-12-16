@@ -11,7 +11,7 @@ import { T } from "../config.js";
 import { hash, tc } from "../util.js";
 import {
   GRID, ROAD, WALK, PLAZA, TREE, WATER, DIRT, BUILD, GRASS, MEDIAN,
-  BUILDINGS, TREES, BENCHES, PROPS, ZONES, FOUNTAINS, LABELS, INTERSECTIONS, STREETS, CORE,
+  BUILDINGS, TREES, BENCHES, PROPS, ZONES, FOUNTAINS, LABELS, INTERSECTIONS, STREETS, CORE, coreAt,
   LAMPS, STOPS, districtAt,
 } from "../data/map.js";
 import { tileAt } from "../sim/map.js";
@@ -236,7 +236,7 @@ function drawRails(g, i, j) {
   if (!s) return;
   const x = i * T, y = j * T, cross = s.axis === "h" ? tileAt(i, s.y - 1) === ROAD : tileAt(s.x - 1, j) === ROAD;
   const off = s.axis === "h" ? (j - s.y) * T : (i - s.x) * T;          // 0 o T dentro de la calle
-  const rails = [10, 2 * T - 10].map(v => v - off).filter(v => v >= 0 && v < T);
+  const rails = [T * 0.6, s.h * T - T * 0.6].map(v => v - off).filter(v => v >= 0 && v < T);
   for (const v of rails) {
     g.fillStyle = "#2e2c2e"; s.axis === "h" ? g.fillRect(x, y + v - 2, T, 4) : g.fillRect(x + v - 2, y, 4, T);
     g.fillStyle = cross ? "#7a7670" : "#8f8a82"; s.axis === "h" ? g.fillRect(x, y + v - 1, T, 1.5) : g.fillRect(x + v - 1, y, 1.5, T);
@@ -333,7 +333,7 @@ function drawCurb(g, i, j) {
 function drawLaneMarks(g, R) {
   g.fillStyle = "#cfc9b6";
   for (const s of STREETS) {
-    const lines = s.kind === "avenida" ? [1, 4] : [1];
+    const lines = s.kind === "avenida" ? [1.5, 5.5] : [1.5];   // entre carril y carril (calles ensanchadas)
     for (const off of lines) {
       if (s.axis === "h") {
         const y = (s.y + off) * T;
@@ -442,7 +442,7 @@ function drawVolumes(g, R) {
   for (const b of BUILDINGS) if (hits(b.x, b.y, b.w, b.h, R)) drawBuilding(g, b);
 
   // escaparate de la joyería (fachada norte, casillas 20-21 del núcleo)
-  const jx = (CORE.x + 20) * T, jy = (CORE.y + 16) * T;
+  const jx = coreAt(20, 16)[0] * T, jy = coreAt(20, 16)[1] * T;
   g.fillStyle = "#9ec9d6"; g.fillRect(jx + 2, jy, 2 * T - 4, 6);
   g.fillStyle = "#e9d27a"; for (let k = 0; k < 5; k++) g.fillRect(jx + 8 + k * 11, jy + 1, 3, 3);
 
@@ -450,7 +450,7 @@ function drawVolumes(g, R) {
   const tags = ["#e0559b", "#3fc1c9", "#f2d14b", "#ffffff"];
   for (let k = 0; k < 7; k++) {
     g.strokeStyle = tags[k % tags.length]; g.globalAlpha = 0.7; g.lineWidth = 2;
-    const wx = (CORE.x + (k % 2 ? 8 : 7)) * T + (k % 2 ? 2 : -4), wy = (CORE.y + 12) * T + 10 + k * 28;
+    const wx = coreAt(k % 2 ? 8 : 7, 0)[0] * T + (k % 2 ? 2 : -4), wy = coreAt(0, 12)[1] * T + 10 + k * 28;
     g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + (k % 2 ? 4 : -4), wy + 6, wx, wy + 14); g.stroke();
   }
   g.globalAlpha = 1;

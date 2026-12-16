@@ -5,6 +5,7 @@
    pestaña y al cambiar a otra.
    ===================================================================== */
 import { dayOf } from "../sim/clock.js";
+import { migrateWorld } from "../sim/world.js";
 
 const KEY = "lacalle.partida";
 const FORMAT = 1;
@@ -44,7 +45,8 @@ export function loadGame() {
   const s = read();
   if (!s) return null;
   s.world.events = [];
-  return { world: s.world, playerId: s.playerId };
+  return { world: migrateWorld(s.world), playerId: s.playerId };   // partidas de antes de ensanchar las calles
+
 }
 
 export const deleteSave = () => localStorage.removeItem(KEY);

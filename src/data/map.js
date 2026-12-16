@@ -6,11 +6,17 @@
    ===================================================================== */
 import { T } from "../config.js";
 import { MAP } from "./mapgen.js";
-import { CORE } from "./district.js";
+import { CORE as CORE_OLD } from "./district.js";
+import { ox, oy, oRect } from "./ensanche.js";
 import { assignVenues } from "./ocio.js";
 
 export { ROAD, WALK, BUILD, PLAZA, TREE, WATER, PROP, DIRT, GRASS, MEDIAN, SOLID } from "./mapgen.js";
-export { CORE } from "./district.js";
+export { ox, oy, oxy, oRect, oPx, MAP_VERSION } from "./ensanche.js";
+
+// El núcleo en casillas de ahora (con las calles ensanchadas), y una casilla del núcleo
+// escrita como en CORE_LAYOUT (relativa a su esquina, con el trazado de antes) → casilla de ahora
+export const CORE = oRect(CORE_OLD);
+export const coreAt = (rx, ry) => [ox(CORE_OLD.x + rx), oy(CORE_OLD.y + ry)];
 
 export const GRID = MAP.grid;
 export const BUILDINGS = MAP.buildings;
@@ -52,10 +58,10 @@ export const SPOT_DEFS = [
   { id: "mesa1", type: "table",  name: "Mesa de la terraza",       tx: 8,  ty: 5,  cd: 0 },
   { id: "mesa2", type: "table",  name: "Mesa de la terraza",       tx: 11, ty: 6,  cd: 8 },
   { id: "escap", type: "window", name: "Escaparate de la joyería", tx: 21, ty: 15, cd: 0 },
-].map(d => ({ ...d, tx: d.tx + CORE.x, ty: d.ty + CORE.y }));
+].map(d => { const [tx, ty] = coreAt(d.tx, d.ty); return { ...d, tx, ty }; });
 
 // Posición del escaparate de la joyería (destellos), relativa a su punto de hurto
 export const WINDOW_SPARKLES = [[-28, 18], [-6, 18]];
 
 // Punto de aparición del jugador (en el núcleo, junto a la terraza)
-export const SPAWN = { x: (CORE.x + 7) * T + T / 2, y: (CORE.y + 7) * T + T / 2 };
+export const SPAWN = { x: coreAt(7, 7)[0] * T + T / 2, y: coreAt(7, 7)[1] * T + T / 2 };

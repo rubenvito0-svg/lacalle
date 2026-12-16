@@ -1,7 +1,7 @@
 /* =====================================================================
    PERSONAJES, TEXTOS Y TRÁFICO — solo datos.
    ===================================================================== */
-import { CORE, CAR_SPAWNS, WALKER_ROUTES, BUILDINGS, ZONES, DISTRICTS, GRID, WALK, PLAZA, DIRT, GRASS } from "./map.js";
+import { CORE, coreAt, ox, oy, oRect, CAR_SPAWNS, WALKER_ROUTES, BUILDINGS, ZONES, DISTRICTS, GRID, WALK, PLAZA, DIRT, GRASS } from "./map.js";
 import { doorFront } from "./interiorgen.js";
 
 // Edificio del núcleo con ese nombre (índice en BUILDINGS)
@@ -28,7 +28,7 @@ const CORE_NPCS = [
   // Misión secreta (data/secretas.js): no sale en el mapa hasta que hablas con él
   { id: "joseenrique", name: "José Enrique", place: "la plaza, con las palomas", tx: 26, ty: 6, color: "#b8a27a" },
   { id: "amparo", name: "Amparo",         place: "la joyería",                tx: 19, ty: 15, color: "#b04a6a", home: { bid: coreBuilding("Joyería Amparo") } },
-].map(d => ({ ...d, tx: d.tx + CORE.x, ty: d.ty + CORE.y }));
+].map(d => { const [tx, ty] = coreAt(d.tx, d.ty); return { ...d, tx, ty }; });
 
 /* ---------- Contactos repartidos por el barrio grande (coordenadas absolutas) ---------- */
 const coreCenter = [CORE.x + CORE.w / 2, CORE.y + CORE.h / 2];
@@ -39,7 +39,7 @@ const d2 = (x, y) => (x - coreCenter[0]) ** 2 + (y - coreCenter[1]) ** 2;
 function nearestShop(shopName) {
   const i = nearCore(BUILDINGS.map((b, i) => ({ b, i })).filter(({ b }) => b.name === shopName && !b.core)
     .map(({ b, i }) => ({ i, d: d2(b.x, b.y) })))?.i;
-  if (i == null) return [[CORE.x + 2, CORE.y - 1], -1];
+  if (i == null) return [coreAt(2, -1), -1];
   return [doorFront(BUILDINGS[i]), i];
 }
 // El carreró generado más cercano al núcleo
@@ -47,18 +47,18 @@ function alleySpot() {
   const outsideCore = z => z.x < CORE.x || z.x >= CORE.x + CORE.w || z.y < CORE.y || z.y >= CORE.y + CORE.h;
   const z = nearCore(ZONES.filter(z => z.name.startsWith("Carreró") && z.w === 1 && z.h > 3 && outsideCore(z))
     .map(z => ({ z, d: d2(z.x, z.y + z.h / 2) })))?.z;
-  return z ? [z.x, z.y + Math.floor(z.h / 2)] : [CORE.x + 7, CORE.y + 14];
+  return z ? [z.x, z.y + Math.floor(z.h / 2)] : coreAt(7, 14);
 }
 
 const [[mariX, mariY], mariBid] = nearestShop("Bazar"), [[eduX, eduY], eduBid] = nearestShop("Locutorio"), [piliX, piliY] = alleySpot();
 const EXTRA_NPCS = [
-  { id: "dani",   name: "Dani",     place: "detrás del Mercat",            tx: 33,    ty: 46,    color: "#5ad48a" },
-  { id: "nano",   name: "El Nano",  place: "el Solar de les Fonts",        tx: 140,   ty: 93,    color: "#4a4a5a" },
+  { id: "dani",   name: "Dani",     place: "detrás del Mercat",            tx: ox(33),    ty: oy(46),    color: "#5ad48a" },
+  { id: "nano",   name: "El Nano",  place: "el Solar de les Fonts",        tx: ox(140),   ty: oy(93),    color: "#4a4a5a" },
   { id: "mari",   name: "Mari (Bazar)", place: "dentro del bazar",         tx: mariX, ty: mariY, color: "#c9764a", home: mariBid >= 0 ? { bid: mariBid, always: true } : undefined },
   { id: "edu",    name: "Edu (Locutorio)", place: "dentro del locutorio",  tx: eduX, ty: eduY, color: "#4a8ac9", home: eduBid >= 0 ? { bid: eduBid, always: true } : undefined },
-  { id: "alba",   name: "Alba",     place: "la Plaça Redona",              tx: 55,    ty: 95,    color: "#e0c04a" },
-  { id: "quique", name: "Quique",   place: "la esquina de la Avinguda dels Tarongers", tx: 103, ty: 90, color: "#d45a5a" },
-  { id: "vicent", name: "Vicent",   place: "la Plaça de l'Església",       tx: 101,   ty: 80,    color: "#8a6a4a" },
+  { id: "alba",   name: "Alba",     place: "la Plaça Redona",              tx: ox(55),    ty: oy(95),    color: "#e0c04a" },
+  { id: "quique", name: "Quique",   place: "la esquina de la Avinguda dels Tarongers", tx: ox(103), ty: oy(90), color: "#d45a5a" },
+  { id: "vicent", name: "Vicent",   place: "la Plaça de l'Església",       tx: ox(101),   ty: oy(80),    color: "#8a6a4a" },
   { id: "pili",   name: "Pili",     place: "el carreró",                   tx: piliX, ty: piliY, color: "#a0a05a" },
 ];
 
@@ -88,7 +88,7 @@ function shopIn(district, kinds, nth = 0, names = null, shared = false) {
     .filter(({ b, i }) => b.district === district && kinds.includes(b.kind) && (!names || names.includes(b.name)) && !b.core && (shared || !usedBids.has(i)))
     .sort((a, b) => ((a.b.x - cx) ** 2 + (a.b.y - cy) ** 2) - ((b.b.x - cx) ** 2 + (b.b.y - cy) ** 2) || a.i - b.i);
   const hit = list[Math.min(nth, list.length - 1)];
-  if (!hit) return [freeNear(CORE.x + 2, CORE.y - 1), -1];
+  if (!hit) return [freeNear(...coreAt(2, -1)), -1];
   if (!shared) usedBids.add(hit.i);
   const [fi, fj] = doorFront(hit.b);
   return [freeNear(fi, fj), hit.i, hit.b.name];
@@ -112,7 +112,7 @@ const inside = (bid, name) => bid >= 0 ? { home: { bid, always: true }, place: `
 const brunoAt = shopIn("eixample", ["bar"], 0), carlaAt = shopIn("eixample", ["oficina"], 0, ["Immobiliària", "Autoescola", "Gestoria"]);
 const ferranAt = shopIn("eixample", ["oficina"], 0, ["Gestoria"]);
 const oscarAt = shopIn("eixample", ["finca"], 3);
-const yerayAt = alleyIn(0, 38, 41, 46, 0), hassanAt = shopIn("vicent", ["locutorio"], 0);
+const yerayAt = (r => alleyIn(r.x, r.y, r.w, r.h, 0))(oRect({ x: 0, y: 38, w: 41, h: 46 })), hassanAt = shopIn("vicent", ["locutorio"], 0);
 const mobyAt = shopIn("teatre", ["apuestas"], 0), roberAt = shopIn("teatre", ["bar"], 0);
 const mamenAt = shopIn("sequia", ["bugaderia"], 0), gallegoAt = shopIn("port", ["almacen"], 3), pacoAt = shopIn("port", ["taller"], 2);
 const juanmaAt = shopIn("port", ["almacen"], 10);
@@ -235,7 +235,7 @@ const CORE_WALKERS = [
   { name: "Vecino del 3º",    color: "#a58ad4", loop: true,  path: [[13, 11], [13, 19], [0, 19], [0, 11]] },
   { name: "Señora",           color: "#5a8ad4", loop: false, path: [[13, 5], [13, 14]] },
   { name: "Turista",          color: "#e3e3e3", loop: false, path: [[21, 1], [21, 7]] },
-].map(d => ({ ...d, path: d.path.map(([x, y]) => [x + CORE.x, y + CORE.y]) }));
+].map(d => ({ ...d, path: d.path.map(([x, y]) => coreAt(x, y)) }));
 export const WALKER_DEFS = [...CORE_WALKERS, ...WALKER_ROUTES];
 export const WALKER_LINES = [
   "Bon dia.", "¡Qué bochorno hace hoy!", "¿Has visto la cola que hay en el kiosco de Lola?",

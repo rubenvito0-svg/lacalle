@@ -14,7 +14,7 @@
    no en "world" (no viajan al servidor ni cambian la partida).
    ===================================================================== */
 import { T, COLS, ROWS } from "../../config.js";
-import { STREETS, BLOCKS, ZONES, DISTRICTS, DISTRICT_GRID, CORE, VIS } from "../../data/map.js";
+import { STREETS, BLOCKS, ZONES, DISTRICTS, DISTRICT_GRID, CORE, VIS, coreAt, ox as oldX, oy as oldY } from "../../data/map.js";
 import { SPECIAL_BLOCKS } from "../../data/district.js";
 import { streetPos, isInside } from "../../sim/areas.js";
 import { playerZone } from "../../sim/player.js";
@@ -493,12 +493,13 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     // plazas, mercado, jardín y solares
     ctx.font = `italic bold ${Math.round(clamp(s * 1.25, 10, 16))}px ${SERIF}`;
     for (const key in SPECIAL_BLOCKS) {
-      const [bx, by] = key.split(",").map(Number), b = BLOCKS.find(b => b.x === bx && b.y === by);
+      const [bx, by] = key.split(",").map(Number), [ix, iy] = [oldX(bx + 1), oldY(by + 1)];   // claves con el trazado de antes
+      const b = BLOCKS.find(b => ix >= b.x && ix < b.x + b.w && iy >= b.y && iy < b.y + b.h);
       if (!b || !fog.anySeen(b.x, b.y, b.w, b.h, 1)) continue;
       const [x, y] = toS(b.x + b.w / 2, b.y + b.h / 2);
       haloText(ctx, SPECIAL_BLOCKS[key].name, x, y, night, ink);
     }
-    if (fog.anySeen(CORE.x + 16, CORE.y, 14, 8, 1)) { const [x, y] = toS(CORE.x + 23, CORE.y + 4.5); haloText(ctx, "Plaça de la Llum", x, y, night, ink); }
+    if (fog.anySeen(...coreAt(16, 0), 14, 8, 1)) { const [x, y] = toS(...coreAt(23, 4.5)); haloText(ctx, "Plaça de la Llum", x, y, night, ink); }
     // calles: el nombre se repite a lo largo, solo en los tramos que conoces
     if (s >= 4.5) {
       for (const st of STREETS) {

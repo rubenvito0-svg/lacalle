@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { WebSocketServer } from "ws";
 
-import { createWorld, addPlayer } from "../src/sim/world.js";
+import { createWorld, addPlayer, migratePlayer } from "../src/sim/world.js";
 import { dispatch } from "../src/sim/actions.js";
 import { tick } from "../src/sim/update.js";
 import { hitsArea } from "../src/sim/areas.js";
@@ -97,7 +97,7 @@ const playerSave = p => Object.fromEntries(Object.entries(p).filter(([k]) => !TR
 // Crea el personaje de una cuenta: el guardado si lo hay (y no pide uno nuevo) o uno nuevo
 function spawn(sess, saved) {
   const p = addPlayer(world, sess.id);
-  if (saved) { Object.assign(p, saved); p.dialog = null; }
+  if (saved) { Object.assign(p, saved); migratePlayer(p, saved.mapV || 1); p.dialog = null; }   // guardados de antes de ensanchar las calles
   p.name = sess.user;               // los demás te ven con tu nombre de usuario
   return p;
 }

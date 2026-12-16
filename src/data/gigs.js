@@ -12,6 +12,7 @@
      deliver→ repartos: llevas un pedido a una puerta del barrio a tiempo
    ===================================================================== */
 import { PLACE } from "./characters.js";
+import { ox, oy } from "./ensanche.js";
 
 export const GIG_TYPES = {
   aparcacoches: { mode: "stand", name: "Aparcacoches", verb: "Ponerte a aparcar coches",
@@ -59,13 +60,13 @@ const DEFS = [
   at("reparto-kebab-vella", "reparto", "vella", () => PLACE.shopIn("vella", ["bar"], 0, ["Orxateria", "Cafeteria Sol"], true)[0], "la Orxateria"),
   // L'Eixample
   at("aparca-banc", "aparcacoches", "eixample", () => PLACE.shopIn("eixample", ["oficina"], 0, ["Banc"], true)[0], "la puerta del Banc"),
-  at("parabrisas-regne", "parabrisas", "eixample", () => PLACE.freeNear(47, 21), "el semáforo de l'Avinguda del Regne"),
+  at("parabrisas-regne", "parabrisas", "eixample", () => PLACE.freeNear(ox(47), oy(21)), "el semáforo de l'Avinguda del Regne"),
   at("musico-boutique", "musico", "eixample", () => PLACE.shopIn("eixample", ["tienda"], 0, ["Boutique Clara", "Floristeria"], true)[0], "la calle de las tiendas de L'Eixample", { props: ["hat"], locals: [] }),
   at("reparto-eixample", "reparto", "eixample", () => PLACE.shopIn("eixample", ["bar"], 0, ["Cafeteria Sol"], true)[0], "la Cafeteria Sol de L'Eixample"),
   // Sant Vicent
   at("trile-mercat", "trile", "vicent", () => PLACE.zoneSpot("Plaça del Mercat", 0.6, 0.7), "la Plaça del Mercat", { props: ["crates"], locals: ["cliente"] }),
   at("reparto-mercat", "reparto", "vicent", () => PLACE.zoneSpot("Plaça del Mercat", 0.9, 0.5), "los puestos del Mercat", { props: ["cart"], locals: [] }),
-  at("parabrisas-turia", "parabrisas", "vicent", () => PLACE.freeNear(35, 47), "el semáforo de l'Avinguda del Túria"),
+  at("parabrisas-turia", "parabrisas", "vicent", () => PLACE.freeNear(ox(35), oy(47)), "el semáforo de l'Avinguda del Túria"),
   at("timba-vicent", "timba", "vicent", () => PLACE.shopIn("vicent", ["bar"], 0, ["Bar Los Amigos", "Bar Toni"], true)[0], "la trastienda del bar de Sant Vicent", { props: ["crates"], locals: ["jugador"] }),
   // Barri del Teatre
   at("musico-redona", "musico", "teatre", () => PLACE.zoneSpot("Plaça Redona", 0.8, 0.2), "la Plaça Redona", { props: ["hat"], locals: [] }),
@@ -77,10 +78,10 @@ const DEFS = [
   at("musico-jardi", "musico", "sequia", () => PLACE.zoneSpot("Jardí de la Sèquia", 0.5, 0.1), "el Jardí de la Sèquia", { props: ["hat"], locals: [] }),
   at("aparca-clinica", "aparcacoches", "sequia", () => PLACE.shopIn("sequia", ["oficina"], 0, ["Clínica Dental"], true)[0], "la Clínica Dental"),
   at("reparto-sequia", "reparto", "sequia", () => PLACE.shopIn("sequia", ["super"], 0, null, true)[0], "el Supermercat de La Sèquia"),
-  at("parabrisas-tarongers", "parabrisas", "sequia", () => PLACE.freeNear(103, 40), "el semáforo de l'Avinguda dels Tarongers"),
+  at("parabrisas-tarongers", "parabrisas", "sequia", () => PLACE.freeNear(ox(103), oy(40)), "el semáforo de l'Avinguda dels Tarongers"),
   // El Port
   at("peleas-nau", "peleas", "port", () => PLACE.shopIn("port", ["almacen"], 0, ["Nau en lloguer"], true)[0], "la Nau en lloguer del Port", { props: ["barrel", "crates"], locals: ["operario", "jugador"] }),
-  at("carreras-port", "carreras", "port", () => PLACE.freeNear(100, 89), "l'Avinguda del Port", { props: ["scooter", "scooter"], locals: ["chavales"] }),
+  at("carreras-port", "carreras", "port", () => PLACE.freeNear(ox(100), oy(89)), "l'Avinguda del Port", { props: ["scooter", "scooter"], locals: ["chavales"] }),
   at("chatarra-desguace", "chatarra", "port", () => PLACE.shopIn("port", ["almacen"], 0, ["Desguace Hnos. Peris"], true)[0], "el Desguace Hnos. Peris", { props: ["scrap", "scrap"], locals: [] }),
   at("chatarra-ferralla", "chatarra", "port", () => PLACE.shopIn("port", ["almacen"], 0, ["Ferralla"], true)[0], "la Ferralla del Port", { props: ["scrap"], locals: [] }),
   at("chatarra-fonts", "chatarra", "port", () => PLACE.zoneSpot("Solar de les Fonts", 0.2, 0.8), "el Solar de les Fonts", { props: ["scrap"], locals: [] }),

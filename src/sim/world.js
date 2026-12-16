@@ -10,7 +10,7 @@
    ===================================================================== */
 import { T, MARKET_PERIOD, START_MONEY } from "../config.js";
 import { tc } from "../util.js";
-import { SPOT_DEFS, SPAWN, LOCAL_DEFS } from "../data/map.js";
+import { SPOT_DEFS, SPAWN, LOCAL_DEFS, MAP_VERSION, oPx } from "../data/map.js";
 import { NPC_DEFS, WALKER_DEFS, CAR_DEFS, NARRATOR } from "../data/characters.js";
 import { ITEMS, BUYERS, START_KNOWN } from "../data/economy.js";
 import { STASH_DEFS, STASH_CHECK_PERIOD } from "../data/stashes.js";
@@ -30,6 +30,7 @@ import { ensureOcio } from "./ocio.js";
 export function createWorld(seed = Date.now()) {
   const world = {
     version: 3,
+    mapV: MAP_VERSION, // versión del trazado (ver data/ensanche.js): las partidas viejas se recolocan al cargar
     time: 0,
     rng: seed | 0,
     players: {},      // id → estado del jugador
@@ -114,7 +115,7 @@ export function createWorld(seed = Date.now()) {
 // Cada jugador tiene su propio dinero, reputación, calor, mochila y encargo.
 export function addPlayer(world, id) {
   const p = {
-    id, area: STREET, x: SPAWN.x, y: SPAWN.y, fx: 0, fy: 1,
+    id, area: STREET, x: SPAWN.x, y: SPAWN.y, fx: 0, fy: 1, mapV: MAP_VERSION,
     move: { dx: 0, dy: 0 },
     money: START_MONEY, rep: 0, jobsDone: 0, heat: 0, cacheoCd: 0,
     inv: emptyInv(),
@@ -189,3 +190,42 @@ export function addFloat(world, at, dy, text, color = "#fff") {
 }
 
 export { areaOf };
+
+/* ---------- Partidas de antes de ensanchar las calles ----------
+   Con el mapa nuevo todo lo de la calle cambia de casilla (ver data/ensanche.js).
+   El jugador se recoloca en su sitio equivalente; si estaba dentro de un local,
+   el interior es el mismo y no se toca. */
+export function migratePlayer(p, fromV = p.mapV || 1) {
+  if (fromV >= MAP_VERSION) { p.mapV = MAP_VERSION; return p; }
+  const move = o => { if (o && typeof o.x === "number" && typeof o.y === "number") [o.x, o.y] = oPx(o.x, o.y, T); };
+  if ((p.area || STREET) === STREET) move(p);
+  if (p.waypoint) move(p.waypoint);
+  if (p.mission && typeof p.mission.sx === "number") [p.mission.sx, p.mission.sy] = oPx(p.mission.sx, p.mission.sy, T);
+  p.wanted = null;
+  p.mapV = MAP_VERSION;
+  return p;
+}
+
+// Partida local guardada con un mapa viejo: el barrio se hace de nuevo (coches, gente,
+// sitios...) y se le pasa lo que es tuyo: jugadores, dinero del mercado, alijos, casas...
+export function migrateWorld(saved) {
+  if ((saved.mapV || 1) >= MAP_VERSION) return saved;
+  const fresh = createWorld(saved.rng);
+  for (const k in saved) {
+    if (k === "players" || k === "mapV") continue;
+    const v = saved[k];
+    if (Array.isArray(v) || k === "loadedAreas" || k === "noche") continue;   // posiciones: las del mapa nuevo
+    fresh[k] = v;                                                              // tiempo, mercado, alijos, casas...
+  }
+  // los personajes conservan su estado (existencias, ánimo...) pero en su sitio nuevo
+  const old = new Map((saved.npcs || []).map(n => [n.id, n]));
+  fresh.npcs = fresh.npcs.map(n => {
+    const o = old.get(n.id);
+    if (!o) return n;
+    return { ...o, x: n.x, y: n.y, tx: n.tx, ty: n.ty, street: n.street, area: n.area, home: n.home, present: n.present, path: undefined, dest: undefined };
+  });
+  fresh.players = {};
+  for (const id in saved.players) fresh.players[id] = migratePlayer(saved.players[id], saved.mapV || 1);
+  fresh.mapV = MAP_VERSION;
+  return fresh;
+}

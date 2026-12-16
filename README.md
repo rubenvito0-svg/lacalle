@@ -21,10 +21,18 @@ Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir
 **T** para tratar con otro jugador, **Enter** para chatear,
 **C** para tomarte algo de la bolsa o la mochila, R para reiniciar, **N** para silenciar el sonido y **− / +** para el volumen.
 
-El barrio mide 160 × 120 casillas. El trazado (calles, avenidas, plazas, mercado, jardín,
+El barrio se diseñó en 160 × 120 casillas y, con las calles ensanchadas, mide 197 × 151. El trazado (calles, avenidas, plazas, mercado, jardín,
 solares y el núcleo original) está escrito a mano en `src/data/district.js`; las manzanas
 normales las rellena `src/data/mapgen.js` siempre igual (sin azar), para que en el futuro el
 servidor y todos los jugadores tengan exactamente el mismo mapa.
+
+**Calles anchas** (`src/data/ensanche.js`): el trazado se sigue escribiendo como siempre (calles de 2
+casillas, avenidas de 5, aceras de 1) y el mapa se genera así; luego se "estira" metiendo casillas solo
+junto a las calles: una de acera a cada lado, una de calzada en las calles (2 → 3) y dos en las avenidas
+(5 → 7). Edificios, plazas y carrerons quedan igual, solo cambian de sitio. Cualquier casilla escrita a mano
+con el trazado de antes se pasa a la de ahora con `ox()`/`oy()` (o `coreAt()` para las del núcleo). Las
+partidas guardadas con el mapa viejo se recolocan solas al cargar (`migrateWorld`/`migratePlayer` en
+`src/sim/world.js`, también en el servidor) y el plano explorado del mapa también.
 
 ## Cada barrio con su ambiente
 

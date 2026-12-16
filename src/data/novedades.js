@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "calles-anchas", fecha: "2026-12-16",
+    titulo: "Calles y aceras más anchas",
+    texto: "Calzadas de tres carriles de ancho, avenidas con más sitio y aceras dobles. Los edificios, igual: el barrio ha ido al gimnasio, no al cirujano." },
   { id: "bling", fecha: "2026-12-16",
     titulo: "Perfume, joyas y cartones de tabaco",
     texto: "Con la C ya puedes echarte perfume, ponerte hasta tres joyas (se ven puestas) y fumarte un cigarro del cartón. Y el menú de pausa ya no parpadea." },

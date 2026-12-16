@@ -12,7 +12,8 @@
      labels                             nombres pintados en el suelo
    Así servidor y clientes tienen exactamente el mismo barrio.
    ===================================================================== */
-import { T, COLS, ROWS } from "../config.js";
+import { T } from "../config.js";
+import { OLD_COLS as COLS, OLD_ROWS as ROWS, NEW_COLS, NEW_ROWS, NEW_WIDTH, SRC_X, SRC_Y, INSERTED_X, INSERTED_Y, ox, oy, oRect } from "./ensanche.js";
 import { hash } from "../util.js";
 import { CORE, CORE_LAYOUT, H_STREETS, V_STREETS, SPECIAL_BLOCKS, DISTRICTS } from "./district.js";
 import { STYLES, NAMED_KIND, SIGN_COLORS, ALLEY_NAMES, WALKER_COLORS, CAR_COLORS } from "./names.js";
@@ -31,9 +32,11 @@ const pickH = (arr, a, b) => arr[Math.floor(hh(a, b) * arr.length) % arr.length]
 // Carriles de cada tipo de calle: [desplazamiento desde "at", sentido]
 // Se circula por la derecha: en horizontales la fila de arriba va al oeste;
 // en verticales la columna de la izquierda va al sur.
+// Con las calles ensanchadas (ver ensanche.js) cada carril mide casilla y media:
+// calle de 3 = 2 carriles; avenida de 7 = 2 carriles, mediana (casilla 3), 2 carriles.
 const LANE_LAYOUT = {
-  h: { calle: [[0, -1], [1, 1]], avenida: [[0, -1], [1, -1], [3, 1], [4, 1]] },
-  v: { calle: [[0, 1], [1, -1]], avenida: [[0, 1], [1, 1], [3, -1], [4, -1]] },
+  h: { calle: [[0.25, -1], [1.75, 1]], avenida: [[0.25, -1], [1.75, -1], [4.25, 1], [5.75, 1]] },
+  v: { calle: [[0.25, 1], [1.75, -1]], avenida: [[0.25, 1], [1.75, 1], [4.25, -1], [5.75, -1]] },
 };
 
 // Gente por manzana según el estilo del barrio (el polígono industrial está casi vacío)
@@ -111,18 +114,7 @@ function generateMap() {
     }
   }
 
-  // Nombres de calle pintados en la calzada, cada cierto tramo
-  for (const s of out.streets) {
-    const len = s.axis === "h" ? COLS : ROWS;
-    for (let k = 7; k < len - 4; k += 26) {
-      const free = s.axis === "h" ? !vCols.has(k) && !vCols.has(k - 1) && !vCols.has(k + 1)
-                                  : !hRows.has(k) && !hRows.has(k - 1) && !hRows.has(k + 1);
-      if (!free) continue;
-      out.labels.push(s.axis === "h"
-        ? { text: s.name, x: k, y: s.y + 0.5, color: "rgba(255,255,255,.28)", road: true }
-        : { text: s.name, x: s.x + 0.5, y: k, color: "rgba(255,255,255,.28)", rot: -Math.PI / 2, road: true });
-    }
-  }
+  // (los nombres de calle pintados en la calzada se ponen después de ensanchar)
 
   /* ---------- 2) Manzanas ---------- */
   const bands = (list, size) => {
@@ -312,33 +304,139 @@ function generateMap() {
   }
 
   /* ---------- 3) El núcleo original ---------- */
-  const ox = CORE.x, oy = CORE.y, C = CORE_LAYOUT;
-  for (const [t, x, y, w, h] of C.fills) fill(TILE[t], ox + x, oy + y, w, h);
-  for (const [i, j] of C.trees) addTree(ox + i, oy + j);
-  out.fountains.push({ x: ox + C.fountain.x, y: oy + C.fountain.y, w: C.fountain.w, h: C.fountain.h });
-  fill(WATER, ox + C.fountain.x, oy + C.fountain.y, C.fountain.w, C.fountain.h);
-  for (const [i, j] of C.benches) out.benches.push([ox + i, oy + j]);
+  const cx0 = CORE.x, cy0 = CORE.y, C = CORE_LAYOUT;
+  for (const [t, x, y, w, h] of C.fills) fill(TILE[t], cx0 + x, cy0 + y, w, h);
+  for (const [i, j] of C.trees) addTree(cx0 + i, cy0 + j);
+  out.fountains.push({ x: cx0 + C.fountain.x, y: cy0 + C.fountain.y, w: C.fountain.w, h: C.fountain.h });
+  fill(WATER, cx0 + C.fountain.x, cy0 + C.fountain.y, C.fountain.w, C.fountain.h);
+  for (const [i, j] of C.benches) out.benches.push([cx0 + i, cy0 + j]);
   for (const b of C.buildings) {
     const nb = {
-      ...b, x: ox + b.x, y: oy + b.y, door: [ox + b.door[0], oy + b.door[1], b.door[2]], core: true,
+      ...b, x: cx0 + b.x, y: cy0 + b.y, door: [cx0 + b.door[0], cy0 + b.door[1], b.door[2]], core: true,
       kind: NAMED_KIND[b.name] || "finca", style: "antic", district: "vella",
     };
     out.buildings.push(nb);
     fill(BUILD, nb.x, nb.y, nb.w, nb.h);
   }
   for (const p of C.props) {
-    out.props.push({ ...p, x: ox + p.x, y: oy + p.y });
-    fill(PROP, ox + p.x, oy + p.y, p.w, p.h);
+    out.props.push({ ...p, x: cx0 + p.x, y: cy0 + p.y });
+    fill(PROP, cx0 + p.x, cy0 + p.y, p.w, p.h);
   }
-  for (const z of C.zones) coreZones.push({ ...z, x: ox + z.x, y: oy + z.y });
-  for (const l of C.labels) out.labels.push({ ...l, x: ox + l.x, y: oy + l.y });
+  for (const z of C.zones) coreZones.push({ ...z, x: cx0 + z.x, y: cy0 + z.y });
+  for (const l of C.labels) out.labels.push({ ...l, x: cx0 + l.x, y: cy0 + l.y });
   // Gente de la plaza del núcleo
-  local("terraza", ox + 7.95, oy + 5.5, { face: [1, 0], sit: true, exact: true });
-  local("crio", ox + 25, oy + 3); local("crio", ox + 26, oy + 4, { face: [-1, 0] });
+  local("terraza", cx0 + 7.95, cy0 + 5.5, { face: [1, 0], sit: true, exact: true });
+  local("crio", cx0 + 25, cy0 + 3); local("crio", cx0 + 26, cy0 + 4, { face: [-1, 0] });
 
   /* ---------- 4) Gente en los bancos ---------- */
   for (const [i, j] of out.benches) {
     if (hh(i * 3, j * 5) < 0.6) local("banco", i + 0.5 + (hh(j, i) - 0.5) * 0.6, j + 0.8, { face: [0, -1], sit: true, exact: true });
+  }
+
+  /* ---------- 6) Zonas: rejilla con el índice de la zona de cada casilla ---------- */
+  out.zones = [];
+  out.zoneGrid = Array.from({ length: ROWS }, () => new Int16Array(COLS).fill(-1));
+  const paint = z => {
+    if (!z.district) z.district = districtOf(z.x + (z.w >> 1), z.y + (z.h >> 1)).name;
+    const idx = out.zones.push(z) - 1;
+    for (let j = Math.max(0, z.y); j < Math.min(ROWS, z.y + z.h); j++)
+      for (let i = Math.max(0, z.x); i < Math.min(COLS, z.x + z.w); i++) out.zoneGrid[j][i] = idx;
+  };
+  // de menos a más prioridad: calles (media antes que alta), áreas, núcleo
+  [...streetZones].sort((a, b) => RANK[a.vis] - RANK[b.vis]).forEach(paint);
+  areaZones.forEach(paint);
+  [...coreZones].reverse().forEach(paint);   // en el núcleo gana la primera de su lista
+
+  /* ---------- 9) Peatones: dan vueltas a una manzana por la acera ---------- */
+  // Cuántos y quiénes depende del barrio: oficinistas en el Eixample, obreros en el puerto...
+  let k = 0;
+  for (const b of out.blocks) {
+    if (b.core) continue;
+    const st = STYLES[b.style];
+    const n = Math.round(WALKER_DENSITY[b.style] * (b.w + b.h) / 22 + hh(b.x, b.y * 3) * 0.8);
+    for (let q = 0; q < n; q++, k++) {
+      const type = pickH(st.walkers, k, 503);
+      let path = [[b.x, b.y], [b.x + b.w - 1, b.y], [b.x + b.w - 1, b.y + b.h - 1], [b.x, b.y + b.h - 1]];
+      if (hh(k, 502) < 0.5) path.reverse();
+      const s = Math.floor(hh(k, 504) * 4);
+      path = [...path.slice(s), ...path.slice(0, s)];
+      out.walkers.push({ name: type, color: WALKER_COLORS[type] || "#9a9a9a", loop: true, path, dog: type === "Paseante con perro", cart: type === "Señora con carro" || type === "Madre con carrito" });
+    }
+    // un barrendero por cada pocas manzanas
+    if (hh(b.y, b.x * 7) < 0.18) out.walkers.push({ name: "Barrendero", color: "#e07a2a", loop: true, slow: true, path: [[b.x, b.y], [b.x + b.w - 1, b.y], [b.x + b.w - 1, b.y + b.h - 1], [b.x, b.y + b.h - 1]] });
+  }
+
+  /* ---------- 10) Ensanche: se estira todo a las casillas de ahora ---------- */
+  widen(out);
+  return streetLife(out);
+}
+
+// Pasa todo lo generado con el trazado de antes a las casillas de ahora (ver ensanche.js)
+function widen(out) {
+  const old = out.grid, oldZ = out.zoneGrid, oldD = out.districtGrid;
+  const grid = Array.from({ length: NEW_ROWS }, () => Array(NEW_COLS).fill(WALK));
+  const zoneGrid = Array.from({ length: NEW_ROWS }, () => new Int16Array(NEW_COLS).fill(-1));
+  const districtGrid = Array.from({ length: NEW_ROWS }, () => new Int8Array(NEW_COLS).fill(0));
+  for (let j = 0; j < NEW_ROWS; j++) {
+    const sj = SRC_Y[j];
+    for (let i = 0; i < NEW_COLS; i++) {
+      const si = SRC_X[i];
+      let t = old[sj][si];
+      // una casilla nueva copia el suelo de al lado, pero nunca lo que estorba (árbol, papelera...)
+      if ((INSERTED_X[i] || INSERTED_Y[j]) && SOLID.has(t) && t !== MEDIAN) t = WALK;
+      grid[j][i] = t;
+      zoneGrid[j][i] = oldZ[sj][si];
+      districtGrid[j][i] = oldD[sj][si];
+    }
+  }
+  out.grid = grid; out.zoneGrid = zoneGrid; out.districtGrid = districtGrid;
+
+  const pt = ([i, j]) => [ox(i), oy(j)];
+  const box = o => Object.assign(o, { x: ox(o.x), y: oy(o.y) });
+  for (const b of out.buildings) { box(b); b.door = [ox(b.door[0]), oy(b.door[1]), b.door[2]]; }
+  out.trees = out.trees.map(pt);
+  out.benches = out.benches.map(pt);
+  out.fountains.forEach(box);
+  out.props.forEach(box);
+  out.labels.forEach(box);
+  out.lamps.forEach(box);       // las de la mediana (las de las aceras se ponen después)
+  out.locals.forEach(box);
+  out.zones = out.zones.map(oRect);
+  out.blocks = out.blocks.map(oRect);
+  out.districts = out.districts.map(oRect);
+  for (const w of out.walkers) w.path = w.path.map(pt);
+  // Calles con su anchura nueva: empiezan donde acaba la acera nueva
+  out.streets = out.streets.map(s => s.axis === "h"
+    ? { ...s, y: oy(s.at), h: NEW_WIDTH[s.kind], w: NEW_COLS }
+    : { ...s, x: ox(s.at), w: NEW_WIDTH[s.kind], h: NEW_ROWS });
+}
+
+// Lo que va pegado a la calle se coloca ya con las calles anchas
+function streetLife(out) {
+  const COLS = NEW_COLS, ROWS = NEW_ROWS, grid = out.grid;
+  const inMap = (i, j) => i >= 0 && j >= 0 && i < COLS && j < ROWS;
+  const local = (role, x, y, extra = {}) => out.locals.push({ role, x, y, ...extra });
+  const doorFront = b => {
+    const [dx, dy, s] = b.door;
+    return s === "N" ? [dx, dy - 1] : s === "S" ? [dx, dy + 1] : s === "W" ? [dx - 1, dy] : [dx + 1, dy];
+  };
+  const vCols = new Set(), hRows = new Set();
+  for (const s of out.streets) {
+    if (s.axis === "v") for (let i = s.x; i < s.x + s.w; i++) vCols.add(i);
+    else for (let j = s.y; j < s.y + s.h; j++) hRows.add(j);
+  }
+  // Nombres de calle pintados en la calzada, cada cierto tramo (en la avenida, en el carril de arriba/izquierda)
+  for (const s of out.streets) {
+    const len = s.axis === "h" ? COLS : ROWS;
+    const mid = s.kind === "avenida" ? 1.5 : 1.5;
+    for (let k = 9; k < len - 5; k += 32) {
+      const free = s.axis === "h" ? !vCols.has(k) && !vCols.has(k - 3) && !vCols.has(k + 3)
+                                  : !hRows.has(k) && !hRows.has(k - 3) && !hRows.has(k + 3);
+      if (!free) continue;
+      out.labels.push(s.axis === "h"
+        ? { text: s.name, x: k, y: s.y + mid, color: "rgba(255,255,255,.28)", road: true }
+        : { text: s.name, x: s.x + mid, y: k, color: "rgba(255,255,255,.28)", rot: -Math.PI / 2, road: true });
+    }
   }
 
   /* ---------- 5) Farolas y paradas de autobús en las aceras ---------- */
@@ -375,20 +473,6 @@ function generateMap() {
       }
     }
   }
-
-  /* ---------- 6) Zonas: rejilla con el índice de la zona de cada casilla ---------- */
-  out.zones = [];
-  out.zoneGrid = Array.from({ length: ROWS }, () => new Int16Array(COLS).fill(-1));
-  const paint = z => {
-    if (!z.district) z.district = districtOf(z.x + (z.w >> 1), z.y + (z.h >> 1)).name;
-    const idx = out.zones.push(z) - 1;
-    for (let j = Math.max(0, z.y); j < Math.min(ROWS, z.y + z.h); j++)
-      for (let i = Math.max(0, z.x); i < Math.min(COLS, z.x + z.w); i++) out.zoneGrid[j][i] = idx;
-  };
-  // de menos a más prioridad: calles (media antes que alta), áreas, núcleo
-  [...streetZones].sort((a, b) => RANK[a.vis] - RANK[b.vis]).forEach(paint);
-  areaZones.forEach(paint);
-  [...coreZones].reverse().forEach(paint);   // en el núcleo gana la primera de su lista
 
   /* ---------- 7) Cruces y carriles ---------- */
   const hs = out.streets.filter(s => s.axis === "h"), vs = out.streets.filter(s => s.axis === "v");
@@ -430,25 +514,6 @@ function generateMap() {
       x: L.axis === "h" ? pos : L.c, y: L.axis === "h" ? L.c : pos,
       speed: 65, color: "#f4f4f4", police: true,
     });
-  }
-
-  /* ---------- 9) Peatones: dan vueltas a una manzana por la acera ---------- */
-  // Cuántos y quiénes depende del barrio: oficinistas en el Eixample, obreros en el puerto...
-  let k = 0;
-  for (const b of out.blocks) {
-    if (b.core) continue;
-    const st = STYLES[b.style];
-    const n = Math.round(WALKER_DENSITY[b.style] * (b.w + b.h) / 22 + hh(b.x, b.y * 3) * 0.8);
-    for (let q = 0; q < n; q++, k++) {
-      const type = pickH(st.walkers, k, 503);
-      let path = [[b.x, b.y], [b.x + b.w - 1, b.y], [b.x + b.w - 1, b.y + b.h - 1], [b.x, b.y + b.h - 1]];
-      if (hh(k, 502) < 0.5) path.reverse();
-      const s = Math.floor(hh(k, 504) * 4);
-      path = [...path.slice(s), ...path.slice(0, s)];
-      out.walkers.push({ name: type, color: WALKER_COLORS[type] || "#9a9a9a", loop: true, path, dog: type === "Paseante con perro", cart: type === "Señora con carro" || type === "Madre con carrito" });
-    }
-    // un barrendero por cada pocas manzanas
-    if (hh(b.y, b.x * 7) < 0.18) out.walkers.push({ name: "Barrendero", color: "#e07a2a", loop: true, slow: true, path: [[b.x, b.y], [b.x + b.w - 1, b.y], [b.x + b.w - 1, b.y + b.h - 1], [b.x, b.y + b.h - 1]] });
   }
 
   return out;
