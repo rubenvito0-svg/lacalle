@@ -265,7 +265,10 @@ export function createRenderer2D(canvas, overlay) {
       const p = world.players[lastPlayerId];
       const wp = { x: sx + Math.round(cam.x), y: sy - HUD_H + Math.round(cam.y) };
       const t = interactables(world, areaOfEntity(p)).find(n => dist(n, wp) < 16);
-      return t ? t.id : null;
+      if (t) return t.id;
+      // Otro jugador (online): clic encima = menú entre jugadores (sim/social.js)
+      const q = Object.values(world.players).find(q => q !== p && q.x != null && (q.area || "street") === ((p && p.area) || "street") && dist(q, wp) < 18);
+      return q ? q.id : null;
     },
   };
 }
