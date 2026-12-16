@@ -34,7 +34,7 @@ import { ditchGoods } from "./persecucion.js";
 import { JAIL_OPTIONS, jailPunch } from "./jail.js";
 import { GANG_OPTIONS } from "./gangs.js";
 import { MISSION_OPTIONS, missionBefore, missionAfterChoose, missionEvent } from "./missions.js";
-import { SOCIAL_OPTIONS, openSocial, chat } from "./social.js";
+import { SOCIAL_OPTIONS, openSocial, socialWith, nearestPlayer, chat } from "./social.js";
 import { CHARLA_OPTIONS } from "./charla.js";
 import { NOCHE_OPTIONS } from "./nocturnas.js";
 import { OCIO_OPTIONS } from "./ocio.js";
@@ -83,9 +83,14 @@ export function dispatch(world, playerId, action) {
       if (p.dialog) return;
       if (action.targetId == null) {
         const t = p.nearId && entityById(world, p.nearId);
-        if (t && isInteractable(t) && sameArea(t, p) && reachDist(p, t) <= INTERACT_R) interact(world, p, t);
+        const ok = t && isInteractable(t) && sameArea(t, p) && reachDist(p, t) <= INTERACT_R;
+        // Otro jugador más cerca que lo demás: E abre el menú entre jugadores (sim/social.js)
+        const q = world.online && nearestPlayer(world, p);
+        if (q && (!ok || dist(q, p) < reachDist(p, t))) { socialWith(world, p, q.id); return; }
+        if (ok) interact(world, p, t);
         return;
       }
+      if (action.targetId !== p.id && world.players[action.targetId]) { socialWith(world, p, action.targetId); return; }   // clic sobre otro jugador
       const t = entityById(world, action.targetId);
       if (!t || !isInteractable(t) || !sameArea(t, p)) return;   // solo lo que está en tu misma zona
       if (reachDist(p, t) <= INTERACT_R + 12) interact(world, p, t);

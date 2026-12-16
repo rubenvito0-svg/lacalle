@@ -145,7 +145,7 @@ const TAGS = ["Respira, nano", "Un cigarrito y seguimos", "La calle espera", "Tr
 const CONTROLS = [
   ["WASD", "moverse"], ["E / clic", "hablar, usar, entrar"], ["1-6", "elegir en un diálogo"], ["Espacio", "pegar"],
   ["T", "tratar con otro jugador"], ["Enter", "chat (online)"], ["G", "tirar el género si te persiguen"], ["M", "mapa del barrio"],
-  ["V", "vista 3D / 2D"], ["F", "pantalla completa"], ["N", "silenciar"], ["− / +", "volumen"], ["P", "pausa"], ["R", "reiniciar partida"],
+  ["V", "vista 3D / 2D"], ["F", "pantalla completa"], ["N", "silenciar"], ["− / +", "volumen"], ["P", "pausa"],
 ];
 const CREDITS = [
   ["Idea y dirección", "Rubén y Claude"], ["Programación", "Rubén y Claude"], ["Barrio y gráficos 3D", "Rubén y Claude"],

@@ -2419,6 +2419,13 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
         const d = Math.hypot(s.x - sx, s.y - sy);
         if (d < bestD) { bestD = d; best = e; }
       }
+      // Otros jugadores (online): clic encima = menú entre jugadores (sim/social.js)
+      for (const q of Object.values(world.players)) {
+        if (q === p || q.x == null || (q.area || "street") !== ((p && p.area) || "street") || !nearCam(q)) continue;
+        const s = project(q.x, q.y, 0.5);
+        const d = Math.hypot(s.x - sx, s.y - sy);
+        if (d < bestD) { bestD = d; best = q; }
+      }
       return best ? best.id : null;
     },
   };

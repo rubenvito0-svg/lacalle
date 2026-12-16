@@ -975,7 +975,6 @@ window.addEventListener("keydown", e => {
   keys[e.code] = true;
   if (e.repeat) return;
 
-  if (e.code === "KeyR") { resetGame(); return; }
   if (state !== "playing") return;
 
   if (dialog) {
@@ -1404,7 +1403,7 @@ function drawHUD() {
       : "Sin encargo: habla con Lola en el kiosco de la plaza. O búscate la vida.", 14, 40);
   }
   ctx.textAlign = "right"; ctx.fillStyle = "#6b6359"; ctx.font = "12px system-ui, sans-serif";
-  ctx.fillText("WASD/Flechas · E/clic: interactuar · R: reiniciar", canvas.width - 14, 40);
+  ctx.fillText("WASD/Flechas · E/clic: interactuar", canvas.width - 14, 40);
 
   // --- Línea 3: mochila, zona y patrulla
   x = 14;

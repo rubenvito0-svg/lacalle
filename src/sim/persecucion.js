@@ -292,7 +292,7 @@ export function startChase(world, p, by, crime = "un delito") {
     car: car ? car.id : null, backup: false };
   // los agentes que ya estaban fuera (p. ej. viniendo a registrarte) pasan a correr
   let any = false;
-  for (const k of cops(world)) if (k.target === p.id && k.mode !== "back") { k.mode = "chase"; any = true; shout(world, k, pick(world, SHOUT_CHASE)); }
+  for (const k of cops(world)) if (k.target === p.id && k.mode !== "back" && k.mode !== "boarding") { k.mode = "chase"; any = true; shout(world, k, pick(world, SHOUT_CHASE)); }
   if (car) {
     crewOf(car);
     car.mode = "chase"; car.target = p.id; car.path = null; car.pathT = 0; car.hold = 0;
@@ -346,8 +346,15 @@ function arrest(world, p, by) {
   world.events.push({ type: "chaseEnd", id: p.id, how: "caught", x: p.x, y: p.y, area: STREET });
   const crime = w.crime || "un delito";
   release(world, p);
-  // el agente que te ha cogido se queda a tu lado mientras te esposan
-  if (by && by.kind === "cop") { by.mode = "hold"; by.target = p.id; }
+  // el agente que te ha cogido se queda a tu lado mientras te esposan. Si te ha cerrado el
+  // paso el coche, el agente a pie más cercano viene a esposarte (antes se volvía al coche
+  // y desaparecía delante de tus narices)
+  let guard = by && by.kind === "cop" ? by : null;
+  if (!guard) {
+    let bd = 260;
+    for (const k of cops(world)) if (k.mode === "back" && k.target === p.id && dist(k, p) < bd) { bd = dist(k, p); guard = k; }
+  }
+  if (guard) { guard.mode = "hold"; guard.target = p.id; guard.path = null; guard.delay = 0; }
   // Escena de la detención (unos segundos, con música) y luego al calabozo (sim/jail.js)
   startArrest(world, p, { crime, sev, ran: !!extra, lost: had ? lost : "", paid,
     text: `Te reducen contra el capó del zeta. Detenido por ${crime}${extra ? " y resistencia a la autoridad" : ""}. ` +
@@ -465,6 +472,13 @@ function tickWanted(world, p, dt) {
   }
 }
 
+// Punto de la puerta del coche por el lado en el que está el agente
+const BOARD_T = 0.45;
+function doorOf(car, k) {
+  if (car.axis === "h") return { x: car.x, y: car.y + Math.sign((k.y - car.y) || 1) * 15 };
+  return { x: car.x + Math.sign((k.x - car.x) || 1) * 15, y: car.y };
+}
+
 function tickCop(world, k, dt) {
   const p = world.players[k.target];
   const car = carById(world, k.carId);
@@ -474,10 +488,20 @@ function tickCop(world, k, dt) {
     if (p && p.arrest && p.status === "playing") { k.fx = p.x - k.x; k.fy = p.y - k.y; if (dist(k, p) > 18) moveCop(world, k, p.x, p.y, CHASE.walk, dt); return; }
     k.mode = "back"; k.path = null;
   }
-  if (!p || p.status !== "playing" || (k.mode !== "back" && !p.wanted)) { k.mode = "back"; }
+  if (!p || p.status !== "playing" || (k.mode !== "back" && k.mode !== "boarding" && !p.wanted)) { k.mode = "back"; }
 
   if (k.mode === "back") {
-    if (moveCop(world, k, car.x, car.y, CHASE.back, dt) || dist(k, car) < 22) { k.dead = true; car.crew = (car.crew || 0) + 1; }
+    // Vuelve a la puerta del coche (no al centro: si no, se "esfumaba" al lado del zeta)
+    const door = doorOf(car, k);
+    if (moveCop(world, k, door.x, door.y, CHASE.back, dt) || dist(k, door) < 6) { k.mode = "boarding"; k.boardT = BOARD_T; k.path = null; }
+    return;
+  }
+  if (k.mode === "boarding") {           // se sube: entra despacio en el coche (la carrocería lo tapa) y entonces sí se va
+    k.boardT -= dt;
+    const dx = car.x - k.x, dy = car.y - k.y, d = Math.hypot(dx, dy) || 1;
+    const step = Math.min(d, 40 * dt);
+    k.x += dx / d * step; k.y += dy / d * step; k.fx = dx / d; k.fy = dy / d;
+    if (k.boardT <= 0) { k.dead = true; car.crew = (car.crew || 0) + 1; }
     return;
   }
   if (k.delay > 0) { k.delay -= dt; k.fx = p.x - k.x; k.fy = p.y - k.y; return; }
