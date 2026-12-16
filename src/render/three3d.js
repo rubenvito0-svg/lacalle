@@ -39,6 +39,7 @@ import { shade } from "./util.js";
 import { HUD_H, jobGuide } from "./overlay.js";
 import { visionCones, paintCone } from "./vision.js";
 import { GANGS } from "../data/gangs.js";
+import { INAKI } from "../data/inaki.js";
 import { DECOR, FAROLAS, barrioAt, especieAt } from "../data/barrios.js";
 
 const TILT = 55 * Math.PI / 180;   // inclinación de la cámara (90° = cenital pura)
@@ -2152,7 +2153,62 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const busDoorGeo = new THREE.BoxGeometry(0.34, 0.7, 0.02), busDoorFrame = new THREE.BoxGeometry(0.38, 0.04, 0.025);
   const busSignGeo = new THREE.BoxGeometry(0.02, 0.1, 0.5), busStripeGeo = new THREE.BoxGeometry(2.13, 0.05, 0.795);
   const glassMat = () => mat("#1e2a36", { roughness: 0.15, metalness: 0.6 });
+  // Moto de Iñaki (sim/inaki.js): scooter azul con él montado (pelo negro, chaqueta negra).
+  // El frente es +x, como los coches.
+  const motoGeo = {
+    floor: new THREE.BoxGeometry(0.42, 0.06, 0.22),
+    tail: extrude([[-0.42, 0.2], [-0.05, 0.2], [0.02, 0.32], [-0.1, 0.5], [-0.4, 0.5], [-0.5, 0.4]], 0.3, 0.05),
+    shield: extrude([[0.2, 0.18], [0.32, 0.18], [0.36, 0.72], [0.28, 0.76], [0.24, 0.6]], 0.3, 0.04),
+    fender: extrude([[0.24, 0.22], [0.48, 0.22], [0.46, 0.32], [0.3, 0.34]], 0.14, 0.03),
+    seat: new THREE.BoxGeometry(0.46, 0.07, 0.24),
+    stem: new THREE.CylinderGeometry(0.025, 0.025, 0.3, 8),
+    bar: new THREE.CylinderGeometry(0.018, 0.018, 0.5, 8),
+    grip: new THREE.CylinderGeometry(0.026, 0.026, 0.09, 8),
+    lamp: new THREE.SphereGeometry(0.055, 10, 8),
+    wheel: new THREE.CylinderGeometry(0.15, 0.15, 0.08, 16),
+    hub: new THREE.CylinderGeometry(0.07, 0.07, 0.084, 10),
+    pipe: new THREE.CylinderGeometry(0.03, 0.04, 0.34, 8),
+    mirror: new THREE.BoxGeometry(0.02, 0.05, 0.07),
+    box: new THREE.BoxGeometry(0.26, 0.2, 0.3),
+  };
+  function makeMoto(c) {
+    const g = new THREE.Group();
+    const paint = mat(c.color, { roughness: 0.3, metalness: 0.35 }), dark = mat("#1a1a1a", { roughness: 0.9 });
+    const chrome = mat("#c9ccd2", { roughness: 0.25, metalness: 0.9 });
+    add(new THREE.Mesh(motoGeo.floor, mat("#2a2a2a")), g).position.set(0.05, 0.2, 0);
+    add(new THREE.Mesh(motoGeo.tail, paint), g);
+    add(new THREE.Mesh(motoGeo.shield, paint), g);
+    add(new THREE.Mesh(motoGeo.fender, paint), g);
+    add(new THREE.Mesh(motoGeo.seat, mat("#151515", { roughness: 0.6 })), g).position.set(-0.24, 0.535, 0);
+    add(new THREE.Mesh(motoGeo.box, paint), g).position.set(-0.52, 0.62, 0);   // baúl trasero
+    const stem = add(new THREE.Mesh(motoGeo.stem, chrome), g, false); stem.position.set(0.32, 0.86, 0); stem.rotation.z = -0.25;
+    const bar = add(new THREE.Mesh(motoGeo.bar, chrome), g, false); bar.position.set(0.28, 1.0, 0); bar.rotation.x = Math.PI / 2;
+    for (const z of [0.24, -0.24]) {
+      const gr = add(new THREE.Mesh(motoGeo.grip, dark), g, false); gr.position.set(0.28, 1.0, z); gr.rotation.x = Math.PI / 2;
+      add(new THREE.Mesh(motoGeo.mirror, chrome), g, false).position.set(0.27, 1.12, z * 0.85);
+    }
+    add(new THREE.Mesh(motoGeo.lamp, mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1 })), g, false).position.set(0.37, 0.92, 0);
+    add(new THREE.Mesh(lightGeo, mat("#b01818", { emissive: "#c01818", emissiveIntensity: 0.7 })), g, false).position.set(-0.67, 0.6, 0);
+    for (const x of [0.36, -0.36]) {
+      const t = add(new THREE.Mesh(motoGeo.wheel, dark), g, false); t.position.set(x, 0.15, 0); t.rotation.x = Math.PI / 2;
+      const h = add(new THREE.Mesh(motoGeo.hub, chrome), g, false); h.position.set(x, 0.15, 0); h.rotation.x = Math.PI / 2;
+    }
+    const pipe = add(new THREE.Mesh(motoGeo.pipe, chrome), g, false); pipe.position.set(-0.4, 0.2, -0.14); pipe.rotation.z = Math.PI / 2 + 0.15;
+    // Iñaki montado: sentado, mirando al frente (+x), con las manos en el manillar
+    const rider = makePerson("#141414", null, looksFor("inaki", { name: "Iñaki", look: INAKI.look }), { sit: true });
+    scene.remove(rider); g.add(rider);
+    rider.rotation.y = Math.PI / 2;
+    rider.position.set(-0.24, 0.1, 0);
+    const U = rider.userData;
+    U.arms.forEach((a, i) => { a.rotation.x = -1.25; a.rotation.z = (i ? -1 : 1) * -0.28; });
+    U.body.rotation.x = 0.12;              // un poco echado hacia delante
+    U.head.rotation.x = -0.1;
+    scene.add(g);
+    return { obj: g, lights: null, doors: null, rider };
+  }
+
   function makeCar(c) {
+    if (c.model === "moto") return makeMoto(c);
     const g = new THREE.Group();
     const model = c.police ? "car" : c.model || "car";
     const M = CAR[model === "taxi" ? "car" : model];
@@ -2372,7 +2428,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     return { x: (v3.x + 1) / 2 * CW, y: (1 - v3.y) / 2 * CH };
   }
   const view = {
-    head: e => { const s = project(e.x, e.y, e.kind === "stash" || e.kind === "spot" ? 0.5 : e.kind === "door" || e.kind === "exit" ? 1.6 : e.sit ? 1.0 : 1.1); s.y -= 10; return s; },
+    head: e => { const s = project(e.x, e.y, e.kind === "stash" || e.kind === "spot" ? 0.5 : e.kind === "door" || e.kind === "exit" ? 1.6 : e.sit ? 1.0 : e.kind === "rider" ? 1.35 : 1.1); s.y -= 10; return s; },
     foot: e => { const s = project(e.x, e.y, 0); s.y += 10; return s; },
     point: (x, y) => project(x, y, 1.0),
   };
@@ -2493,6 +2549,11 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       if (!show) continue;
       k.obj.position.set(u(c.x), 0, u(c.y));
       k.obj.rotation.y = c.axis === "h" ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
+      if (k.rider) {   // Iñaki: la cabeza mira a los lados cuando va despacio (o se gira hacia ti si le hablas)
+        const hd = k.rider.userData.head, slow = 1 - Math.min(1, (c.v || 0) / 60);
+        hd.rotation.y = Math.sin(time * 0.9 + 1.3) * 0.5 * slow;
+        k.obj.position.y = Math.sin(time * 38) * 0.004 * (0.4 + slow);   // el motor hace vibrar la moto
+      }
       if (k.doors) for (const d of k.doors) {   // las puertas del bus se abren deslizando hacia fuera
         d.open += ((c.doors ? 1 : 0) - d.open) * Math.min(1, dt * 6);
         d.d.position.set(d.x - d.open * 0.3, 0.5, 0.385 + d.open * 0.06);

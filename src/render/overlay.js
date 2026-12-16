@@ -201,6 +201,12 @@ export function createOverlay(canvas) {
       const f = view.foot(l);
       smallLabel(f.x, f.y, l.name, l.role === "chulo" ? "#ff6b6b" : l.color);
     }
+    // Iñaki en su moto azul (sim/inaki.js): su nombre cuando lo tienes cerca
+    if (!inside) for (const c of world.cars) {
+      if (c.kind !== "rider" || c.hidden > 0 || dist(c, p) >= 130) continue;
+      const f = view.foot(c);
+      smallLabel(f.x, f.y, `${c.name} · moto azul`, "#6fa8ff");
+    }
     for (const s of world.gangSpots || []) {
       if (!sameArea(s, p)) continue;
       const d = dist(s, p);
