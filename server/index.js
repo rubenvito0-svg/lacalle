@@ -31,6 +31,7 @@ import { PLAYER_SPEED, PH } from "../src/config.js";
 import { buildSnapshot } from "./snapshot.js";
 import { register, login, me, checkToken, getAccount, savePlayer } from "./accounts.js";
 import { isAdmin, bannedFor, adminCommand } from "./admin.js";
+import { sendIdea, ideasAdmin } from "./ideas.js";
 import { playerZone } from "../src/sim/player.js";
 import { moveMods } from "../src/sim/consumo.js";
 import { GANGS } from "../src/data/gangs.js";
@@ -152,12 +153,15 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end("No existe"); }
 });
 
-/* ---------- Cuentas: POST /api/registro, /api/entrar, /api/yo ---------- */
+/* ---------- Cuentas: POST /api/registro, /api/entrar, /api/yo · Buzón: POST /api/ideas ---------- */
 async function api(req, res, path) {
-  const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(obj)); };
+  // El buzón de ideas también se usa desde el juego en local (Calle.html), que vive en otra dirección
+  const cors = path === "/api/ideas" ? { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" } : {};
+  const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(obj)); };
+  if (req.method === "OPTIONS" && path === "/api/ideas") { res.writeHead(204, { ...cors, "access-control-allow-methods": "POST" }); res.end(); return; }
   if (req.method !== "POST") return send(405, { error: "Usa POST" });
   let raw = "";
-  for await (const chunk of req) { raw += chunk; if (raw.length > 2048) return send(413, { error: "Demasiado largo" }); }
+  for await (const chunk of req) { raw += chunk; if (raw.length > 4096) return send(413, { error: "Demasiado largo" }); }
   let b; try { b = JSON.parse(raw || "{}"); } catch { return send(400, { error: "Petición rara" }); }
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
   try {
@@ -165,6 +169,7 @@ async function api(req, res, path) {
     if (path === "/api/registro") out = await register(b.usuario, b.clave, ip);
     else if (path === "/api/entrar") out = await login(b.usuario, b.clave, ip);
     else if (path === "/api/yo") out = await me(b.token);
+    else if (path === "/api/ideas") out = await sendIdea(b, ip);
     else return send(404, { error: "No existe" });
     send(out.error ? 400 : 200, out);
   } catch (e) { console.error(e); send(500, { error: "Error del servidor" }); }
@@ -199,6 +204,12 @@ wss.on("connection", ws => {
     if (!sess) return;
     if (m.t === "pos") { movePlayer(sess, m); return; }
     if (m.t === "who") { ws.send(JSON.stringify({ t: "who", list: whoList(sess) })); return; }   // menú de pausa (src/menu/pause.js)
+    if (m.t === "admin" && (m.cmd === "ideas" || m.cmd === "idea")) {   // buzón de ideas (server/ideas.js)
+      if (!isAdmin(sess.key)) { ws.send(JSON.stringify({ t: "admin", ok: false, msg: "No eres administrador" })); return; }
+      ideasAdmin(m).then(r => ws.send(JSON.stringify({ t: "admin", ...r })))
+        .catch(e => { console.error(e); ws.send(JSON.stringify({ t: "admin", ok: false, msg: "Error leyendo el buzón" })); });
+      return;
+    }
     if (m.t === "admin") { ws.send(JSON.stringify({ t: "admin", ...adminCommand(adminCtx, sess, m) })); return; }
     if (m.t === "act" && m.a && typeof m.a.type === "string") {
       if (m.a.type === "move") return;   // online el movimiento llega con "pos" (ver movePlayer)

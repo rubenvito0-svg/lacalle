@@ -95,7 +95,7 @@ export function createSocialUI(stage, { getPlayer, getWorld, send, isOnline, isB
         hint.textContent = "";
         if (name) {
           const k1 = document.createElement("kbd"), k2 = document.createElement("kbd");
-          k1.textContent = "T"; k2.textContent = "Enter";
+          k1.textContent = "E";  k2.textContent = "Enter";
           hint.append(k1, `Tratar con ${name}   ·   `, k2, "Chat");
         }
       }

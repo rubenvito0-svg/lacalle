@@ -5,7 +5,7 @@
    la acción al servidor en vez de ejecutarla en local.
    ===================================================================== */
 
-export function createInput(canvas, { getPlayer, send, restart, toggleView, overlay, pickAt }) {
+export function createInput(canvas, { getPlayer, send, toggleView, overlay, pickAt }) {
   const keys = {};
 
   window.addEventListener("keydown", e => {
@@ -13,7 +13,6 @@ export function createInput(canvas, { getPlayer, send, restart, toggleView, over
     keys[e.code] = true;
     if (e.repeat) return;
 
-    if (e.code === "KeyR") { restart(); return; }
     if (e.code === "KeyV") { toggleView(); return; }
     if (e.code === "KeyM" || (e.code === "Escape" && overlay.mapOpen)) {
       overlay.toggleMap();

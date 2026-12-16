@@ -13,6 +13,7 @@
    ===================================================================== */
 import { repTitle, playerZone } from "../sim/player.js";
 import { dayOf, clockText } from "../sim/clock.js";
+import { openIdeas } from "./ideas.js";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Bungee&family=Permanent+Marker&display=swap";
 
@@ -144,7 +145,7 @@ const TAGS = ["Respira, nano", "Un cigarrito y seguimos", "La calle espera", "Tr
 const CONTROLS = [
   ["WASD", "moverse"], ["E / clic", "hablar, usar, entrar"], ["1-6", "elegir en un diálogo"], ["Espacio", "pegar"],
   ["T", "tratar con otro jugador"], ["Enter", "chat (online)"], ["G", "tirar el género si te persiguen"], ["M", "mapa del barrio"],
-  ["V", "vista 3D / 2D"], ["F", "pantalla completa"], ["N", "silenciar"], ["− / +", "volumen"], ["P", "pausa"], ["R", "reiniciar partida"],
+  ["V", "vista 3D / 2D"], ["F", "pantalla completa"], ["N", "silenciar"], ["− / +", "volumen"], ["P", "pausa"],
 ];
 const CREDITS = [
   ["Idea y dirección", "Rubén y Claude"], ["Programación", "Rubén y Claude"], ["Barrio y gráficos 3D", "Rubén y Claude"],
@@ -177,6 +178,7 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
         <button class="lc-p-btn" data-a="options"><i>♪</i>Opciones</button>
         <button class="lc-p-btn" data-a="controls"><i>⌨</i>Controles</button>
         <button class="lc-p-btn" data-a="credits"><i>★</i>Créditos</button>
+        <button class="lc-p-btn" data-a="ideas"><i>💡</i>Ideas<small>buzón</small></button>
         <button class="lc-p-btn danger" data-a="quit"><i>⏏</i>Salir al menú</button>
       </div>
       <div class="lc-p-right"></div>
@@ -186,7 +188,7 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
   const $ = s => root.querySelector(s);
   const buttons = [...root.querySelectorAll(".lc-p-btn")];
   const right = $(".lc-p-right");
-  let open = false, sel = 0, section = "home", whoTimer = 0, who = null;
+  let open = false, sel = 0, section = "home", whoTimer = 0, who = null, ideas = null;
 
   /* ---------- Paneles de la derecha ---------- */
   function homeCard() {
@@ -261,6 +263,7 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
   }
   function act(a) {
     if (a === "resume") return close();
+    if (a === "ideas") { if (!ideas) ideas = openIdeas(root, { donde: "pausa", onClose: () => { ideas = null; root.focus(); } }); return; }
     section = section === a && a !== "quit" ? "home" : a;
     render();
   }
@@ -291,6 +294,12 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
       if (e.type === "keydown" && e.code === "KeyP" && !e.repeat && !typing && canOpen()) { e.preventDefault(); e.stopImmediatePropagation(); show(); }
       return;
     }
+    // Con el buzón de ideas abierto, el teclado es suyo (se escribe en él); Esc lo cierra
+    if (ideas) {
+      if (e.type === "keydown" && e.code === "Escape") { e.preventDefault(); ideas.close(); }
+      e.stopImmediatePropagation();
+      return;
+    }
     e.stopImmediatePropagation();
     if (e.type !== "keydown") return;
     if (e.code === "KeyP") { e.preventDefault(); close(); }
@@ -318,6 +327,7 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
   function close() {
     if (!open) return;
     open = false;
+    if (ideas) ideas.close();
     clearInterval(whoTimer);
     root.classList.remove("on");
     const c = stage.querySelector("#game"); if (c) c.focus();

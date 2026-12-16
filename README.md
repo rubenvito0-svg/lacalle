@@ -19,7 +19,7 @@ Al usar módulos JavaScript ya no funciona abriendo `index.html` con doble clic.
 Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir opciones,
 **M** para el mapa completo del barrio, **V** para cambiar entre vista 3D (por defecto) y 2D,
 **T** para tratar con otro jugador, **Enter** para chatear,
-**C** para tomarte algo de la bolsa o la mochila, R para reiniciar, **N** para silenciar el sonido y **− / +** para el volumen.
+**C** para tomarte algo de la bolsa o la mochila, **N** para silenciar el sonido y **− / +** para el volumen.
 
 El barrio se diseñó en 160 × 120 casillas y, con las calles ensanchadas, mide 197 × 151. El trazado (calles, avenidas, plazas, mercado, jardín,
 solares y el núcleo original) está escrito a mano en `src/data/district.js`; las manzanas

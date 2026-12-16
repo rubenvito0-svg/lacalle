@@ -75,7 +75,7 @@ export const COP_SIGHT = 130;
 // Un agente a pie que te ve de cerca (los que se han bajado del coche)
 export function copSees(world, p) {
   if (isInside(p)) return null;
-  for (const k of world.cops || []) if (k.mode !== "back" && inCone(k, p, COP_SIGHT)) return k;
+  for (const k of world.cops || []) if (k.mode !== "back" && k.mode !== "boarding" && inCone(k, p, COP_SIGHT)) return k;
   return null;
 }
 

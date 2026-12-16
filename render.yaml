@@ -18,3 +18,5 @@ services:
         sync: false
       - key: GOOGLE_SITE_VERIFICATION   # código de Google Search Console (etiqueta HTML): se pone a mano en Render
         sync: false
+      - key: DISCORD_WEBHOOK_URL       # enlace del webhook del canal de Discord donde llegan las ideas del buzón: se pone a mano en Render
+        sync: false
