@@ -8,6 +8,7 @@
    ===================================================================== */
 import { T } from "../config.js";
 import { CORE } from "./district.js";
+import { ox, oy } from "./ensanche.js";
 
 export const JOSE = "joseenrique";
 
@@ -17,7 +18,7 @@ export const AUDIFONOS = [
     found: "¡Anda! Un audífono en el borde de la fuente, todo mojado y pitando como una tetera. Uno menos." },
   { id: "der", name: "el audífono derecho",   tx: 4,  ty: 16, dx: -4, dy: 8,
     found: "Entre las piedras del solar, pitando como loco: ¡el otro audífono! Tiene un pelo de perro pegado. Mejor no preguntar." },
-].map(a => ({ ...a, x: (a.tx + CORE.x) * T + T / 2 + a.dx, y: (a.ty + CORE.y) * T + T / 2 + a.dy }));
+].map(a => ({ ...a, x: ox(a.tx + CORE.x) * T + T / 2 + a.dx, y: oy(a.ty + CORE.y) * T + T / 2 + a.dy }));
 
 export const PICK_R = 22;          // a esta distancia (px) lo coges
 export const BEEP_R = 6 * T;       // desde aquí ya se le oye pitar

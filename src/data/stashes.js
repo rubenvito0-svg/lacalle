@@ -15,6 +15,7 @@
    ===================================================================== */
 import { T } from "../config.js";
 import { CORE } from "./district.js";
+import { ox, oy } from "./ensanche.js";
 
 export const STASH_CHECK_PERIOD = 10;   // cada cuántos segundos se revisa si alguien encuentra un alijo
 export const SUSPICION_DECAY = 0.25;    // sospecha que se olvida por segundo
@@ -43,7 +44,7 @@ export const STASH_DEFS = [
     lockedText: "¿Guardarte cosas en mi casa? A ti no te conozco de nada, nene.",
   },
 ].map(d => ({
-  ...d, x: d.x + CORE.x * T, y: d.y + CORE.y * T,          // posiciones dentro del núcleo
-  inside: d.inside ? [d.inside[0] + CORE.x, d.inside[1] + CORE.y] : null,
+  ...d, x: ox(d.x / T + CORE.x) * T, y: oy(d.y / T + CORE.y) * T,   // posiciones dentro del núcleo (calles ensanchadas)
+  inside: d.inside ? [ox(d.inside[0] + CORE.x), oy(d.inside[1] + CORE.y)] : null,
 }));
 // Los que están "inside" se colocan en el rincón del fondo del interior de ese edificio (ver sim/world.js)

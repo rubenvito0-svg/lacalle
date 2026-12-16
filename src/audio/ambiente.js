@@ -28,7 +28,7 @@
    de Ciutat Vella, la radio de algún vecino en Sant Vicent, críos
    jugando en La Sèquia y ensayos de trompeta y aplausos en el Teatre.
    ===================================================================== */
-import { T } from "../config.js";
+import { T, ROWS } from "../config.js";
 import { BUILDINGS, BLOCKS, STREETS, LOCAL_DEFS, FOUNTAINS, districtAt } from "../data/map.js";
 import { getInterior, bidOf, STREET } from "../data/interiorgen.js";
 import { hourOf } from "../sim/player.js";
@@ -37,7 +37,7 @@ import { clamp } from "./motor.js";
 import * as fx from "./efectos.js";
 
 const tile = n => n * T + T / 2;
-const ROWS_PX = 120 * T;   // borde sur del mapa (el mar está detrás)
+const ROWS_PX = ROWS * T;   // borde sur del mapa (el mar está detrás)
 const near = (list, x, y) => {          // el más cercano de una lista de puntos {x, y} (en el mundo)
   let best = null, bd = Infinity;
   for (const p of list) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p; } }

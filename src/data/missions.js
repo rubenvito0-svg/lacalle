@@ -50,10 +50,15 @@ export const MISSIONS = [
              "Si quieres, te enseño cómo va esto. ¿Qué me dices?" },
       { text: "Abre el mapa con M", hint: "Pulsa M para ver el barrio entero. Los contactos que conoces salen marcados; la estrella es adonde tienes que ir.",
         goal: { type: "ui", what: "map" } },
+      // primer encargo, aquí mismo: el abanico de la Tía Carmen (está en el banco de la plaza, a cuatro pasos)
+      { text: "Primer encargo: llévale el abanico a la Tía Carmen", hint: "La Tía Carmen está en el banco de la plaza, al lado de la fuente. Se dejó el abanico en mi silla. Sigue la estrella.",
+        goal: { type: "talk", npc: "carmen" }, target: "npc:carmen",
+        say: "¡Mi abanico! ¿Te lo ha dado la Reme? Ay, esa mujer... Me lo quitó pa' darse aire y luego dice que me lo dejé yo. " +
+             "Gracias, cariño. Toma, pa' una orxata, que la de la plaza es de la bona. Y mira a los críos del campito: si les metes un gol, te hacen la ola." },
     ],
-    reward: { money: 5 },
+    reward: { money: 8 },
     outro: "¿Has visto? El barrio es grande, pero las calles son siempre las mismas. La estrella del mapa te dice adónde ir. " +
-           "Toma, cinco euritos pa' un café. No te los gastes en tonterías... o sí, que es tu vida.",
+           "Y ya has hecho tu primer encargo: así se empieza. Toma, ocho euritos pa' un café y una orxata. No te los gastes en tonterías... o sí, que es tu vida.",
   },
   {
     id: "pellizco", title: "El primer pellizco", giver: "reme", give: 10,

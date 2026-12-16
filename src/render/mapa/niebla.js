@@ -6,7 +6,8 @@
    El barrio de siempre (el núcleo) se conoce desde el principio.
    ===================================================================== */
 import { T, COLS, ROWS } from "../../config.js";
-import { CORE } from "../../data/map.js";
+import { CORE, ox, oy } from "../../data/map.js";
+import { OLD_COLS, OLD_ROWS } from "../../data/ensanche.js";
 
 const SIGHT = 9;          // radio de vista en casillas
 const SAVE_EVERY = 4;     // segundos entre guardados
@@ -41,7 +42,15 @@ export function createFog() {
       const raw = JSON.parse(localStorage.getItem(key) || "null");
       if (raw && raw.bits) {
         const bin = atob(raw.bits);
-        for (let n = 0; n < COLS * ROWS; n++) if (bin.charCodeAt(n >> 3) & (1 << (n & 7))) { if (!seen[n]) count++; seen[n] = 1; }
+        if (raw.cols === COLS) {
+          for (let n = 0; n < COLS * ROWS; n++) if (bin.charCodeAt(n >> 3) & (1 << (n & 7))) { if (!seen[n]) count++; seen[n] = 1; }
+        } else {
+          // mapa guardado antes de ensanchar las calles: cada casilla vista se pasa a su sitio nuevo
+          for (let n = 0; n < OLD_COLS * OLD_ROWS; n++) if (bin.charCodeAt(n >> 3) & (1 << (n & 7))) {
+            const i = ox(n % OLD_COLS), j = oy(Math.floor(n / OLD_COLS));
+            for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) set(i + a, j + b);
+          }
+        }
         lastPlay = raw.t || 0;
       }
     } catch { /* partida sin mapa guardado */ }
@@ -52,7 +61,7 @@ export function createFog() {
     const bytes = new Uint8Array(Math.ceil(COLS * ROWS / 8));
     for (let n = 0; n < COLS * ROWS; n++) if (seen[n]) bytes[n >> 3] |= 1 << (n & 7);
     let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
-    try { localStorage.setItem(key, JSON.stringify({ t: lastPlay, bits: btoa(bin) })); } catch { /* sin sitio */ }
+    try { localStorage.setItem(key, JSON.stringify({ t: lastPlay, cols: COLS, bits: btoa(bin) })); } catch { /* sin sitio */ }
   }
 
   return {

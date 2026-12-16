@@ -7,6 +7,7 @@
    con guasa); aquí no hay nada explícito. Lógica en sim/nocturnas.js.
    ===================================================================== */
 import { PLACE } from "./characters.js";
+import { ox, oy } from "./ensanche.js";
 
 // A qué horas están en la calle (de 21:30 a 5:30)
 export const NOCHE_HORAS = { from: 21.5, to: 5.5 };
@@ -27,7 +28,7 @@ export const NOCHE = {
 
 // Dónde se ponen (casilla libre más cercana a la indicada; aceras de avenida, lejos de las bandas)
 // chulo: dónde se planta el chulo respecto a ella, en casillas (sobre la misma acera)
-const at = (x, y) => PLACE.freeNear(x, y);
+const at = (x, y) => PLACE.freeNear(ox(x), oy(y));   // casillas del trazado de antes (ver ensanche.js)
 
 export const NOCTURNAS = [
   { id: "noche-yoli", name: "La Yoli", color: "#d4336b", where: at(20, 83), chulo: [1.4, 0], place: "la Avinguda del Port, a la altura del Teatre", mult: 1,
