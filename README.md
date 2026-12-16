@@ -70,6 +70,16 @@ y se puede quitar el import map.
   de 18 s; los cruces vecinos a contratiempo), así que en online no hay que mandar nada. Los coches paran en
   rojo antes del paso de cebra y en ámbar solo si no les da tiempo. Los zetas en persecución, ni caso.
 
+## La Plaça de la Llum (zona de inicio)
+
+- **Fútbol** (`src/data/plaza.js`, `src/sim/plaza.js`): pista pintada con tiza al este de la fuente y dos
+  mochilas de portería. La pelota vive en `world.pilota`; la empujas andando contra ella, dos críos juegan
+  (uno de portero). Cada 3 goles tuyos, +1 de respeto (una vez al día). En online la pelota va en la
+  instantánea (`pilota`).
+- **Carrito de orxata**: la orxatera vende horchata, agua o refresco; te lo tomas allí o te lo llevas a la mochila.
+- **Ambiente**: partida de dominó, músico, paseante con perro, señora con carro y palomas que vuelan si te acercas.
+- **Primer encargo**: el tutorial (`benvingut`) acaba llevando el abanico a la Tía Carmen, al lado del campito.
+
 ## Menú de inicio
 
 Al abrir el juego sale la pantalla de título (`src/menu/`): el barrio de fondo con la cámara

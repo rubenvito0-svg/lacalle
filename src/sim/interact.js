@@ -19,6 +19,7 @@ import { secretInteract } from "./secretas.js";
 import { talkNocturna, talkChulo } from "./nocturnas.js";
 import { venueDoor, isBarStaff, talkBarra, talkOcioSpot } from "./ocio.js";
 import { talkBusStop } from "./bus.js";
+import { talkOrxatera } from "./plaza.js";
 import { talkGangLeader, talkGangMember, talkGangSpot, gangJobIntercept } from "./gangs.js";
 
 export function interact(world, p, n) {
@@ -37,6 +38,7 @@ export function interact(world, p, n) {
   if (n.kind === "local" && n.role === "chulo") return talkChulo(world, p, n);
   if (n.kind === "local" && n.role === "portero" && n.venue != null) return venueDoor(world, p, { bid: n.venue }) || enterBuilding(world, p, n.venue);   // discotecas (sim/ocio.js)
   if (n.kind === "local" && n.gang) return talkGangMember(world, p, n);
+  if (n.kind === "local" && n.role === "orxater") return talkOrxatera(world, p, n);   // la orxatera de la plaza (sim/plaza.js)
   if (n.kind === "local" && isBarStaff(world, n)) return talkBarra(world, p, n);   // la barra: pedir, para llevar, rondas (sim/ocio.js)
   if (n.kind === "local") return talkLocal(world, p, n);
   if (n.kind === "hspot" && n.type === "ocio") return talkOcioSpot(world, p, n);   // pista, billar, diana, gramola

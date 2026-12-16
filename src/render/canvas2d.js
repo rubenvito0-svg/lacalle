@@ -20,6 +20,7 @@ import { shade, roundRect } from "./util.js";
 import { drawInterior2D } from "./interior2d.js";
 import { HUD_H, jobGuide } from "./overlay.js";
 import { GANGS } from "../data/gangs.js";
+import { PORTERIA, PORTERIA_CRIOS, BALL_R } from "../data/plaza.js";
 
 export function createRenderer2D(canvas, overlay) {
   const ctx = canvas.getContext("2d");
@@ -135,6 +136,7 @@ export function createRenderer2D(canvas, overlay) {
 
     for (const c of cars) drawCar(c);
 
+    drawPelota(world);
     drawPeople(world, p, STREET);
     if (target) drawTargetArrow(target, p);
     ctx.restore();
@@ -144,6 +146,17 @@ export function createRenderer2D(canvas, overlay) {
     const k = (Math.sin(time * 5) + 1) / 2;
     ctx.strokeStyle = `rgba(255,211,77,${0.5 + k * 0.5})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(target.x, target.y, 16 + k * 6, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // Las mochilas que hacen de portería y la pelota de los críos (sim/plaza.js)
+  function drawPelota(world) {
+    const posts = [[PORTERIA.x - 4, PORTERIA.y0], [PORTERIA.x - 4, PORTERIA.y1], [PORTERIA_CRIOS.x + 4, PORTERIA.y0], [PORTERIA_CRIOS.x + 4, PORTERIA.y1]];
+    posts.forEach(([x, y], k) => { ctx.fillStyle = ["#c43b3b", "#2f6fb0", "#3a8a4a", "#d4a020"][k]; ctx.fillRect(x - 4, y - 5, 8, 10); });
+    const b = world.pilota;
+    if (!b || !inView(b)) return;
+    ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(b.x + 2, b.y + 3, BALL_R, BALL_R * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fafafa"; ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(b.x + 1, b.y - 1, 1.8, 0, Math.PI * 2); ctx.fill();
   }
 
   // Personajes de una zona ordenados por Y (los de abajo tapan a los de arriba)

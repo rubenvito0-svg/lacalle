@@ -326,7 +326,15 @@ function generateMap() {
   for (const l of C.labels) out.labels.push({ ...l, x: cx0 + l.x, y: cy0 + l.y });
   // Gente de la plaza del núcleo
   local("terraza", cx0 + 7.95, cy0 + 5.5, { face: [1, 0], sit: true, exact: true });
-  local("crio", cx0 + 25, cy0 + 3); local("crio", cx0 + 26, cy0 + 4, { face: [-1, 0] });
+  // los dos críos juegan a la pelota en el campito (sim/plaza.js); el primero es el portero
+  local("crio", cx0 + 28.4, cy0 + 4.05, { face: [-1, 0], exact: true, futbol: true });
+  local("crio", cx0 + 25.6, cy0 + 3.6, { face: [1, 0], exact: true, futbol: true });
+  // más vida en la plaza de inicio (data/plaza.js): la orxatera, el dominó de la terraza y un músico
+  local("orxater", cx0 + 19, cy0 + 3.45, { face: [0, 1], exact: true });
+  local("domino", cx0 + 10.95, cy0 + 6.5, { face: [1, 0], sit: true, exact: true });
+  local("domino", cx0 + 12.05, cy0 + 6.5, { face: [-1, 0], sit: true, exact: true });
+  local("domino", cx0 + 11.5, cy0 + 7.1, { face: [0, -1], sit: true, exact: true });
+  local("musico", cx0 + 21, cy0 + 7, { face: [0, -1] });
 
   /* ---------- 4) Gente en los bancos ---------- */
   for (const [i, j] of out.benches) {

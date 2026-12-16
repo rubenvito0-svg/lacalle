@@ -235,6 +235,8 @@ const CORE_WALKERS = [
   { name: "Vecino del 3º",    color: "#a58ad4", loop: true,  path: [[13, 11], [13, 19], [0, 19], [0, 11]] },
   { name: "Señora",           color: "#5a8ad4", loop: false, path: [[13, 5], [13, 14]] },
   { name: "Turista",          color: "#e3e3e3", loop: false, path: [[21, 1], [21, 7]] },
+  { name: "Paseante con perro", color: "#9a7a5a", loop: true, dog: true, path: [[16, 0], [29, 0], [29, 8], [16, 8]] },   // vuelta a la plaza
+  { name: "Señora con carro", color: "#c45a7a", loop: false, cart: true, path: [[13, 1], [13, 8], [16, 8], [16, 13]] },
 ].map(d => ({ ...d, path: d.path.map(([x, y]) => coreAt(x, y)) }));
 export const WALKER_DEFS = [...CORE_WALKERS, ...WALKER_ROUTES];
 export const WALKER_LINES = [

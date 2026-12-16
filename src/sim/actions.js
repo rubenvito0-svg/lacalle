@@ -41,6 +41,7 @@ import { OCIO_OPTIONS } from "./ocio.js";
 import { CONSUMO_OPTIONS, openConsumir } from "./consumo.js";
 import { SECRET_OPTIONS } from "./secretas.js";
 import { BUS_OPTIONS } from "./bus.js";
+import { PLAZA_OPTIONS } from "./plaza.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
 export const LOOK_CHOICES = {
@@ -68,6 +69,7 @@ const OPTIONS = {
   ...CONSUMO_OPTIONS,  // comer, beber y tomarse cosas (sim/consumo.js)
   ...SECRET_OPTIONS,   // misiones secretas (sim/secretas.js)
   ...BUS_OPTIONS,      // autobuses (sim/bus.js)
+  ...PLAZA_OPTIONS,    // la orxatera de la plaza (sim/plaza.js)
 };
 
 export function dispatch(world, playerId, action) {

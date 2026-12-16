@@ -19,6 +19,7 @@ import { ensureGigSpots } from "./gigs.js";
 import { COLGADO_GOODS } from "../data/economy.js";
 import { STREET, DOORS, getInterior, buildingIndexAt, areaOf } from "../data/interiorgen.js";
 import { BUS_STOPS } from "../data/bus.js";
+import { SAQUE } from "../data/plaza.js";
 import { makeLocal, ensureInteriorPeople } from "./areas.js";
 import { rand, pick } from "./random.js";
 import { openDialog } from "./dialog.js";
@@ -76,13 +77,17 @@ export function createWorld(seed = Date.now()) {
   }));
 
   // Gente parada en la calle (bancos, terrazas, puertas, paradas...)
-  world.locals = LOCAL_DEFS.map((d, i) => makeLocal(`local-${i}`, d.role,
-    d.exact ? d.x * T : tc(d.x), d.exact ? d.y * T : tc(d.y), STREET, d.face || [0, 1], !!d.sit, i));
+  world.locals = LOCAL_DEFS.map((d, i) => {
+    const l = makeLocal(`local-${i}`, d.role, d.exact ? d.x * T : tc(d.x), d.exact ? d.y * T : tc(d.y), STREET, d.face || [0, 1], !!d.sit, i);
+    if (d.futbol) l.futbol = true;   // los críos de la pelota (sim/plaza.js)
+    return l;
+  });
   // Gente de los sitios de trapicheo (aguadores, colgados...): ver data/scenes.js
   SCENE_LOCALS.forEach((d, i) => world.locals.push(makeLocal(`scene-${i}`, d.role, tc(d.x), tc(d.y), STREET, d.face, false, 5000 + i)));
   // Los colgados llevan algo "encontrado" que te venden barato
   for (const l of world.locals) if (l.role === "colgado") { l.goods = pick(world, Object.keys(COLGADO_GOODS)); l.goodsCd = 0; }
 
+  world.pilota = { x: SAQUE.x, y: SAQUE.y, vx: 0, vy: 0, goals: 0, last: null, cd: 0, t: 0 };   // sim/plaza.js
   world.cars = CAR_DEFS.map((d, i) => ({ ...d, id: `car-${i}`, v: d.speed, stopT: 0, honkCd: 0, hidden: 0, hold: 0 }));
 
   world.hustleSpots = MANTA_SPOTS.map(d => ({ id: d.id, kind: "hspot", type: "manta", name: d.name, area: STREET, x: tc(d.tx), y: tc(d.ty) }));

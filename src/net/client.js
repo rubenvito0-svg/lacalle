@@ -113,6 +113,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     if (s.stashes) world.stashes = s.stashes;
     if (s.homes) world.homes = s.homes;
     if (s.hustleSpots) world.hustleSpots = s.hustleSpots;
+    if (s.pilota) world.pilota = Object.assign(world.pilota || {}, s.pilota);   // pelota de la plaza (sim/plaza.js)
     // Agentes a pie: llega la lista entera; se reutilizan los que ya había (para suavizar)
     if (s.cops) {
       const old = new Map((world.cops || []).map(k => [k.id, k]));

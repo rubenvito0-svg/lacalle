@@ -22,6 +22,7 @@ import { dist, hash, clamp } from "../util.js";
 import { BUILD, ROAD, WALK, GRID, VIS, BUILDINGS, TREES, BENCHES, PROPS, FOUNTAINS, LAMPS, STOPS, WINDOW_SPARKLES, INTERSECTIONS } from "../data/map.js";
 import { BUS_STOPS } from "../data/bus.js";
 import { lightAt } from "../sim/semaforos.js";
+import { PORTERIA, PORTERIA_CRIOS, BALL_R, PALOMAS } from "../data/plaza.js";
 import { hourOf, daylightAt, goldenAt, sunAt } from "../sim/clock.js";
 import { SCENE_PROPS } from "../data/scenes.js";
 import { activeCars, interactables } from "../sim/world.js";
@@ -1319,7 +1320,18 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     for (const p of PROPS) {
       if (!inChunk(p.x, p.y)) continue;
       const cx = p.x + p.w / 2, cz = p.y + p.h / 2;
-      if (p.type === "kiosk") {
+      if (p.type === "orxata") {
+        // carro de la orxatera: caja blanca con franjas azules, ruedas y sombrilla de rayas
+        add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.3, 0.75, p.h - 0.35), mat("#f4f1ea")), group).position.set(cx, 0.55, cz);
+        for (let k = 0; k < 4; k++) add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.02), mat("#2f7fc1")), group, false).position.set(cx - 0.6 + k * 0.4, 0.55, cz + (p.h - 0.35) / 2 + 0.01);
+        add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.2, 0.05, p.h - 0.25), mat("#c9c3b5")), group).position.set(cx, 0.95, cz);
+        for (const wx of [-0.55, 0.55]) { const w = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 14), mat("#333")), group, false); w.rotation.x = Math.PI / 2; w.position.set(cx + wx, 0.17, cz + (p.h - 0.35) / 2 + 0.04); }
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 6), mat("#ddd")), group).position.set(cx - 0.3, 1.3, cz);
+        const umb = add(new THREE.Mesh(umbrellaGeo, new THREE.MeshStandardMaterial({ map: stripesTex(), roughness: 0.8 })), group);
+        umb.position.set(cx - 0.3, 2.1, cz);
+        // vasos de orxata encima
+        for (let k = 0; k < 3; k++) add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.12, 8), mat("#f2e6c8")), group, false).position.set(cx + 0.2 + k * 0.14, 1.03, cz);
+      } else if (p.type === "kiosk") {
         add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.1, 1.3, p.h - 0.1), mat("#2f6b4a")), group).position.set(cx, 0.65, cz);
         add(new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.3, 0.1, p.h + 0.4), mat("#244f37")), group).position.set(cx, 1.36, cz);
         add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.3, 0.35, 0.08), mat("#e9e2cf")), group).position.set(cx, 0.6, cz + p.h / 2);
@@ -2193,6 +2205,94 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     return { obj: g, lights, doors };
   }
 
+  /* ---------- La plaza de inicio (data/plaza.js, sim/plaza.js) ---------- */
+  // Sombrilla de rayas rojas y blancas (carro de la orxatera)
+  let stripes = null;
+  function stripesTex() {
+    if (stripes) return stripes;
+    const c = document.createElement("canvas"); c.width = 64; c.height = 8;
+    const q = c.getContext("2d");
+    for (let k = 0; k < 8; k++) { q.fillStyle = k % 2 ? "#ffffff" : "#e0503a"; q.fillRect(k * 8, 0, 8, 8); }
+    stripes = new THREE.CanvasTexture(c); stripes.colorSpace = THREE.SRGBColorSpace;
+    return stripes;
+  }
+  // Las mochilas que hacen de postes de las porterías
+  const mochilas = [];
+  for (const [x, y, col] of [[PORTERIA.x - 4, PORTERIA.y0, "#c43b3b"], [PORTERIA.x - 4, PORTERIA.y1, "#2f6fb0"], [PORTERIA_CRIOS.x + 4, PORTERIA.y0, "#3a8a4a"], [PORTERIA_CRIOS.x + 4, PORTERIA.y1, "#d4a020"]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.18), mat(col));
+    m.position.set(u(x), 0.15, u(y)); m.castShadow = true; m.rotation.y = (x * 7 % 10) / 10;
+    scene.add(m); mochilas.push(m);
+  }
+  // La pelota: blanca con manchas, rueda según va
+  const ballTex = (() => {
+    const c = document.createElement("canvas"); c.width = 64; c.height = 32;
+    const q = c.getContext("2d"); q.fillStyle = "#fafafa"; q.fillRect(0, 0, 64, 32);
+    q.fillStyle = "#1e1e1e"; for (const [x, y] of [[8, 8], [30, 6], [52, 10], [18, 24], [42, 22], [62, 26], [0, 24]]) { q.beginPath(); q.arc(x, y, 4.5, 0, Math.PI * 2); q.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(u(BALL_R), 16, 10), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.5 }));
+  ball.castShadow = true;
+  scene.add(ball);
+  let ballPrev = null;
+  function syncBall(world, street) {
+    const b = world.pilota;
+    for (const m of mochilas) m.visible = street;
+    ball.visible = !!(street && b);
+    if (!ball.visible) return;
+    ball.position.set(u(b.x), u(BALL_R), u(b.y));
+    if (ballPrev) {   // que ruede: gira según lo que ha avanzado
+      const dx = u(b.x) - ballPrev[0], dz = u(b.y) - ballPrev[1], r = u(BALL_R);
+      ball.rotation.z -= dx / r; ball.rotation.x += dz / r;
+    }
+    ballPrev = [u(b.x), u(b.y)];
+  }
+  // Palomas: picotean junto a la fuente y salen volando si alguien pasa cerca (solo dibujo)
+  const pigeonBody = new THREE.SphereGeometry(0.09, 8, 6), pigeonHead = new THREE.SphereGeometry(0.05, 6, 5), pigeonWing = new THREE.BoxGeometry(0.2, 0.01, 0.08);
+  const pigeonMat = mat("#8a8f99"), pigeonMat2 = mat("#5d6470"), pigeonNeck = mat("#5e8a7a");
+  const pigeons = [];
+  for (let k = 0; k < PALOMAS.n; k++) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(pigeonBody, k % 3 ? pigeonMat : pigeonMat2); body.scale.set(1.3, 0.85, 0.9); body.position.y = 0.1; g.add(body);
+    const head = new THREE.Mesh(pigeonHead, pigeonNeck); head.position.set(0.11, 0.17, 0); g.add(head);
+    const wl = new THREE.Mesh(pigeonWing, pigeonMat2), wr = new THREE.Mesh(pigeonWing, pigeonMat2);
+    wl.position.set(0, 0.14, 0.08); wr.position.set(0, 0.14, -0.08); g.add(wl, wr);
+    const a = (k * 2.399) % (Math.PI * 2), r = u(PALOMAS.spread) * (0.3 + ((k * 37) % 10) / 14);
+    const home = [u(PALOMAS.center.x) + Math.cos(a) * r, u(PALOMAS.center.y) + Math.sin(a) * r * 0.6];
+    g.position.set(home[0], 0, home[1]);
+    scene.add(g);
+    pigeons.push({ g, wl, wr, home, fly: 0, t: k, ang: a, peck: k * 0.7 });
+  }
+  function syncPigeons(world, street, dt) {
+    for (const pg of pigeons) pg.g.visible = street;
+    if (!street) return;
+    const who = [...Object.values(world.players).filter(q => !q.off && (q.area || STREET) === STREET), ...world.walkers.slice(0, 0)];
+    for (const pg of pigeons) {
+      pg.t += dt;
+      const scared = who.some(q => Math.abs(u(q.x) - pg.g.position.x) < 1.6 && Math.abs(u(q.y) - pg.g.position.z) < 1.6);
+      if (scared && pg.fly <= 0) pg.fly = 4 + (pg.t % 3);
+      if (pg.fly > 0) {
+        pg.fly -= dt;
+        // vuelan en círculo por encima de la plaza y bajan a su sitio
+        pg.ang += dt * 1.6;
+        const land = pg.fly < 1.2, k = land ? pg.fly / 1.2 : 1;
+        const cx = u(PALOMAS.center.x), cz = u(PALOMAS.center.y);
+        const tx = land ? pg.home[0] : cx + Math.cos(pg.ang) * 2.4, tz = land ? pg.home[1] : cz + Math.sin(pg.ang) * 1.6;
+        pg.g.position.x += (tx - pg.g.position.x) * Math.min(1, dt * 3);
+        pg.g.position.z += (tz - pg.g.position.z) * Math.min(1, dt * 3);
+        pg.g.position.y += ((land ? 0 : 3.2) * k - pg.g.position.y) * Math.min(1, dt * 3);
+        const flap = Math.sin(pg.t * 28) * 0.9;
+        pg.wl.rotation.x = flap; pg.wr.rotation.x = -flap;
+        pg.g.rotation.y = -pg.ang - Math.PI / 2;
+      } else {
+        pg.g.position.y = 0; pg.wl.rotation.x = pg.wr.rotation.x = 0;
+        // picotean el suelo y se dan la vuelta de vez en cuando
+        const peck = Math.max(0, Math.sin(pg.t * 3 + pg.peck)) ** 6;
+        pg.g.children[1].position.y = 0.17 - peck * 0.1;
+        if (Math.sin(pg.t * 0.7 + pg.peck) > 0.995) pg.g.rotation.y += 0.8;
+      }
+    }
+  }
+
   /* ---------- Marcadores ---------- */
   // Conos de visión de la Local (render/vision.js): una textura blanca del cono y otra del
   // círculo entero; el color de la alerta lo pone el material. Una malla por cono, reutilizadas.
@@ -2378,6 +2478,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
 
     const blink = Math.floor(time * 4) % 2;
     updateSignals(world.time);   // semáforos (sim/semaforos.js)
+    syncBall(world, street);     // la pelota de los críos (sim/plaza.js)
+    syncPigeons(world, street, dt);
     // coches que ya no existen (autobuses de paso, sim/bus.js): fuera de la escena
     {
       const live = new Set(world.cars.map(c => c.id));

@@ -87,6 +87,7 @@ export const CORE_LAYOUT = {
     { type: "table",    x: 11, y: 6,  w: 1, h: 1 },
     { type: "bin",      x: 12, y: 7,  w: 1, h: 1 },
     { type: "dumpster", x: 5,  y: 18, w: 2, h: 1 },
+    { type: "orxata",   x: 18, y: 4,  w: 2, h: 1 },   // carro de la orxatera (data/plaza.js)
   ],
   // Zonas del núcleo (la primera que contiene una casilla gana)
   zones: [
