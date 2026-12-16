@@ -37,7 +37,7 @@ export function visionCones(world, p, time, near = e => true) {
     out.push({ x: c.x, y: c.y, R: r, ang: headingOf(c), full: chase, color: pick(seen, chase), state: chase ? "chase" : seen ? "sees" : hot ? "hot" : "calm", near: CONE.near });
   }
   for (const k of world.cops || []) {
-    if (k.mode === "back" || k.delay > 0 || !near(k, COP_SIGHT)) continue;
+    if (k.mode === "back" || k.mode === "boarding" || k.delay > 0 || !near(k, COP_SIGHT)) continue;
     const chase = k.mode === "chase" && chasing;
     const seen = inCone(k, p, COP_SIGHT);
     out.push({ x: k.x, y: k.y, R: COP_SIGHT, ang: headingOf(k), full: false, color: pick(seen, chase), state: chase ? "chase" : seen ? "sees" : "hot", near: CONE.near, cop: true });
