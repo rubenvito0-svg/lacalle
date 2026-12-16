@@ -27,6 +27,14 @@ const CSS = `
   background: linear-gradient(90deg, #ff8a3dee, #ff4fa3ee); color: #1b0f14; padding: 12px 22px; border-radius: 10px;
   font: 700 16px system-ui, sans-serif; box-shadow: 0 8px 30px #000a; animation: lc-ann 7s ease forwards; }
 .lc-ann small { display: block; font-size: 11px; letter-spacing: .2em; opacity: .75; margin-bottom: 2px; }
+.lc-adm .bz-tabs { display: flex; gap: 4px; width: 100%; flex-wrap: wrap; }
+.lc-adm .bz-tabs button { padding: 2px 7px; font-size: 11px; }
+.lc-adm .bz-list { width: 100%; max-height: 340px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.lc-adm .bz { background: #0006; border: 1px solid #ffffff14; border-left: 3px solid #ff8a3d; border-radius: 6px; padding: 6px 8px; }
+.lc-adm .bz.leida { border-left-color: #8f8478; } .lc-adm .bz.apuntada { border-left-color: #2ee6d0; } .lc-adm .bz.descartada { opacity: .5; border-left-color: #ff7b6b; }
+.lc-adm .bz-h { font-size: 11px; color: #8f8478; display: flex; justify-content: space-between; gap: 6px; }
+.lc-adm .bz-t { margin: 4px 0; white-space: pre-wrap; word-break: break-word; }
+.lc-adm .bz-b { display: flex; gap: 4px; } .lc-adm .bz-b button { padding: 1px 6px; font-size: 11px; }
 @keyframes lc-ann { 0% { opacity: 0; transform: translate(-50%, -14px); } 8%, 88% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 `;
 
@@ -67,6 +75,9 @@ export function createAdminPanel(stage, net, getWorld) {
       <button data-act="invisible">Ser invisible</button></div>
     <div class="sec"><span class="lbl">Anuncio a todos</span>
       <input type="text" name="ann" maxlength="160" placeholder="¡Fiesta en la plaza a las 22h!"><button data-act="announce">Enviar</button></div>
+    <div class="sec"><span class="lbl">💡 Buzón de ideas <button data-act="ideas" style="float:right;padding:1px 6px">↻</button></span>
+      <div class="bz-tabs"><button data-bz="nueva" class="on">Nuevas</button><button data-bz="leida">Leídas</button><button data-bz="apuntada">Apuntadas</button><button data-bz="descartada">Descartadas</button><button data-bz="">Todas</button></div>
+      <div class="bz-list"><span style="color:#8f8478">Pulsa ↻ para mirar el buzón</span></div></div>
     <div class="sec"><span class="lbl">Jugadores conectados <button data-act="players" style="float:right;padding:1px 6px">↻</button></span>
       <div class="plist" style="width:100%"></div></div>
     <div class="out"></div>`;
@@ -79,7 +90,7 @@ export function createAdminPanel(stage, net, getWorld) {
 
   const $ = s => root.querySelector(s);
   const out = $(".out");
-  let invisible = false;
+  let invisible = false, ideas = null, bzFilter = "nueva";
   const cmd = (c, extra = {}) => net.sendRaw({ t: "admin", cmd: c, ...extra });
 
   $("[name=hour]").oninput = e => { $(".hv").textContent = e.target.value + ":00"; };
@@ -98,6 +109,12 @@ export function createAdminPanel(stage, net, getWorld) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.money) return cmd("money", { amount: Number(b.dataset.money) });
+    if (b.dataset.bz != null) {
+      bzFilter = b.dataset.bz;
+      for (const x of root.querySelectorAll(".bz-tabs button")) x.classList.toggle("on", x === b);
+      return ideas ? drawIdeas() : cmd("ideas");
+    }
+    if (b.dataset.mark) return cmd("idea", { id: Number(b.dataset.id), estado: b.dataset.mark });
     if (b.dataset.kick) return cmd("kick", { user: b.dataset.kick, minutes: Number(b.dataset.min) || 0 });
     switch (b.dataset.act) {
       case "money": return cmd("money", { amount: Number($("[name=money]").value) });
@@ -113,12 +130,27 @@ export function createAdminPanel(stage, net, getWorld) {
         return cmd("invisible", { on: invisible });
       case "announce": { const t = $("[name=ann]").value; $("[name=ann]").value = ""; return cmd("announce", { text: t }); }
       case "players": return cmd("players");
+      case "ideas": return cmd("ideas");
     }
   });
 
+  const CATS = { misiones: "🎯 Misiones", barrios: "🏙️ Barrios", online: "🌐 Online", fallos: "🐛 Fallos", otros: "💬 Otros" };
+  const fecha = t => new Date(t).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  function drawIdeas() {
+    const list = (ideas || []).filter(i => !bzFilter || (i.estado || "nueva") === bzFilter);
+    const nuevas = (ideas || []).filter(i => (i.estado || "nueva") === "nueva").length;
+    root.querySelector('.bz-tabs [data-bz="nueva"]').textContent = `Nuevas (${nuevas})`;
+    $(".bz-list").innerHTML = list.map(i => `<div class="bz ${esc(i.estado || "nueva")}">
+      <div class="bz-h"><span>${CATS[i.cat] || esc(i.cat)} · <b style="color:#f3e9dc">${esc(i.user)}</b></span><span>#${i.id} · ${fecha(i.fecha)}</span></div>
+      <div class="bz-t">${esc(i.texto)}</div>
+      <div class="bz-b">${[["leida", "✓ Leída"], ["apuntada", "★ Apuntada"], ["descartada", "✕ Descartar"], ["nueva", "↺ Nueva"]]
+        .filter(([k]) => k !== (i.estado || "nueva")).map(([k, t]) => `<button data-mark="${k}" data-id="${i.id}">${t}</button>`).join("")}</div></div>`).join("")
+      || `<span style="color:#8f8478">Nada por aquí</span>`;
+  }
+
   function toggle() {
     root.classList.toggle("on");
-    if (root.classList.contains("on")) { cmd("players"); fillDest(); }
+    if (root.classList.contains("on")) { cmd("players"); cmd("ideas"); fillDest(); }
   }
   // F9 o la tecla º (a la izquierda del 1): en algunos portátiles F9 necesita Fn
   window.addEventListener("keydown", e => { if (e.code === "F9" || e.code === "Backquote") { e.preventDefault(); toggle(); } });
@@ -132,6 +164,7 @@ export function createAdminPanel(stage, net, getWorld) {
           `<span><button data-kick="${esc(p.key)}">Echar</button> <button data-kick="${esc(p.key)}" data-min="30">30 min</button></span>`}</div>`).join("") || "Nadie";
         fillDest(m.players);
       }
+      if (m.ideas) { ideas = m.ideas; drawIdeas(); }
       if (m.msg) { out.textContent = m.msg; out.classList.toggle("err", !m.ok); }
     },
   };

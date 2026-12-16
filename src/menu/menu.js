@@ -17,6 +17,7 @@ import { MENU_CSS } from "./styles.js";
 import { LOOK_CHOICES } from "../sim/actions.js";
 import { adultOk, showAviso18, addAdultTag } from "./aviso18.js";
 import { addNovedades } from "./novedades.js";
+import { openIdeas } from "./ideas.js";
 
 const GHOST = "menu-cam";          // "jugador" invisible que hace de cámara
 const SHOT_S = 9;                  // segundos por plano
@@ -166,7 +167,10 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     bNew.onclick = () => openCreate();
     const bCred = el("button", "lc-btn lc-small", "Créditos");
     bCred.onclick = openCredits;
-    buttons = canContinue ? [bCont, bNew, bCred] : [bNew, bCont, bCred];
+    // Buzón de ideas (menu/ideas.js): las ideas llegan al panel ADMIN y a Discord
+    const bIdeas = el("button", "lc-btn lc-small", "💡 Ideas");
+    bIdeas.onclick = () => openIdeas(root, { donde: "inicio", onClose: () => root.focus() });
+    buttons = canContinue ? [bCont, bNew, bCred, bIdeas] : [bNew, bCont, bCred, bIdeas];
     nav.append(...buttons);
     buttons.forEach((b, i) => b.addEventListener("mouseenter", () => { if (!b.disabled) select(i); }));
     select(0);
