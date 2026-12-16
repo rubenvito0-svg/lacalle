@@ -84,6 +84,14 @@ export function openSocial(world, p) {
   }
   socialMenu(world, p, q);
 }
+// E o clic sobre otro jugador: el mismo menú que con la T (lo llama sim/actions.js)
+export function socialWith(world, p, pid) {
+  if (p.dialog) return;
+  const q = world.players[pid];
+  if (!online(q) || q === p || !sameArea(q, p)) return;
+  if (dist(q, p) > SOCIAL.reach + 20) { addFloat(world, p, -24, "Acércate más", "#ddd"); return; }
+  socialMenu(world, p, q);
+}
 function socialMenu(world, p, q) {
   const opts = [
     opt("Gestos…", "socialGestures"),
