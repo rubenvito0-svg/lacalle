@@ -116,7 +116,7 @@ function resetViews() {
   if (view3D) view3D.reset();
 }
 
-// Partida nueva (también con R). Se conservan el nombre y la pinta del personaje.
+// Partida nueva. Se conservan el nombre y la pinta del personaje.
 function newGame(who) {
   const old = who || (world && world.players[LOCAL_ID]);
   if (net) net.restart();
@@ -134,7 +134,6 @@ const input = createInput(canvas, {
   getWorld: () => world,
   getPlayer: () => started && world ? world.players[LOCAL_ID] : null,
   send,
-  restart: () => { if (started) newGame(); },
   toggleView: () => { if (started && view3D) setView(view === view3D ? view2D : view3D); },
   overlay,
   pickAt: (sx, sy) => view.pickAt(sx, sy, world),
