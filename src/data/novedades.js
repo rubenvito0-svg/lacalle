@@ -14,6 +14,12 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "autobuses", fecha: "2026-12-16",
+    titulo: "Autobuses que paran (y te llevan)",
+    texto: "En las marquesinas de las avenidas pide el bus, súbete con 1,50 € y bájate en otro barrio. Los de línea paran en todas, abren puertas y alguno se lleva a quien esperaba." },
+  { id: "semaforos", fecha: "2026-12-16",
+    titulo: "Semáforos en los cruces con avenida",
+    texto: "Los coches paran en rojo antes del paso de cebra. Tú cruzas cuando quieras, que para eso eres de barrio." },
   { id: "calles-anchas", fecha: "2026-12-16",
     titulo: "Calles y aceras más anchas",
     texto: "Calzadas de tres carriles de ancho, avenidas con más sitio y aceras dobles. Los edificios, igual: el barrio ha ido al gimnasio, no al cirujano." },

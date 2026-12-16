@@ -56,6 +56,20 @@ Three.js se carga de momento desde una CDN (import map en `index.html`), así qu
 necesita conexión; sin ella el juego arranca en 2D. Con `npm install` ya queda instalado en local
 y se puede quitar el import map.
 
+## Autobuses y semáforos
+
+- **Paradas** (`src/data/bus.js`, `src/sim/bus.js`): cada avenida es una línea de la EMT (1 Regne, 2 Port,
+  3 Túria, 4 Tarongers) con su cartel en la marquesina. En una parada, E: eliges barrio (la parada principal
+  de cada uno). Llega un bus por el carril de la acera, para, abre puertas y, si estás cerca, subes y se cobra
+  el billete (1,50 €). Ves unos segundos de viaje desde dentro, luego un fundido con la ventanilla y el letrero
+  LED (`render/fundido.js`, fx `"bus"`) y bajas en tu parada con el bus abriendo puertas. Si te alejas o te
+  persigue la Local, dejas de esperar. Los buses de línea (uno por carril de acera de cada avenida) paran en
+  todas sus marquesinas y a veces se sube alguien de los que esperan. En online, los buses de paso se quitan
+  del cliente con `carsGone` (ver `server/snapshot.js`).
+- **Semáforos** (`src/sim/semaforos.js`): en los cruces con alguna avenida. Van por el reloj del mundo (ciclo
+  de 18 s; los cruces vecinos a contratiempo), así que en online no hay que mandar nada. Los coches paran en
+  rojo antes del paso de cebra y en ámbar solo si no les da tiempo. Los zetas en persecución, ni caso.
+
 ## Menú de inicio
 
 Al abrir el juego sale la pantalla de título (`src/menu/`): el barrio de fondo con la cámara

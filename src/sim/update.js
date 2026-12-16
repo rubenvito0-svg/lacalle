@@ -31,6 +31,8 @@ import { tickNocturnas } from "./nocturnas.js";
 import { tickOcio } from "./ocio.js";
 import { tickConsumo, moveMods, wobbleMove, heatDecayMult } from "./consumo.js";
 import { tickSecretas } from "./secretas.js";
+import { busStep, tickBus } from "./bus.js";
+import { lightAt, toStopLine } from "./semaforos.js";
 
 export const carRect = c => c.axis === "h"
   ? { x: c.x - 23, y: c.y - 11, w: 46, h: 22 }
@@ -68,6 +70,7 @@ function blocked(world, cars, p, nx, ny, ox, oy) {
 
 function updatePlayer(world, cars, p, dt) {
   if (isDown(world, p) || p.arrest) return;         // tirado en el suelo (paliza o detención)
+  if (p.bus && p.bus.phase === "dentro") return;     // montado en el autobús (sim/bus.js)
   let { dx, dy } = p.move;
   if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
   if (dx || dy) { p.fx = dx; p.fy = dy; }
@@ -133,6 +136,14 @@ function updateCar(world, cars, c, dt) {
   if (c.hidden > 0) { c.hidden -= dt; if (c.hidden <= 0) respawnPolice(world, c); return; }
   if (c.hold > 0) { c.hold -= dt; c.v = 0; return; }   // patrulla parada tras un control
 
+  // Autobuses: paran en las marquesinas y abren puertas (sim/bus.js)
+  let maxV = Infinity;
+  if (c.model === "bus" && !c.police) {
+    const r = busStep(world, c, dt);
+    if (r.handled) return;
+    if (r.maxV) maxV = r.maxV;
+  }
+
   const ahead = lookRect(c);
   let reason = null;
 
@@ -155,8 +166,20 @@ function updateCar(world, cars, c, dt) {
     }
   }
 
+  // Semáforos (sim/semaforos.js): en rojo se para antes del paso de cebra; en ámbar, solo si le da tiempo
+  if (!reason) for (const X of LANES[c.lane].inters) {
+    if (!X.signal) continue;
+    const d = toStopLine(c, X);
+    if (d == null || d > 140) continue;
+    const light = lightAt(world.time, X, c.axis);
+    if (light === "green" || (light === "amber" && d < 30)) continue;
+    const room = Math.max(0, d - 36);          // la raya, antes del paso de cebra
+    if (room < 3) { reason = "light"; break; }
+    maxV = Math.min(maxV, Math.sqrt(2 * 220 * room));
+  }
+
   if (reason) c.v = Math.max(0, c.v - 320 * dt);
-  else c.v = Math.min(c.speed, c.v + 120 * dt);
+  else c.v = Math.min(c.speed, maxV, c.v + 120 * dt);
 
   c.honkCd -= dt;
   c.stopT = reason === "player" ? c.stopT + dt : 0;
@@ -227,6 +250,7 @@ export function tick(world, dt) {
   tickOcio(world, dt);      // pubs y discotecas: horario, portero y gente bailando (sim/ocio.js)
   tickSecretas(world, dt);  // misiones secretas: audífonos de José Enrique (sim/secretas.js)
 
+  tickBus(world, dt);       // autobuses que vienen a por ti y viajes (sim/bus.js)
   const cars = activeCars(world);
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);
   for (const w of world.walkers) updateWalker(world, cars, w, dt);
@@ -235,7 +259,7 @@ export function tick(world, dt) {
 
   for (const p of players) {
     // Si vas caliente (o te tienen fichado) y la patrulla te ve, se para y baja un agente
-    if (!p.dialog && !p.wanted && !p.arrest && !p.jail && ((p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) || p.fichado > 0)) {
+    if (!p.dialog && !p.off && !p.wanted && !p.arrest && !p.jail && ((p.heat >= CACHEO_HEAT && p.cacheoCd <= 0) || p.fichado > 0)) {
       const cop = policeSees(world, p);
       if (cop) startCacheo(world, p, cop);
     }

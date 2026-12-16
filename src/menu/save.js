@@ -6,6 +6,7 @@
    ===================================================================== */
 import { dayOf } from "../sim/clock.js";
 import { migrateWorld } from "../sim/world.js";
+import { fixBusOnLoad } from "../sim/bus.js";
 
 const KEY = "lacalle.partida";
 const FORMAT = 1;
@@ -45,7 +46,9 @@ export function loadGame() {
   const s = read();
   if (!s) return null;
   s.world.events = [];
-  return { world: migrateWorld(s.world), playerId: s.playerId };   // partidas de antes de ensanchar las calles
+  const world = migrateWorld(s.world);
+  fixBusOnLoad(world);   // guardada a medio viaje en autobús
+  return { world, playerId: s.playerId };   // partidas de antes de ensanchar las calles
 
 }
 

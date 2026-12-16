@@ -40,6 +40,7 @@ import { NOCHE_OPTIONS } from "./nocturnas.js";
 import { OCIO_OPTIONS } from "./ocio.js";
 import { CONSUMO_OPTIONS, openConsumir } from "./consumo.js";
 import { SECRET_OPTIONS } from "./secretas.js";
+import { BUS_OPTIONS } from "./bus.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
 export const LOOK_CHOICES = {
@@ -66,6 +67,7 @@ const OPTIONS = {
   ...OCIO_OPTIONS,     // bares, pubs, coctelerías y discotecas (sim/ocio.js)
   ...CONSUMO_OPTIONS,  // comer, beber y tomarse cosas (sim/consumo.js)
   ...SECRET_OPTIONS,   // misiones secretas (sim/secretas.js)
+  ...BUS_OPTIONS,      // autobuses (sim/bus.js)
 };
 
 export function dispatch(world, playerId, action) {
@@ -80,7 +82,7 @@ export function dispatch(world, playerId, action) {
       return;
 
     case "interact": {
-      if (p.dialog) return;
+      if (p.dialog || p.off) return;   // off: montado en el autobús (sim/bus.js)
       if (action.targetId == null) {
         const t = p.nearId && entityById(world, p.nearId);
         if (t && isInteractable(t) && sameArea(t, p) && reachDist(p, t) <= INTERACT_R) interact(world, p, t);

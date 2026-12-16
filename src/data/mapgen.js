@@ -476,14 +476,17 @@ function streetLife(out) {
 
   /* ---------- 7) Cruces y carriles ---------- */
   const hs = out.streets.filter(s => s.axis === "h"), vs = out.streets.filter(s => s.axis === "v");
-  for (const h of hs) for (const v of vs) {
-    out.intersections.push({ x: v.x * T, y: h.y * T, w: v.w * T, h: h.h * T, tx: v.x, ty: h.y, tw: v.w, th: h.h });
-  }
+  hs.forEach((h, a) => vs.forEach((v, b) => {
+    // semáforo en los cruces con alguna avenida; los de al lado van a contratiempo (sim/semaforos.js)
+    const signal = h.kind === "avenida" || v.kind === "avenida";
+    out.intersections.push({ x: v.x * T, y: h.y * T, w: v.w * T, h: h.h * T, tx: v.x, ty: h.y, tw: v.w, th: h.h, signal, phase: (a + b) % 2 });
+  }));
   for (const s of out.streets) {
     for (const [off, dir] of LANE_LAYOUT[s.axis][s.kind]) {
       const c = ((s.axis === "h" ? s.y : s.x) + off) * T + T / 2;
       const inters = out.intersections.filter(r => s.axis === "h" ? (c >= r.y && c < r.y + r.h) : (c >= r.x && c < r.x + r.w));
-      out.lanes.push({ axis: s.axis, dir, c, street: s.name, inters });
+      // curb: carril pegado a la acera (por ahí van y paran los autobuses de las avenidas)
+      out.lanes.push({ axis: s.axis, dir, c, street: s.name, inters, curb: off === 0.25 || off === NEW_WIDTH[s.kind] - 1.25 });
     }
   }
 
@@ -496,7 +499,8 @@ function streetLife(out) {
     for (let k = 0; k < n; k++) {
       const pos = ((k + hh(li, k + 3) * 0.6) / n) * len;
       const r = hh(li * 5, k * 3 + 1);
-      const model = avenida && k === 0 && r < 0.25 ? "bus" : r < 0.2 ? "van" : r < 0.3 ? "taxi" : "car";
+      // en el carril de la acera de cada avenida siempre hay un autobús de línea (para en las marquesinas)
+      const model = avenida && k === 0 && L.curb ? "bus" : r < 0.2 ? "van" : r < 0.3 ? "taxi" : "car";
       out.cars.push({
         lane: li, axis: L.axis, dir: L.dir, model,
         x: L.axis === "h" ? pos : L.c, y: L.axis === "h" ? L.c : pos,

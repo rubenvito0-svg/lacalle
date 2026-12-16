@@ -30,7 +30,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
   let hist = [];                    // posiciones predichas recientes: { t, x, y }
   const corr = { x: 0, y: 0 };      // corrección pendiente de aplicar poco a poco
   // (tirado en el suelo tras una pelea tampoco te mueves: ver sim/brawl.js)
-  const canPredict = me => me && me.status === "playing" && !me.dialog && !me.arrest && !(me.act && me.act.type === "down" && me.act.until > world.time);
+  const canPredict = me => me && me.status === "playing" && !me.dialog && !me.off && !me.arrest && !(me.act && me.act.type === "down" && me.act.until > world.time);
 
   const readyP = new Promise(res => { ready = res; });
 
@@ -117,6 +117,11 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     if (s.cops) {
       const old = new Map((world.cops || []).map(k => [k.id, k]));
       world.cops = s.cops.map(o => { const k = old.get(o.id) || {}; apply(k, o); return k; });
+    }
+    if (s.carsGone) {   // autobuses que ya no están (sim/bus.js)
+      const gone = new Set(s.carsGone);
+      world.cars = world.cars.filter(c => !gone.has(c.id));
+      for (const id of gone) index.cars.delete(id);
     }
     if (s.graffiti) world.graffiti = s.graffiti;
     if (s.ocio) world.ocio = s.ocio;   // gramolas de los pubs (sim/ocio.js)

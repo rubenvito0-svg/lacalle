@@ -18,6 +18,7 @@ import { SCENE_LOCALS, MANTA_SPOTS } from "../data/scenes.js";
 import { ensureGigSpots } from "./gigs.js";
 import { COLGADO_GOODS } from "../data/economy.js";
 import { STREET, DOORS, getInterior, buildingIndexAt, areaOf } from "../data/interiorgen.js";
+import { BUS_STOPS } from "../data/bus.js";
 import { makeLocal, ensureInteriorPeople } from "./areas.js";
 import { rand, pick } from "./random.js";
 import { openDialog } from "./dialog.js";
@@ -150,6 +151,7 @@ export const npcById = (world, id) => world.npcs.find(n => n.id === id);
 export function entityById(world, id) {
   if (typeof id !== "string") return null;
   if (id.startsWith("door-")) return DOORS[Number(id.slice(5))] || null;
+  if (id.startsWith("parada-")) return BUS_STOPS[Number(id.slice(7))] || null;
   if (id.startsWith("exit-")) { const I = getInterior(Number(id.slice(5))); return I ? I.exit : null; }
   return world.npcs.find(n => n.id === id)
       || world.walkers.find(w => w.id === id)
@@ -175,7 +177,7 @@ export function interactables(world, area = STREET) {
     ...(world.homePoints || []).filter(s => inArea(s, area)),
     ...(world.gangSpots || []).filter(s => inArea(s, area)),
   ];
-  if (area === STREET) list.push(...world.walkers, ...world.spots, ...DOORS);
+  if (area === STREET) list.push(...world.walkers, ...world.spots, ...DOORS, ...BUS_STOPS);
   else { const I = getInterior(Number(area.slice(1))); if (I) list.push(I.exit); }
   return list;
 }
