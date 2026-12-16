@@ -15,6 +15,7 @@ import { invTotal, addHeat, checkGoal, buyPrice, sellPrice, playerZone } from ".
 import { crimeCheck, caught } from "./police.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { missionSafeSale } from "./missions.js";
+import { JOYAS } from "../data/ocio.js";
 import { random } from "./random.js";
 import { dealMult, riskCut, addSale, loyalty, loyaltyLabel, isAngry, canHaggle, tryHaggle,
          debtOf, canCredit, ordersFor, deliverOrder, relOf, cutSold } from "./deals.js";
@@ -58,7 +59,8 @@ function mood(world, item) {
 
 // Precio de compra/venta con esta persona (mercado × su trato × confianza y regateo)
 const buyUnit = (world, p, n, k) => Math.max(1, Math.round(buyPrice(world, k, SELLERS[n.id].sells[k]) * dealMult(p, n.id, false) * gangPerk(p, "buy")));
-const sellUnit = (world, p, n, k) => Math.max(1, Math.round(sellPrice(world, k, BUYERS[n.id].wants[k]) * dealMult(p, n.id, true)));
+// con joyas puestas (p.bling) te ven con pinta de ir en serio y pagan un pelín más (data/ocio.js JOYAS)
+const sellUnit = (world, p, n, k) => Math.max(1, Math.round(sellPrice(world, k, BUYERS[n.id].wants[k]) * dealMult(p, n.id, true) * (1 + (p.bling || 0) * JOYAS.sell)));
 
 // Lote al por mayor: varias unidades con descuento
 const bulkPrice = (world, p, n) => { const b = BULK[n.id]; return Math.round(buyUnit(world, p, n, b.item) * b.qty * b.mult); };

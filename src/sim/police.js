@@ -45,8 +45,9 @@ export function policeSees(world, p) {
 // (no es lo mismo un cartón de tabaco que unos gramos de coca)
 export const FINE_PER_SEV = 8;
 export function confiscate(p, baseFine) {
-  const lost = invList(p);
-  const had = invTotal(p) > 0;
+  let lost = invList(p);
+  const had = invTotal(p) > 0 || p.bling > 0;
+  if (p.bling > 0) { lost = (invTotal(p) > 0 ? lost + " y " : "") + `las ${p.bling} joya${p.bling > 1 ? "s" : ""} que llevabas puestas`; delete p.bling; }
   const fine = Math.round((baseFine + invSeverity(p.inv) * FINE_PER_SEV) * gangPerk(p, "fine"));
   p.inv = emptyInv();
   const paid = Math.min(p.money, fine);

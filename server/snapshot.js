@@ -48,6 +48,7 @@ const publicPlayer = q => ({
   act: q.act || null, say: q.say || null, hp: q.hp == null ? null : Math.round(q.hp),   // peleas y bocadillos (sim/brawl.js)
   wanted: q.wanted ? q.wanted.kind : null,                                              // le persigue la Local (sim/persecucion.js)
   gang: q.gang && !q.gangHide ? q.gang : null,                                          // colores de su banda (sim/gangs.js)
+  bling: q.bling || 0,                                                                  // joyas puestas (sim/consumo.js)
 });
 
 export function buildSnapshot(world, pid, cache) {

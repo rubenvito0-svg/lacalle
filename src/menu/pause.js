@@ -68,6 +68,8 @@ const CSS = `
 .lc-p-card.cyan { box-shadow: inset 0 0 0 1.5px rgba(46,242,220,.45); }
 .lc-p-card.cyan::before { background: linear-gradient(90deg, #2ef2dc, rgba(46,242,220,.2), transparent); }
 .lc-pause.on .lc-p-card { animation: lc-p-up .45s .1s cubic-bezier(.2,.9,.25,1.1) both; }
+/* Al refrescar los datos (reloj, conectados) no se repite la entrada: antes la tarjeta parpadeaba cada 2,5 s */
+.lc-p-right.calm .lc-p-card, .lc-p-right.calm .lc-p-pl { animation: none; }
 @keyframes lc-p-up { from { opacity: 0; transform: translateY(3cqh); } }
 .lc-p-h { display: flex; align-items: baseline; gap: 1cqw; margin: 0 0 1.6cqh; font-family: "Bungee", "Impact", sans-serif; font-weight: 400;
   font-size: min(1.6cqw, 2.8cqh); letter-spacing: .06em; color: #ffb347; }
@@ -235,14 +237,22 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
     getNet() ? "Tu personaje se queda guardado en el servidor. Vuelves al menú de inicio." : "Se guarda la partida y vuelves al menú de inicio."}
     <br><button class="lc-p-tog on" data-o="quit">Sí, al menú</button><button class="lc-p-tog" data-o="stay">Mejor me quedo</button></div></div>`;
 
-  function render() {
+  // render(): pinta el panel con su animación de entrada. refresh(): solo actualiza datos, sin animar
+  // y sin tocar nada si no ha cambiado (si no, el panel "aparece y desaparece" a cada refresco).
+  function html() {
     const parts = { home: () => homeCard() + playersCard(), options: optionsCard, controls: controlsCard, credits: creditsCard, quit: quitCard };
-    right.innerHTML = (parts[section] || parts.home)();
+    return (parts[section] || parts.home)();
+  }
+  function render() { right.classList.remove("calm"); right.innerHTML = html(); }
+  function refresh() {
+    const h = html();
+    if (h === right.innerHTML) return;
+    right.classList.add("calm"); right.innerHTML = h;
   }
   function refreshWho() {
     const net = getNet();
     if (!net || !open || typeof net.who !== "function") return;
-    net.who().then(list => { if (!open) return; who = list; if (section === "home") render(); }).catch(() => {});
+    net.who().then(list => { if (!open) return; who = list; if (section === "home") refresh(); }).catch(() => {});
   }
 
   function select(i) {
@@ -303,7 +313,7 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
     root.classList.add("on");
     select(0); render(); root.focus();
     refreshWho();
-    clearInterval(whoTimer); whoTimer = setInterval(() => { refreshWho(); if (section === "home" && !getNet()) render(); }, 2500);
+    clearInterval(whoTimer); whoTimer = setInterval(() => { refreshWho(); if (section === "home" && !getNet()) refresh(); }, 2500);
   }
   function close() {
     if (!open) return;

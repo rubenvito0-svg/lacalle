@@ -161,6 +161,10 @@ export function createRenderer2D(canvas, overlay) {
         const q = e.player, me = q === p;
         const gang = q.gang && !q.gangHide && GANGS[q.gang];   // colores de su banda (sim/gangs.js)
         drawPerson(q.x, q.y, gang ? gang.colors.shirt : (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), 11, me ? "#1fd6c4" : "#ffffff");
+        if (q.bling > 0) {   // joyas puestas: cadena de oro (sim/consumo.js)
+          ctx.strokeStyle = "#ffcf3a"; ctx.lineWidth = 1 + q.bling * 0.6;
+          ctx.beginPath(); ctx.arc(q.x, q.y, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+        }
         ctx.fillStyle = "#ffffff";
         ctx.beginPath(); ctx.arc(q.x + q.fx * 8, q.y + q.fy * 8, 3, 0, Math.PI * 2); ctx.fill();
         continue;
