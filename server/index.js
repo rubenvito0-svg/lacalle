@@ -73,7 +73,7 @@ ${process.env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" 
   contentLocation: { "@type": "Place", name: "València, España" },
 })}</script>`;
 const SEO_NOSCRIPT = `<noscript><h1>La Calle</h1><p>${SEO_DESC}</p><p>Necesitas activar JavaScript para jugar. <a href="/sobre">Qué es La Calle</a></p></noscript>`;
-const ROBOTS = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /ws\n\nSitemap: ${SITE}/sitemap.xml\n`;
+const ROBOTS = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /ws\nDisallow: /buzon\n\nSitemap: ${SITE}/sitemap.xml\n`;
 const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${SITE}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
@@ -125,6 +125,12 @@ const server = http.createServer(async (req, res) => {
     res.end(await readFile(join(PUBLIC_DIR, "google08845127a4b30102.html")));
     return;
   }
+  // Buzón de ideas fuera del juego (solo administradores: la página pide entrar con la cuenta)
+  if (path === "/buzon") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-robots-tag": "noindex" });
+    res.end(await readFile(join(PUBLIC_DIR, "buzon.html")));
+    return;
+  }
   if (path === "/og.png" || path === "/sobre") {
     try {
       const f = path === "/og.png" ? "og.png" : "sobre.html";
@@ -170,6 +176,12 @@ async function api(req, res, path) {
     else if (path === "/api/entrar") out = await login(b.usuario, b.clave, ip);
     else if (path === "/api/yo") out = await me(b.token);
     else if (path === "/api/ideas") out = await sendIdea(b, ip);
+    else if (path === "/api/buzon") {          // página /buzon: listar y marcar ideas (solo admin)
+      const key = checkToken(b.token);
+      if (!key) out = { error: "Sesión caducada: vuelve a entrar." };
+      else if (!isAdmin(key)) out = { error: "Esta cuenta no es de administrador." };
+      else { const acc = await getAccount(key); const r = await ideasAdmin(b); out = r.ok ? { ...r, user: acc && acc.user } : { error: r.msg }; }
+    }
     else return send(404, { error: "No existe" });
     send(out.error ? 400 : 200, out);
   } catch (e) { console.error(e); send(500, { error: "Error del servidor" }); }

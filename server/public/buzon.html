@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Buzón de ideas · La Calle</title>
+<link rel="icon" type="image/png" href="/lanzador/la-calle.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0b10; color: #e9dfd2; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 18px 60px; }
+  h1 { margin: 0; font-size: 38px; line-height: 1.05; background: linear-gradient(180deg, #ffd36b, #ff5a4a);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: #8f8478; margin: 4px 0 22px; }
+  form { display: grid; gap: 10px; max-width: 340px; background: #17121c; border: 1px solid #ffffff1a; border-radius: 12px; padding: 18px; }
+  input, button { font: inherit; font-size: 16px; border-radius: 8px; }
+  input { background: #0008; color: #fff; border: 1px solid #ffffff2a; padding: 10px 12px; }
+  button { cursor: pointer; border: 1px solid #ffffff22; background: #ffffff10; color: #e9dfd2; padding: 7px 12px; min-height: 40px; }
+  button:hover { border-color: #ff8a3d99; }
+  button.main { background: linear-gradient(90deg, #ff8a3d, #ff4fa3); color: #1b0f14; font-weight: 800; border: 0; }
+  button.on { background: #ff8a3d; color: #1b0f14; border-color: #ff8a3d; font-weight: 700; }
+  .err { color: #ff7b6b; min-height: 1.2em; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
+  .bar .sp { flex: 1; }
+  .who { color: #8f8478; font-size: 14px; }
+  .idea { background: #17121c; border: 1px solid #ffffff14; border-left: 4px solid #ff8a3d; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .idea.leida { border-left-color: #8f8478; } .idea.apuntada { border-left-color: #2ee6d0; } .idea.descartada { opacity: .55; border-left-color: #ff7b6b; }
+  .h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 14px; color: #8f8478; }
+  .h b { color: #e9dfd2; }
+  .t { margin: 6px 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; } .acts button { min-height: 34px; font-size: 14px; padding: 4px 10px; }
+  .empty { color: #8f8478; padding: 30px 0; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📮 Buzón de ideas</h1>
+  <p class="sub">Lo que los jugadores proponen desde el juego. Solo lo ven los administradores.</p>
+  <div id="app"></div>
+</main>
+<script>
+{
+  const KEY = "lacalle.cuenta";   // la misma sesión que el juego (net/login.js)
+  const CATS = { misiones: "🎯 Misiones", barrios: "🏙️ Barrios", online: "🌐 Online", fallos: "🐛 Fallos", otros: "💬 Otros" };
+  const STATES = [["nueva", "Nuevas"], ["leida", "Leídas"], ["apuntada", "Apuntadas"], ["descartada", "Descartadas"], ["", "Todas"]];
+  const MARKS = [["leida", "✓ Leída"], ["apuntada", "★ Apuntada"], ["descartada", "✕ Descartar"], ["nueva", "↺ Nueva"]];
+  const app = document.getElementById("app");
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fecha = t => new Date(t).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  let token = null, ideas = [], filter = "nueva", timer = 0, me = "";
+  try { token = localStorage.getItem(KEY); } catch {}
+
+  async function post(path, body) {
+    try { const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); return await r.json(); }
+    catch { return { error: "No llega al servidor. Si estaba dormido tarda un minuto en despertar: recarga." }; }
+  }
+
+  function loginForm(msg = "") {
+    clearInterval(timer);
+    app.innerHTML = `<form><b>Entra con tu cuenta de administrador</b>
+      <input id="u" autocomplete="username" placeholder="Usuario" required>
+      <input id="p" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+      <button class="main">Entrar</button><div class="err">${esc(msg)}</div></form>`;
+    app.querySelector("form").onsubmit = async e => {
+      e.preventDefault();
+      const r = await post("/api/entrar", { usuario: app.querySelector("#u").value, clave: app.querySelector("#p").value });
+      if (r.error) return loginForm(r.error);
+      token = r.token; try { localStorage.setItem(KEY, token); } catch {}
+      load();
+    };
+  }
+
+  async function load(extra = {}) {
+    if (!token) return loginForm();
+    const r = await post("/api/buzon", { token, ...extra });
+    if (r.error) return loginForm(r.error);
+    ideas = r.ideas || []; me = r.user || me; draw();
+    clearInterval(timer); timer = setInterval(() => document.hidden || load(), 30000);   // se actualiza sola cada 30 s
+  }
+
+  function draw() {
+    const count = k => ideas.filter(i => (i.estado || "nueva") === k).length;
+    const list = ideas.filter(i => !filter || (i.estado || "nueva") === filter);
+    app.innerHTML = `<div class="bar">${STATES.map(([k, t]) => `<button data-f="${k}" class="${k === filter ? "on" : ""}">${t}${k ? ` (${count(k)})` : ""}</button>`).join("")}
+      <span class="sp"></span><button data-r>↻</button><button data-out>Salir</button></div>
+      <p class="who">${me ? `Conectado como ${esc(me)} · ` : ""}se actualiza sola cada 30 s</p>
+      ${list.map(i => `<div class="idea ${esc(i.estado || "nueva")}">
+        <div class="h"><span>${CATS[i.cat] || esc(i.cat)} · <b>${esc(i.user)}</b> · desde ${i.donde === "pausa" ? "la pausa" : "el inicio"}</span><span>#${Number(i.id)} · ${esc(fecha(i.fecha))}</span></div>
+        <div class="t">${esc(i.texto)}</div>
+        <div class="acts">${MARKS.filter(([k]) => k !== (i.estado || "nueva")).map(([k, t]) => `<button data-m="${k}" data-id="${Number(i.id)}">${t}</button>`).join("")}</div>
+      </div>`).join("") || `<div class="empty">Nada por aquí todavía.</div>`}`;
+  }
+
+  app.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.f != null) { filter = b.dataset.f; draw(); }
+    else if (b.dataset.r != null) load();
+    else if (b.dataset.out != null) { token = null; try { localStorage.removeItem(KEY); } catch {} loginForm(); }
+    else if (b.dataset.m) load({ cmd: "idea", id: Number(b.dataset.id), estado: b.dataset.m });
+  });
+  load();
+}
+</script>
+</body>
+</html>
