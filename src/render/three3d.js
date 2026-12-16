@@ -19,7 +19,10 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { T, COLS, ROWS } from "../config.js";
 import { dist, hash, clamp } from "../util.js";
-import { BUILD, ROAD, WALK, GRID, VIS, BUILDINGS, TREES, BENCHES, PROPS, FOUNTAINS, LAMPS, STOPS, WINDOW_SPARKLES } from "../data/map.js";
+import { BUILD, ROAD, WALK, GRID, VIS, BUILDINGS, TREES, BENCHES, PROPS, FOUNTAINS, LAMPS, STOPS, WINDOW_SPARKLES, INTERSECTIONS } from "../data/map.js";
+import { BUS_STOPS } from "../data/bus.js";
+import { lightAt } from "../sim/semaforos.js";
+import { PORTERIA, PORTERIA_CRIOS, BALL_R, PALOMAS } from "../data/plaza.js";
 import { hourOf, daylightAt, goldenAt, sunAt } from "../sim/clock.js";
 import { SCENE_PROPS } from "../data/scenes.js";
 import { activeCars, interactables } from "../sim/world.js";
@@ -1246,6 +1249,31 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       disposables.push(poles, armM, heads, glass, bases, pools, haloM);
     }
 
+    // Semáforos de los cruces con avenida (sim/semaforos.js): un poste en cada esquina, del lado
+    // por el que llega el tráfico al que manda, con las tres luces arriba para que se vean desde la cámara
+    for (const X of INTERSECTIONS) {
+      if (!X.signal) continue;
+      const corners = [
+        [X.tx - 0.3, X.ty + X.th + 0.3, "h"],          // SO: los que van hacia el este
+        [X.tx + X.tw + 0.3, X.ty - 0.3, "h"],          // NE: hacia el oeste
+        [X.tx - 0.3, X.ty - 0.3, "v"],                 // NO: hacia el sur
+        [X.tx + X.tw + 0.3, X.ty + X.th + 0.3, "v"],   // SE: hacia el norte
+      ];
+      for (const [x, z, axis] of corners) {
+        if (!inChunk(Math.floor(x), Math.floor(z))) continue;
+        add(new THREE.Mesh(sigPostGeo, mat("#2e3238")), group).position.set(x, 1.25, z);
+        const box = add(new THREE.Mesh(sigBoxGeo, mat("#1e2226")), group);
+        box.position.set(x, 2.55, z);
+        if (axis === "v") box.rotation.y = Math.PI / 2;
+        ["red", "amber", "green"].forEach((col, k) => {
+          const l = new THREE.Mesh(sigLampGeo, sigMat(X.phase, axis, col));
+          const off = (k - 1) * 0.2;
+          l.position.set(x + (axis === "h" ? off : 0), 2.66, z + (axis === "v" ? off : 0));
+          group.add(l);
+        });
+      }
+    }
+
     // Decorado de cada barrio (data/barrios.js): macetas, bicis, contenedores, motos, palés...
     buildDecor(group, inChunk);
 
@@ -1268,8 +1296,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     }
 
     // Paradas de autobús: marquesina con cristal trasero, techo y banco
-    for (const s of STOPS) {
-      if (!inChunk(s.x, s.y)) continue;
+    STOPS.forEach((s, si) => {
+      if (!inChunk(s.x, s.y)) return;
       const g = new THREE.Group();
       const glass = new THREE.MeshStandardMaterial({ color: "#a9c9d6", transparent: true, opacity: 0.45 });
       disposables.push(glass);
@@ -1277,18 +1305,33 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       add(new THREE.Mesh(stopGlass, glass), g, false).position.set(0, 1.15, -0.3);
       for (const px of [-0.92, 0.92]) add(new THREE.Mesh(stopPost, mat("#4a4f56")), g).position.set(px, 1.1, -0.3);
       add(new THREE.Mesh(stopBench, mat("#6a6f76")), g).position.set(0, 0.42, -0.15);
-      add(new THREE.Mesh(stopSign, mat("#c43b3b")), g).position.set(0.95, 2.45, 0.2);
+      // poste con el cartel de la línea (número, color y EMT), mirando a la calzada y a la acera
+      const bs = BUS_STOPS[si];
+      add(new THREE.Mesh(stopPost, mat("#4a4f56")), g).position.set(1.15, 1.1, 0.25);
+      const sign = add(new THREE.Mesh(stopPanelGeo, new THREE.MeshStandardMaterial({ map: lineSignTex(bs.line, bs.lineColor), side: THREE.DoubleSide, roughness: 0.6 })), g, false);
+      sign.position.set(1.15, 2.0, 0.25);
       // centrada en las dos casillas de acera, de espaldas a los edificios
       if (s.axis === "h") { g.position.set(s.x + 1, 0, s.y + 0.5); g.rotation.y = s.dir < 0 ? 0 : Math.PI; }
       else { g.position.set(s.x + 0.5, 0, s.y + 1); g.rotation.y = s.dir < 0 ? -Math.PI / 2 : Math.PI / 2; }
       group.add(g);
-    }
+    });
 
     // Mobiliario
     for (const p of PROPS) {
       if (!inChunk(p.x, p.y)) continue;
       const cx = p.x + p.w / 2, cz = p.y + p.h / 2;
-      if (p.type === "kiosk") {
+      if (p.type === "orxata") {
+        // carro de la orxatera: caja blanca con franjas azules, ruedas y sombrilla de rayas
+        add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.3, 0.75, p.h - 0.35), mat("#f4f1ea")), group).position.set(cx, 0.55, cz);
+        for (let k = 0; k < 4; k++) add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.02), mat("#2f7fc1")), group, false).position.set(cx - 0.6 + k * 0.4, 0.55, cz + (p.h - 0.35) / 2 + 0.01);
+        add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.2, 0.05, p.h - 0.25), mat("#c9c3b5")), group).position.set(cx, 0.95, cz);
+        for (const wx of [-0.55, 0.55]) { const w = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 14), mat("#333")), group, false); w.rotation.x = Math.PI / 2; w.position.set(cx + wx, 0.17, cz + (p.h - 0.35) / 2 + 0.04); }
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 6), mat("#ddd")), group).position.set(cx - 0.3, 1.3, cz);
+        const umb = add(new THREE.Mesh(umbrellaGeo, new THREE.MeshStandardMaterial({ map: stripesTex(), roughness: 0.8 })), group);
+        umb.position.set(cx - 0.3, 2.1, cz);
+        // vasos de orxata encima
+        for (let k = 0; k < 3; k++) add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.12, 8), mat("#f2e6c8")), group, false).position.set(cx + 0.2 + k * 0.14, 1.03, cz);
+      } else if (p.type === "kiosk") {
         add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.1, 1.3, p.h - 0.1), mat("#2f6b4a")), group).position.set(cx, 0.65, cz);
         add(new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.3, 0.1, p.h + 0.4), mat("#244f37")), group).position.set(cx, 1.36, cz);
         add(new THREE.Mesh(new THREE.BoxGeometry(p.w - 0.3, 0.35, 0.08), mat("#e9e2cf")), group).position.set(cx, 0.6, cz + p.h / 2);
@@ -1384,6 +1427,38 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const stopRoof = new THREE.BoxGeometry(2.0, 0.06, 0.8), stopGlass = new THREE.BoxGeometry(1.85, 1.6, 0.03);
   const stopPost = new THREE.BoxGeometry(0.06, 2.2, 0.06), stopBench = new THREE.BoxGeometry(1.2, 0.06, 0.3);
   const stopSign = new THREE.BoxGeometry(0.06, 0.35, 0.35);
+  const stopPanelGeo = new THREE.PlaneGeometry(0.42, 0.56);
+  // Semáforos: geometrías y un material por fase, eje y color que se enciende o apaga cada fotograma
+  const sigPostGeo = new THREE.CylinderGeometry(0.05, 0.06, 2.5, 8), sigBoxGeo = new THREE.BoxGeometry(0.7, 0.18, 0.26);
+  const sigLampGeo = new THREE.SphereGeometry(0.075, 10, 6);
+  const SIG_ON = { red: "#ff3b30", amber: "#ffb020", green: "#35e07a" }, SIG_OFF = { red: "#3a1412", amber: "#3a2a0e", green: "#0f3320" };
+  const sigMats = {};
+  const sigMat = (phase, axis, col) => sigMats[`${phase}${axis}${col}`] || (sigMats[`${phase}${axis}${col}`] = new THREE.MeshBasicMaterial({ color: SIG_OFF[col] }));
+  function updateSignals(time) {
+    for (const phase of [0, 1]) for (const axis of ["h", "v"]) {
+      const on = lightAt(time, { phase }, axis);
+      for (const col of ["red", "amber", "green"]) {
+        const m = sigMats[`${phase}${axis}${col}`];
+        if (m) m.color.set(col === on ? SIG_ON[col] : SIG_OFF[col]);
+      }
+    }
+  }
+  // Cartel de la línea de autobús (data/bus.js): círculo con el número, «EMT» y «BUS»
+  const lineSignTexs = {};
+  function lineSignTex(n, color) {
+    if (lineSignTexs[n]) return lineSignTexs[n];
+    const c = document.createElement("canvas"); c.width = 96; c.height = 128;
+    const q = c.getContext("2d");
+    q.fillStyle = "#f4f4f0"; q.fillRect(0, 0, 96, 128);
+    q.fillStyle = "#1d2a44"; q.fillRect(0, 0, 96, 26);
+    q.fillStyle = "#fff"; q.font = "bold 18px sans-serif"; q.textAlign = "center"; q.textBaseline = "middle";
+    q.fillText("EMT", 48, 14);
+    q.fillStyle = color; q.beginPath(); q.arc(48, 70, 30, 0, Math.PI * 2); q.fill();
+    q.fillStyle = "#fff"; q.font = "bold 40px sans-serif"; q.fillText(String(n), 48, 72);
+    q.fillStyle = "#1d2a44"; q.font = "bold 14px sans-serif"; q.fillText("BUS", 48, 115);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return (lineSignTexs[n] = t);
+  }
   /* ---------- Decorado de cada barrio (data/barrios.js) ---------- */
   // Todo en coordenadas locales: +z mira a la calle (desde la pared) o a la calzada (desde el bordillo)
   const potGeo = new THREE.CylinderGeometry(0.1, 0.075, 0.18, 10), plantGeo = new THREE.IcosahedronGeometry(0.14, 1);
@@ -1519,7 +1594,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const sharedGeos = new Set([benchSeat, benchBack, benchLeg, binBig, binSmall, signGeo, trunkGeo, canopyGeo, orangeGeo,
     tankGeo, acGeo, antennaGeo, chimneyGeo, skyGeo, poleGeo, armGeo, headGeo, lanternGeo, poleBaseGeo, awningGeo, umbrellaGeo,
     isabHeadGeo, isabGlassGeo, ledHeadGeo, ledGlassGeo, cobraHeadGeo, cobraGlassGeo, frondGeo, ...DECOR_GEOS,
-    stopRoof, stopGlass, stopPost, stopBench, stopSign, bollardGeo, chairSeat, chairBack, chairLeg, boxGeo, railGeo]);
+    stopRoof, stopGlass, stopPost, stopBench, stopSign, stopPanelGeo, sigPostGeo, sigBoxGeo, sigLampGeo, bollardGeo, chairSeat, chairBack, chairLeg, boxGeo, railGeo]);
 
   function disposeChunk(c) {
     const x = c.extra;
@@ -2074,6 +2149,8 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const stripeGeo = new THREE.BoxGeometry(1.46, 0.07, 0.7);
   const beaconGeo = new THREE.BoxGeometry(0.12, 0.07, 0.3), taxiSign = new THREE.BoxGeometry(0.16, 0.07, 0.24);
   const plateGeo = new THREE.BoxGeometry(0.01, 0.05, 0.2);
+  const busDoorGeo = new THREE.BoxGeometry(0.34, 0.7, 0.02), busDoorFrame = new THREE.BoxGeometry(0.38, 0.04, 0.025);
+  const busSignGeo = new THREE.BoxGeometry(0.02, 0.1, 0.5), busStripeGeo = new THREE.BoxGeometry(2.13, 0.05, 0.795);
   const glassMat = () => mat("#1e2a36", { roughness: 0.15, metalness: 0.6 });
   function makeCar(c) {
     const g = new THREE.Group();
@@ -2099,6 +2176,20 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     }
     add(new THREE.Mesh(plateGeo, mat("#f2f2f2")), g, false).position.set(-half - 0.03, fy - 0.08, 0);
     if (model !== "bus") for (const z of [0.36, -0.36]) add(new THREE.Mesh(mirrorGeo, paint), g, false).position.set(model === "van" ? 0.48 : 0.24, 0.5, z);
+    let doors = null;
+    if (model === "bus") {
+      // puertas del lado de la acera (+z): delantera y central, que se abren en la parada (sim/bus.js)
+      doors = [0.62, -0.1].map(x => {
+        const d = add(new THREE.Mesh(busDoorGeo, glassMat()), g, false);
+        d.position.set(x, 0.5, 0.385);
+        const frame = add(new THREE.Mesh(busDoorFrame, mat("#f2c230")), g, false);
+        frame.position.set(x, 0.5, 0.39);
+        return { d, frame, x, open: 0 };
+      });
+      // letrero de destino en la frente, en naranja LED, y el número de línea en el lateral
+      add(new THREE.Mesh(busSignGeo, new THREE.MeshBasicMaterial({ color: "#ffb020" })), g, false).position.set(1.07, 0.85, 0);
+      add(new THREE.Mesh(busStripeGeo, mat("#f2f2f2")), g, false).position.set(0, 0.42, 0);
+    }
     if (model === "taxi") add(new THREE.Mesh(taxiSign, mat("#4ad46a", { emissive: "#2a8a3a", emissiveIntensity: 0.8 })), g, false).position.set(-0.17, 0.77, 0);
     let lights = null;
     if (c.police) {
@@ -2111,7 +2202,95 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       lights = [l1, l2];
     }
     scene.add(g);
-    return { obj: g, lights };
+    return { obj: g, lights, doors };
+  }
+
+  /* ---------- La plaza de inicio (data/plaza.js, sim/plaza.js) ---------- */
+  // Sombrilla de rayas rojas y blancas (carro de la orxatera)
+  let stripes = null;
+  function stripesTex() {
+    if (stripes) return stripes;
+    const c = document.createElement("canvas"); c.width = 64; c.height = 8;
+    const q = c.getContext("2d");
+    for (let k = 0; k < 8; k++) { q.fillStyle = k % 2 ? "#ffffff" : "#e0503a"; q.fillRect(k * 8, 0, 8, 8); }
+    stripes = new THREE.CanvasTexture(c); stripes.colorSpace = THREE.SRGBColorSpace;
+    return stripes;
+  }
+  // Las mochilas que hacen de postes de las porterías
+  const mochilas = [];
+  for (const [x, y, col] of [[PORTERIA.x - 4, PORTERIA.y0, "#c43b3b"], [PORTERIA.x - 4, PORTERIA.y1, "#2f6fb0"], [PORTERIA_CRIOS.x + 4, PORTERIA.y0, "#3a8a4a"], [PORTERIA_CRIOS.x + 4, PORTERIA.y1, "#d4a020"]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.18), mat(col));
+    m.position.set(u(x), 0.15, u(y)); m.castShadow = true; m.rotation.y = (x * 7 % 10) / 10;
+    scene.add(m); mochilas.push(m);
+  }
+  // La pelota: blanca con manchas, rueda según va
+  const ballTex = (() => {
+    const c = document.createElement("canvas"); c.width = 64; c.height = 32;
+    const q = c.getContext("2d"); q.fillStyle = "#fafafa"; q.fillRect(0, 0, 64, 32);
+    q.fillStyle = "#1e1e1e"; for (const [x, y] of [[8, 8], [30, 6], [52, 10], [18, 24], [42, 22], [62, 26], [0, 24]]) { q.beginPath(); q.arc(x, y, 4.5, 0, Math.PI * 2); q.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(u(BALL_R), 16, 10), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.5 }));
+  ball.castShadow = true;
+  scene.add(ball);
+  let ballPrev = null;
+  function syncBall(world, street) {
+    const b = world.pilota;
+    for (const m of mochilas) m.visible = street;
+    ball.visible = !!(street && b);
+    if (!ball.visible) return;
+    ball.position.set(u(b.x), u(BALL_R), u(b.y));
+    if (ballPrev) {   // que ruede: gira según lo que ha avanzado
+      const dx = u(b.x) - ballPrev[0], dz = u(b.y) - ballPrev[1], r = u(BALL_R);
+      ball.rotation.z -= dx / r; ball.rotation.x += dz / r;
+    }
+    ballPrev = [u(b.x), u(b.y)];
+  }
+  // Palomas: picotean junto a la fuente y salen volando si alguien pasa cerca (solo dibujo)
+  const pigeonBody = new THREE.SphereGeometry(0.09, 8, 6), pigeonHead = new THREE.SphereGeometry(0.05, 6, 5), pigeonWing = new THREE.BoxGeometry(0.2, 0.01, 0.08);
+  const pigeonMat = mat("#8a8f99"), pigeonMat2 = mat("#5d6470"), pigeonNeck = mat("#5e8a7a");
+  const pigeons = [];
+  for (let k = 0; k < PALOMAS.n; k++) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(pigeonBody, k % 3 ? pigeonMat : pigeonMat2); body.scale.set(1.3, 0.85, 0.9); body.position.y = 0.1; g.add(body);
+    const head = new THREE.Mesh(pigeonHead, pigeonNeck); head.position.set(0.11, 0.17, 0); g.add(head);
+    const wl = new THREE.Mesh(pigeonWing, pigeonMat2), wr = new THREE.Mesh(pigeonWing, pigeonMat2);
+    wl.position.set(0, 0.14, 0.08); wr.position.set(0, 0.14, -0.08); g.add(wl, wr);
+    const a = (k * 2.399) % (Math.PI * 2), r = u(PALOMAS.spread) * (0.3 + ((k * 37) % 10) / 14);
+    const home = [u(PALOMAS.center.x) + Math.cos(a) * r, u(PALOMAS.center.y) + Math.sin(a) * r * 0.6];
+    g.position.set(home[0], 0, home[1]);
+    scene.add(g);
+    pigeons.push({ g, wl, wr, home, fly: 0, t: k, ang: a, peck: k * 0.7 });
+  }
+  function syncPigeons(world, street, dt) {
+    for (const pg of pigeons) pg.g.visible = street;
+    if (!street) return;
+    const who = [...Object.values(world.players).filter(q => !q.off && (q.area || STREET) === STREET), ...world.walkers.slice(0, 0)];
+    for (const pg of pigeons) {
+      pg.t += dt;
+      const scared = who.some(q => Math.abs(u(q.x) - pg.g.position.x) < 1.6 && Math.abs(u(q.y) - pg.g.position.z) < 1.6);
+      if (scared && pg.fly <= 0) pg.fly = 4 + (pg.t % 3);
+      if (pg.fly > 0) {
+        pg.fly -= dt;
+        // vuelan en círculo por encima de la plaza y bajan a su sitio
+        pg.ang += dt * 1.6;
+        const land = pg.fly < 1.2, k = land ? pg.fly / 1.2 : 1;
+        const cx = u(PALOMAS.center.x), cz = u(PALOMAS.center.y);
+        const tx = land ? pg.home[0] : cx + Math.cos(pg.ang) * 2.4, tz = land ? pg.home[1] : cz + Math.sin(pg.ang) * 1.6;
+        pg.g.position.x += (tx - pg.g.position.x) * Math.min(1, dt * 3);
+        pg.g.position.z += (tz - pg.g.position.z) * Math.min(1, dt * 3);
+        pg.g.position.y += ((land ? 0 : 3.2) * k - pg.g.position.y) * Math.min(1, dt * 3);
+        const flap = Math.sin(pg.t * 28) * 0.9;
+        pg.wl.rotation.x = flap; pg.wr.rotation.x = -flap;
+        pg.g.rotation.y = -pg.ang - Math.PI / 2;
+      } else {
+        pg.g.position.y = 0; pg.wl.rotation.x = pg.wr.rotation.x = 0;
+        // picotean el suelo y se dan la vuelta de vez en cuando
+        const peck = Math.max(0, Math.sin(pg.t * 3 + pg.peck)) ** 6;
+        pg.g.children[1].position.y = 0.17 - peck * 0.1;
+        if (Math.sin(pg.t * 0.7 + pg.peck) > 0.995) pg.g.rotation.y += 0.8;
+      }
+    }
   }
 
   /* ---------- Marcadores ---------- */
@@ -2277,8 +2456,10 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   }
 
   let curWorld = null, curPlayer = null;   // para la animación (hora de las acciones y diálogo abierto)
+  let lastSync = null;
   function syncWorld(world, p, area) {
     curWorld = world; curPlayer = p;
+    const dt = lastSync == null ? 0 : Math.min(0.1, Math.max(0, time - lastSync)); lastSync = time;
     const street = area === STREET;
     const here = e => (e.area || STREET) === area && !e.off;   // off: fuera de su horario (sim/nocturnas.js)
     for (const a of actors.values()) a.seen = false;
@@ -2296,6 +2477,14 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     for (const [key, a] of actors) if (!a.seen) { scene.remove(a.obj); actors.delete(key); }
 
     const blink = Math.floor(time * 4) % 2;
+    updateSignals(world.time);   // semáforos (sim/semaforos.js)
+    syncBall(world, street);     // la pelota de los críos (sim/plaza.js)
+    syncPigeons(world, street, dt);
+    // coches que ya no existen (autobuses de paso, sim/bus.js): fuera de la escena
+    {
+      const live = new Set(world.cars.map(c => c.id));
+      for (const [id, k] of cars) if (!live.has(id)) { scene.remove(k.obj); cars.delete(id); }
+    }
     for (const c of world.cars) {
       const show = street && !(c.hidden > 0) && nearCam(c);
       let k = cars.get(c.id);
@@ -2304,6 +2493,11 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       if (!show) continue;
       k.obj.position.set(u(c.x), 0, u(c.y));
       k.obj.rotation.y = c.axis === "h" ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
+      if (k.doors) for (const d of k.doors) {   // las puertas del bus se abren deslizando hacia fuera
+        d.open += ((c.doors ? 1 : 0) - d.open) * Math.min(1, dt * 6);
+        d.d.position.set(d.x - d.open * 0.3, 0.5, 0.385 + d.open * 0.06);
+        d.d.visible = d.open < 0.97;
+      }
       if (k.lights) {
         k.lights[0].material.color.set(blink ? "#4d8dff" : "#ffffff");
         k.lights[1].material.color.set(blink ? "#ffffff" : "#4d8dff");

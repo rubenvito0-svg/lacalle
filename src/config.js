@@ -4,8 +4,11 @@
    el render convertirá estas unidades (p. ej. 1 casilla = 1 metro); la
    lógica del juego seguirá trabajando igual.
    ===================================================================== */
+import { NEW_COLS, NEW_ROWS } from "./data/ensanche.js";
+
 export const T = 32;                 // tamaño de casilla en unidades del mundo
-export const COLS = 160, ROWS = 120; // tamaño del mapa en casillas (el barrio original es el núcleo)
+// Tamaño del mapa en casillas: el trazado de district.js con las calles ensanchadas (ver data/ensanche.js)
+export const COLS = NEW_COLS, ROWS = NEW_ROWS;
 export const W = COLS * T, H = ROWS * T;
 
 export const PLAYER_SPEED = 150;     // unidades/segundo

@@ -14,7 +14,8 @@ export const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stash
 // Si un render empieza a usar alguno de estos, quítalo de aquí.
 const SERVER_ONLY = new Set(["path", "street", "idx", "step", "speed", "wait", "blockedT", "saidSorry",
   "robbedCd", "saleCd", "honkCd", "stopT", "v", "hold", "timer", "restock",
-  "meetCd", "fleeAt", "fought", "seat", "pathT", "offLane", "shoutT", "crew", "dead"]);
+  "meetCd", "fleeAt", "fought", "seat", "pathT", "offLane", "shoutT", "crew", "dead",
+  "dwell", "target", "lastStop", "ride", "temp", "busBack"]);   // autobuses (sim/bus.js)
 const round = v => typeof v === "number" ? Math.round(v * 10) / 10 : v;
 
 // Radio de interés (px del mundo). La vista son 960×720, con margen.
@@ -49,12 +50,18 @@ const publicPlayer = q => ({
   wanted: q.wanted ? q.wanted.kind : null,                                              // le persigue la Local (sim/persecucion.js)
   gang: q.gang && !q.gangHide ? q.gang : null,                                          // colores de su banda (sim/gangs.js)
   bling: q.bling || 0,                                                                  // joyas puestas (sim/consumo.js)
+  off: !!q.off,                                                                         // va dentro del autobús (sim/bus.js)
 });
 
 export function buildSnapshot(world, pid, cache) {
   const p = world.players[pid];
   if (!p) return null;
   const ents = {};
+  // Autobuses de paso (sim/bus.js): aparecen y desaparecen; al cliente se le dice cuáles ya no están
+  const sentTemp = cache.get("tempCars") || new Set(); cache.set("tempCars", sentTemp);
+  const liveTemp = new Set(world.cars.filter(c => c.temp).map(c => c.id));
+  const carsGone = [];
+  for (const id of sentTemp) if (!liveTemp.has(id)) { sentTemp.delete(id); cache.delete("cars:" + id); carsGone.push(id); }
   for (const col of COLLECTIONS) {
     const out = [];
     for (const e of world[col]) {
@@ -65,6 +72,7 @@ export function buildSnapshot(world, pid, cache) {
       if (!prev) cache.set(key, prev = {});
       const o = diff(e, prev);
       if (!o) continue;
+      if (col === "cars" && e.temp) sentTemp.add(e.id);
       out.push(o);
     }
     if (out.length) ents[col] = out;
@@ -99,8 +107,8 @@ export function buildSnapshot(world, pid, cache) {
   const hadCops = cache.get("cops");
   cache.set("cops", copsNear.length > 0);
   const g = cache.get("g") || {}; cache.set("g", g);
-  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {}, hustleSpots: world.hustleSpots || [], graffiti: world.graffiti || {}, ocio: world.ocio || null }, g) || {};   // ocio: canción de cada gramola (sim/ocio.js)
+  const glob = diff({ id: "g", market: world.market, shopCd: world.shopCd, stashes, homes: world.homes || {}, hustleSpots: world.hustleSpots || [], graffiti: world.graffiti || {}, ocio: world.ocio || null, pilota: world.pilota ? { x: round(world.pilota.x), y: round(world.pilota.y), vx: round(world.pilota.vx), vy: round(world.pilota.vy) } : null }, g) || {};   // ocio: canción de cada gramola (sim/ocio.js)
 
   const copsOut = copsNear.length || hadCops ? { cops: copsNear } : {};
-  return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob, ...copsOut };
+  return { t: "snap", time: round(world.time), me, others, ents, ev, ...glob, ...copsOut, ...(carsGone.length ? { carsGone } : {}) };
 }

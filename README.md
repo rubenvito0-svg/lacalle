@@ -21,10 +21,18 @@ Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir
 **T** para tratar con otro jugador, **Enter** para chatear,
 **C** para tomarte algo de la bolsa o la mochila, **N** para silenciar el sonido y **− / +** para el volumen.
 
-El barrio mide 160 × 120 casillas. El trazado (calles, avenidas, plazas, mercado, jardín,
+El barrio se diseñó en 160 × 120 casillas y, con las calles ensanchadas, mide 197 × 151. El trazado (calles, avenidas, plazas, mercado, jardín,
 solares y el núcleo original) está escrito a mano en `src/data/district.js`; las manzanas
 normales las rellena `src/data/mapgen.js` siempre igual (sin azar), para que en el futuro el
 servidor y todos los jugadores tengan exactamente el mismo mapa.
+
+**Calles anchas** (`src/data/ensanche.js`): el trazado se sigue escribiendo como siempre (calles de 2
+casillas, avenidas de 5, aceras de 1) y el mapa se genera así; luego se "estira" metiendo casillas solo
+junto a las calles: una de acera a cada lado, una de calzada en las calles (2 → 3) y dos en las avenidas
+(5 → 7). Edificios, plazas y carrerons quedan igual, solo cambian de sitio. Cualquier casilla escrita a mano
+con el trazado de antes se pasa a la de ahora con `ox()`/`oy()` (o `coreAt()` para las del núcleo). Las
+partidas guardadas con el mapa viejo se recolocan solas al cargar (`migrateWorld`/`migratePlayer` en
+`src/sim/world.js`, también en el servidor) y el plano explorado del mapa también.
 
 ## Cada barrio con su ambiente
 
@@ -47,6 +55,30 @@ en el Teatre por la noche) y al cruzar de uno a otro sale abajo a la derecha su 
 Three.js se carga de momento desde una CDN (import map en `index.html`), así que la vista 3D
 necesita conexión; sin ella el juego arranca en 2D. Con `npm install` ya queda instalado en local
 y se puede quitar el import map.
+
+## Autobuses y semáforos
+
+- **Paradas** (`src/data/bus.js`, `src/sim/bus.js`): cada avenida es una línea de la EMT (1 Regne, 2 Port,
+  3 Túria, 4 Tarongers) con su cartel en la marquesina. En una parada, E: eliges barrio (la parada principal
+  de cada uno). Llega un bus por el carril de la acera, para, abre puertas y, si estás cerca, subes y se cobra
+  el billete (1,50 €). Ves unos segundos de viaje desde dentro, luego un fundido con la ventanilla y el letrero
+  LED (`render/fundido.js`, fx `"bus"`) y bajas en tu parada con el bus abriendo puertas. Si te alejas o te
+  persigue la Local, dejas de esperar. Los buses de línea (uno por carril de acera de cada avenida) paran en
+  todas sus marquesinas y a veces se sube alguien de los que esperan. En online, los buses de paso se quitan
+  del cliente con `carsGone` (ver `server/snapshot.js`).
+- **Semáforos** (`src/sim/semaforos.js`): en los cruces con alguna avenida. Van por el reloj del mundo (ciclo
+  de 18 s; los cruces vecinos a contratiempo), así que en online no hay que mandar nada. Los coches paran en
+  rojo antes del paso de cebra y en ámbar solo si no les da tiempo. Los zetas en persecución, ni caso.
+
+## La Plaça de la Llum (zona de inicio)
+
+- **Fútbol** (`src/data/plaza.js`, `src/sim/plaza.js`): pista pintada con tiza al este de la fuente y dos
+  mochilas de portería. La pelota vive en `world.pilota`; la empujas andando contra ella, dos críos juegan
+  (uno de portero). Cada 3 goles tuyos, +1 de respeto (una vez al día). En online la pelota va en la
+  instantánea (`pilota`).
+- **Carrito de orxata**: la orxatera vende horchata, agua o refresco; te lo tomas allí o te lo llevas a la mochila.
+- **Ambiente**: partida de dominó, músico, paseante con perro, señora con carro y palomas que vuelan si te acercas.
+- **Primer encargo**: el tutorial (`benvingut`) acaba llevando el abanico a la Tía Carmen, al lado del campito.
 
 ## Menú de inicio
 

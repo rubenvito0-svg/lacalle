@@ -4,7 +4,7 @@
    "vella", "eixample", "vicent", "teatre", "sequia" y "port".
    Todas son inventadas: nombres, líderes y estética de ficción.
    ===================================================================== */
-import { GRID, WALK, PLAZA, DIRT, GRASS, DISTRICTS } from "./map.js";
+import { GRID, WALK, PLAZA, DIRT, GRASS, DISTRICTS, oxy } from "./map.js";
 import { NPC_DEFS } from "./characters.js";
 
 // Reputación con cada banda: de REP_MIN a REP_MAX
@@ -135,12 +135,12 @@ export const GANG_IDS = Object.keys(GANGS);
    carreró con tres más. Coordenadas en casillas; se ajustan a una casilla
    libre por la que se pueda andar. */
 const SPOTS = {
-  vella:    { leader: [98, 54],  crew: [66, 43] },    // Carreró de les Rates (los dos)
-  eixample: { leader: [52, 20],  crew: [64, 31] },    // centro del Eixample y Carreró del Silenci
-  vicent:   { leader: [33, 41],  crew: [30, 65] },    // Plaça del Mercat y Carreró del Fum
-  teatre:   { leader: [51, 91],  crew: [30, 93] },    // Plaça Redona y Carreró de la Lluna
-  sequia:   { leader: [128, 33], crew: [141, 78] },   // Jardí de la Sèquia y Carreró Fosc
-  port:     { leader: [137, 95], crew: [97, 116] },   // Solar de les Fonts y Carreró de la Lluna
+  vella:    { leader: oxy(98, 54),  crew: oxy(66, 43) },    // Carreró de les Rates (los dos)
+  eixample: { leader: oxy(52, 20),  crew: oxy(64, 31) },    // centro del Eixample y Carreró del Silenci
+  vicent:   { leader: oxy(33, 41),  crew: oxy(30, 65) },    // Plaça del Mercat y Carreró del Fum
+  teatre:   { leader: oxy(51, 91),  crew: oxy(30, 93) },    // Plaça Redona y Carreró de la Lluna
+  sequia:   { leader: oxy(128, 33), crew: oxy(141, 78) },   // Jardí de la Sèquia y Carreró Fosc
+  port:     { leader: oxy(137, 95), crew: oxy(97, 116) },   // Solar de les Fonts y Carreró de la Lluna
 };
 
 const taken = new Set(NPC_DEFS.map(d => `${d.tx},${d.ty}`));

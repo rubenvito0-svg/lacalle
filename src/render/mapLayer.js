@@ -11,11 +11,12 @@ import { T } from "../config.js";
 import { hash, tc } from "../util.js";
 import {
   GRID, ROAD, WALK, PLAZA, TREE, WATER, DIRT, BUILD, GRASS, MEDIAN,
-  BUILDINGS, TREES, BENCHES, PROPS, ZONES, FOUNTAINS, LABELS, INTERSECTIONS, STREETS, CORE,
+  BUILDINGS, TREES, BENCHES, PROPS, ZONES, FOUNTAINS, LABELS, INTERSECTIONS, STREETS, CORE, coreAt,
   LAMPS, STOPS, districtAt,
 } from "../data/map.js";
 import { tileAt } from "../sim/map.js";
 import { SCENE_PROPS } from "../data/scenes.js";
+import { CAMPO, PORTERIA, PORTERIA_CRIOS } from "../data/plaza.js";
 import { shade, roundRect } from "./util.js";
 
 export function drawBuilding(g, b) {
@@ -236,7 +237,7 @@ function drawRails(g, i, j) {
   if (!s) return;
   const x = i * T, y = j * T, cross = s.axis === "h" ? tileAt(i, s.y - 1) === ROAD : tileAt(s.x - 1, j) === ROAD;
   const off = s.axis === "h" ? (j - s.y) * T : (i - s.x) * T;          // 0 o T dentro de la calle
-  const rails = [10, 2 * T - 10].map(v => v - off).filter(v => v >= 0 && v < T);
+  const rails = [T * 0.6, s.h * T - T * 0.6].map(v => v - off).filter(v => v >= 0 && v < T);
   for (const v of rails) {
     g.fillStyle = "#2e2c2e"; s.axis === "h" ? g.fillRect(x, y + v - 2, T, 4) : g.fillRect(x + v - 2, y, 4, T);
     g.fillStyle = cross ? "#7a7670" : "#8f8a82"; s.axis === "h" ? g.fillRect(x, y + v - 1, T, 1.5) : g.fillRect(x + v - 1, y, 1.5, T);
@@ -333,7 +334,7 @@ function drawCurb(g, i, j) {
 function drawLaneMarks(g, R) {
   g.fillStyle = "#cfc9b6";
   for (const s of STREETS) {
-    const lines = s.kind === "avenida" ? [1, 4] : [1];
+    const lines = s.kind === "avenida" ? [1.5, 5.5] : [1.5];   // entre carril y carril (calles ensanchadas)
     for (const off of lines) {
       if (s.axis === "h") {
         const y = (s.y + off) * T;
@@ -356,6 +357,26 @@ function drawLaneMarks(g, R) {
 // ¿Cruza otra calle por aquí? Se mira la casilla de acera junto a la calle:
 // si allí también hay calzada, es un cruce.
 const crossing = (i, j) => tileAt(i, j) === ROAD;
+
+// El campito de tiza de la plaza de inicio (data/plaza.js): banda, medio campo y áreas
+function drawCampito(g, R) {
+  const C = CAMPO;
+  if (!hits(C.x0 / T, C.y0 / T, (C.x1 - C.x0) / T, (C.y1 - C.y0) / T, R, 1)) return;
+  g.save();
+  g.strokeStyle = "rgba(255,255,255,.62)"; g.lineWidth = 2; g.setLineDash([7, 3]);
+  g.strokeRect(C.x0 + 1, C.y0 + 1, C.x1 - C.x0 - 2, C.y1 - C.y0 - 2);
+  const mx = (C.x0 + C.x1) / 2, my = (PORTERIA.y0 + PORTERIA.y1) / 2;
+  g.beginPath(); g.moveTo(mx, C.y0); g.lineTo(mx, C.y1); g.stroke();
+  g.setLineDash([]);
+  g.beginPath(); g.arc(mx, my, 13, 0, Math.PI * 2); g.stroke();
+  for (const [x, s] of [[PORTERIA.x, -1], [PORTERIA_CRIOS.x, 1]]) {
+    g.beginPath(); g.arc(x, my, 26, s < 0 ? Math.PI / 2 : -Math.PI / 2, s < 0 ? Math.PI * 1.5 : Math.PI / 2); g.stroke();
+  }
+  // una firma de tiza: «CAMP DE LA LLUM»
+  g.fillStyle = "rgba(255,255,255,.5)"; g.font = "bold 9px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("CAMP DE LA LLUM", mx, C.y1 - 8);
+  g.restore();
+}
 
 // Pasos de cebra a la entrada de cada cruce
 function drawCrosswalks(g, R) {
@@ -390,6 +411,7 @@ export function drawMapRegion(g, x0, y0, w, h, { flat = true } = {}) {
   // 3) Marcas viales y nombres de calles
   drawLaneMarks(g, R);
   drawCrosswalks(g, R);
+  drawCampito(g, R);
   for (const l of LABELS) if (l.road && hits(l.x - 3, l.y - 3, 6, 6, R, 2)) drawText(g, l, "italic 11px system-ui, sans-serif");
 
   // 4) Fuentes, bancos, alcorques y copas de los naranjos
@@ -442,7 +464,7 @@ function drawVolumes(g, R) {
   for (const b of BUILDINGS) if (hits(b.x, b.y, b.w, b.h, R)) drawBuilding(g, b);
 
   // escaparate de la joyería (fachada norte, casillas 20-21 del núcleo)
-  const jx = (CORE.x + 20) * T, jy = (CORE.y + 16) * T;
+  const jx = coreAt(20, 16)[0] * T, jy = coreAt(20, 16)[1] * T;
   g.fillStyle = "#9ec9d6"; g.fillRect(jx + 2, jy, 2 * T - 4, 6);
   g.fillStyle = "#e9d27a"; for (let k = 0; k < 5; k++) g.fillRect(jx + 8 + k * 11, jy + 1, 3, 3);
 
@@ -450,7 +472,7 @@ function drawVolumes(g, R) {
   const tags = ["#e0559b", "#3fc1c9", "#f2d14b", "#ffffff"];
   for (let k = 0; k < 7; k++) {
     g.strokeStyle = tags[k % tags.length]; g.globalAlpha = 0.7; g.lineWidth = 2;
-    const wx = (CORE.x + (k % 2 ? 8 : 7)) * T + (k % 2 ? 2 : -4), wy = (CORE.y + 12) * T + 10 + k * 28;
+    const wx = coreAt(k % 2 ? 8 : 7, 0)[0] * T + (k % 2 ? 2 : -4), wy = coreAt(0, 12)[1] * T + 10 + k * 28;
     g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + (k % 2 ? 4 : -4), wy + 6, wx, wy + 14); g.stroke();
   }
   g.globalAlpha = 1;
@@ -459,7 +481,17 @@ function drawVolumes(g, R) {
   for (const p of PROPS) {
     if (!hits(p.x, p.y, p.w, p.h, R)) continue;
     const px = p.x * T, py = p.y * T, pw = p.w * T, ph = p.h * T;
-    if (p.type === "kiosk") {
+    if (p.type === "orxata") {
+      // carro de la orxatera: blanco con franjas azules y su sombrilla
+      g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(px + 6, py + 8, pw - 6, ph - 6);
+      g.fillStyle = "#f4f1ea"; roundRect(g, px + 3, py + 6, pw - 6, ph - 12, 4); g.fill();
+      g.fillStyle = "#2f7fc1"; for (let k = 0; k < 4; k++) g.fillRect(px + 8 + k * 13, py + 8, 6, ph - 16);
+      g.fillStyle = "#f2e6c8"; g.font = "bold 9px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = "#1d2a44"; g.fillText("ORXATA", px + pw / 2, py + ph / 2 + 1);
+      g.globalAlpha = 0.85;
+      for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? "#ffffff" : "#e0503a"; g.beginPath(); g.moveTo(px + pw / 2 - 12, py + 2); g.arc(px + pw / 2 - 12, py + 2, 15, k * Math.PI / 4, (k + 1) * Math.PI / 4); g.fill(); }
+      g.globalAlpha = 1;
+    } else if (p.type === "kiosk") {
       g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(px + 5, py + 5, pw, ph);
       g.fillStyle = "#2f6b4a"; g.fillRect(px, py, pw, ph);
       g.fillStyle = "#3f8a5f"; g.fillRect(px + 4, py + 4, pw - 8, ph - 8);
