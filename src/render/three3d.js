@@ -1561,8 +1561,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
           for (const y of [0.12, 0.32]) put(drumRingGeo, shade(col, -0.3), x, y, 0, {}, false);
         }
       } else if (d.type === "valla") {
-        // valla de obra metálica sobre sus pies de hormigón
-        g.rotation.y += Math.PI / 2;
+        // valla de obra metálica sobre sus pies de hormigón, a lo largo del bordillo (no cruzando la acera)
         for (const x of [-0.5, 0.5]) { put(fencePostGeo, "#9aa0a6", x, 0.55, 0); put(fenceFootGeo, "#b8b4aa", x, 0.045, 0); }
         put(fencePanelGeo, fenceMat, 0, 0.55, 0, {}, false);
       } else if (d.type === "columna") {
