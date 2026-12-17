@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "inaki", fecha: "2026-12-17",
+    titulo: "Iñaki y su moto azul",
+    texto: "Pelo negro, chaqueta negra y un tubo de escape que despierta a medio barrio. Va dando vueltas por todas las calles: ponte delante y pitará; háblale y se para a contarte su vida." },
   { id: "aceras-ordenadas", fecha: "2026-12-17",
     titulo: "Aceras ordenadas",
     texto: "Las vallas de obra ya van a lo largo del bordillo y no cruzando la acera, las esquinas de los pasos de cebra quedan libres y nadie se sienta encima de una moto ni fuma subido a una papelera. Ayuntamiento, toma nota." },

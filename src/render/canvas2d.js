@@ -45,6 +45,7 @@ export function createRenderer2D(canvas, overlay) {
   }
 
   function drawCar(c) {
+    if (c.model === "moto") return drawMoto(c);
     ctx.save();
     ctx.translate(c.x, c.y);
     if (c.axis === "h") { if (c.dir < 0) ctx.rotate(Math.PI); }
@@ -63,6 +64,22 @@ export function createRenderer2D(canvas, overlay) {
     ctx.fillStyle = "#2b3a4a"; ctx.fillRect(6, -8, 7, 16); ctx.fillRect(-16, -8, 5, 16);
     ctx.fillStyle = "#fff6b0"; ctx.fillRect(20, -9, 3, 4); ctx.fillRect(20, 5, 3, 4);
     ctx.fillStyle = "#b52a2a"; ctx.fillRect(-23, -9, 2, 4); ctx.fillRect(-23, 5, 2, 4);
+    ctx.restore();
+  }
+
+  // La moto de Iñaki (sim/inaki.js), vista desde arriba: azul, con él encima (chaqueta y pelo negros)
+  function drawMoto(c) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    if (c.axis === "h") { if (c.dir < 0) ctx.rotate(Math.PI); }
+    else ctx.rotate(c.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    ctx.fillStyle = "rgba(0,0,0,.3)"; roundRect(ctx, -12, -4, 26, 10, 4); ctx.fill();
+    ctx.fillStyle = "#1d1d1d"; ctx.fillRect(-14, -2, 5, 4); ctx.fillRect(10, -2, 5, 4);
+    ctx.fillStyle = c.color; roundRect(ctx, -11, -5, 23, 10, 4); ctx.fill();
+    ctx.fillStyle = "#9a9a9a"; ctx.fillRect(7, -8, 2, 16);
+    ctx.fillStyle = "#141414"; ctx.beginPath(); ctx.ellipse(-2, 0, 6, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#0d0d0d"; ctx.beginPath(); ctx.arc(-1, 0, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff6b0"; ctx.fillRect(13, -1.5, 3, 3);
     ctx.restore();
   }
 

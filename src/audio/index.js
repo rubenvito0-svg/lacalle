@@ -27,6 +27,7 @@ import { STREET } from "../data/interiorgen.js";
 import { tileAt } from "../sim/map.js";
 import { ROAD, DIRT, GRASS } from "../data/map.js";
 import { createMotor } from "./motor.js";
+import { INAKI_HONK } from "../data/inaki.js";
 import { createAmbiente } from "./ambiente.js";
 import { createPersecucion } from "./persecucion.js";
 import * as fx from "./efectos.js";
@@ -141,6 +142,7 @@ export function createSonido(stage) {
       if (e.type !== "float" || typeof e.text !== "string") continue;
       const p = { x: e.x, y: e.y + 26 };
       if (e.text === "¡Piii!") fx.bocina(m, p, (world.cars.find(c => Math.hypot(c.x - p.x, c.y - p.y) < 40) || {}).model === "bus" ? "bus" : "coche");
+      else if (INAKI_HONK.includes(e.text)) fx.bocina(m, p, "moto");   // Iñaki pitando con la moto
       else if (e.text.startsWith("¡Alto! ¡Policía")) fx.aviso(m, p);
       else if (e.text.startsWith("¡Al ladrón")) fx.grito(m, p);
       else if (e.text.startsWith("¡Agua!")) fx.grito(m, p, 260);

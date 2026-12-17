@@ -16,6 +16,7 @@ import { ITEMS, BUYERS, START_KNOWN } from "../data/economy.js";
 import { STASH_DEFS, STASH_CHECK_PERIOD } from "../data/stashes.js";
 import { SCENE_LOCALS, MANTA_SPOTS } from "../data/scenes.js";
 import { ensureGigSpots } from "./gigs.js";
+import { ensureInaki } from "./inaki.js";
 import { COLGADO_GOODS } from "../data/economy.js";
 import { STREET, DOORS, getInterior, buildingIndexAt, areaOf } from "../data/interiorgen.js";
 import { BUS_STOPS } from "../data/bus.js";
@@ -89,6 +90,7 @@ export function createWorld(seed = Date.now()) {
 
   world.pilota = { x: SAQUE.x, y: SAQUE.y, vx: 0, vy: 0, goals: 0, last: null, cd: 0, t: 0 };   // sim/plaza.js
   world.cars = CAR_DEFS.map((d, i) => ({ ...d, id: `car-${i}`, v: d.speed, stopT: 0, honkCd: 0, hidden: 0, hold: 0 }));
+  ensureInaki(world);   // Iñaki y su moto azul (sim/inaki.js)
 
   world.hustleSpots = MANTA_SPOTS.map(d => ({ id: d.id, kind: "hspot", type: "manta", name: d.name, area: STREET, x: tc(d.tx), y: tc(d.ty) }));
   ensureGigSpots(world);   // curros de la calle (sim/gigs.js)
@@ -166,6 +168,7 @@ export function entityById(world, id) {
       || world.hustleSpots.find(s => s.id === id)
       || (world.homePoints || []).find(s => s.id === id)
       || (world.gangSpots || []).find(s => s.id === id)
+      || world.cars.find(c => c.kind === "rider" && c.id === id)   // Iñaki en su moto (sim/inaki.js)
       || null;
 }
 
@@ -182,7 +185,7 @@ export function interactables(world, area = STREET) {
     ...(world.homePoints || []).filter(s => inArea(s, area)),
     ...(world.gangSpots || []).filter(s => inArea(s, area)),
   ];
-  if (area === STREET) list.push(...world.walkers, ...world.spots, ...DOORS, ...BUS_STOPS);
+  if (area === STREET) list.push(...world.walkers, ...world.spots, ...DOORS, ...BUS_STOPS, ...world.cars.filter(c => c.kind === "rider" && !(c.hidden > 0)));
   else { const I = getInterior(Number(area.slice(1))); if (I) list.push(I.exit); }
   return list;
 }

@@ -11,7 +11,7 @@ import { npcById, activeCars, interactables, addFloat } from "./world.js";
 import { policeSees, startCacheo } from "./police.js";
 import { tickPolice, updatePoliceCar } from "./persecucion.js";
 import { tickJail, tickArrest, JAIL_AREA } from "./jail.js";
-import { rand, random, randInt } from "./random.js";
+import { rand, random, randInt, pick } from "./random.js";
 
 // Solo se comparan entidades cercanas (el mapa es grande): margen en píxeles
 const NEAR = 90;
@@ -34,6 +34,8 @@ import { tickSecretas } from "./secretas.js";
 import { busStep, tickBus } from "./bus.js";
 import { tickPlaza } from "./plaza.js";
 import { lightAt, toStopLine } from "./semaforos.js";
+import { isInaki, inakiWrap } from "./inaki.js";
+import { INAKI_HONK } from "../data/inaki.js";
 
 export const carRect = c => c.axis === "h"
   ? { x: c.x - 23, y: c.y - 11, w: 46, h: 22 }
@@ -184,16 +186,16 @@ function updateCar(world, cars, c, dt) {
 
   c.honkCd -= dt;
   c.stopT = reason === "player" ? c.stopT + dt : 0;
-  if (c.stopT > 0.9 && c.honkCd <= 0 && !c.police) { addFloat(world, c, -22, "¡Piii!", "#ffef9a"); c.honkCd = 3; }
+  if (c.stopT > 0.9 && c.honkCd <= 0 && !c.police) { addFloat(world, c, -22, isInaki(c) ? pick(world, INAKI_HONK) : "¡Piii!", "#ffef9a"); c.honkCd = 3; }
 
   if (c.axis === "h") {
     c.x += c.v * c.dir * dt;
     const out = (c.dir > 0 && c.x > W + 40) || (c.dir < 0 && c.x < -40);
-    if (out) { if (c.police) c.hidden = rand(world, 5, 12); else c.x = c.dir > 0 ? -40 : W + 40; }
+    if (out) { if (c.police) c.hidden = rand(world, 5, 12); else if (isInaki(c)) inakiWrap(world, c); else c.x = c.dir > 0 ? -40 : W + 40; }
   } else {
     c.y += c.v * c.dir * dt;
     const out = (c.dir > 0 && c.y > H + 40) || (c.dir < 0 && c.y < -40);
-    if (out) { if (c.police) c.hidden = rand(world, 5, 12); else c.y = c.dir > 0 ? -40 : H + 40; }
+    if (out) { if (c.police) c.hidden = rand(world, 5, 12); else if (isInaki(c)) inakiWrap(world, c); else c.y = c.dir > 0 ? -40 : H + 40; }
   }
 }
 

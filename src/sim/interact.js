@@ -20,6 +20,7 @@ import { talkNocturna, talkChulo } from "./nocturnas.js";
 import { venueDoor, isBarStaff, talkBarra, talkOcioSpot } from "./ocio.js";
 import { talkBusStop } from "./bus.js";
 import { talkOrxatera } from "./plaza.js";
+import { talkInaki } from "./inaki.js";
 import { talkGangLeader, talkGangMember, talkGangSpot, gangJobIntercept } from "./gangs.js";
 
 export function interact(world, p, n) {
@@ -29,6 +30,7 @@ export function interact(world, p, n) {
   if (n.kind === "door" && tryDeliver(world, p, n)) return;   // reparto entregado (sim/gigs.js)
   if (n.kind === "door") return useDoor(world, p, n);
   if (n.kind === "exit") return leaveBuilding(world, p);
+  if (n.kind === "rider") return talkInaki(world, p, n);            // Iñaki en su moto azul (sim/inaki.js)
   if (n.kind === "busstop") return talkBusStop(world, p, n);       // paradas de autobús (sim/bus.js)
   if (n.kind === "stash") return talkStash(world, p, n);
   if (n.kind === "spot") return interactSpot(world, p, n);
