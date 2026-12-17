@@ -16,6 +16,35 @@ import { openDialog, opt, speakerOf } from "./dialog.js";
 import { addBolsa, bolsaFree, applyConsumible } from "./consumo.js";
 import { pick, random } from "./random.js";
 import { dayOf } from "./clock.js";
+import { nightNow } from "./player.js";
+import { DOORS } from "../data/interiorgen.js";
+
+const HOME_LINES = ["¡Me llama mi madre, que es tardísimo!", "¡Mañana la revancha!", "¡Que mañana hay cole!", "¡Me piro, que me la cargo!"];
+/* De noche los críos no juegan: recogen y se van andando hasta el portal más cercano.
+   Por la mañana vuelven a su sitio y la pelota, al centro. Devuelve true si es de noche. */
+function kidsBedtime(world, dt) {
+  const night = nightNow(world);
+  for (const k of kids(world)) {
+    if (k.hx == null) { k.hx = k.x; k.hy = k.y; }
+    if (!night) {
+      if (k.off || k.goHome) { Object.assign(k, { off: false, goHome: null, x: k.hx, y: k.hy }); world.pilota && Object.assign(world.pilota, { x: SAQUE.x, y: SAQUE.y, vx: 0, vy: 0, last: null }); }
+      continue;
+    }
+    if (k.off) continue;
+    if (!k.goHome) {
+      let best = null, bd = Infinity;
+      for (const d of DOORS) { const dd = (d.x - k.x) ** 2 + (d.y - k.y) ** 2; if (dd < bd) { bd = dd; best = d; } }
+      k.goHome = best ? { x: best.x, y: best.y } : { x: k.x, y: k.y };
+      addFloat(world, k, -26, pick(world, HOME_LINES), "#fff");
+    }
+    const dx = k.goHome.x - k.x, dy = k.goHome.y - k.y, d = len(dx, dy);
+    const step = Math.min(d, FUTBOL.kidSpeed * dt);
+    k.x += dx / d * step; k.y += dy / d * step;
+    if (d > 2) k.face = [Math.round(dx / d), Math.round(dy / d)];
+    if (d < 4) k.off = true;      // ya en casa
+  }
+  return night;
+}
 
 const kids = world => world.locals.filter(l => l.futbol);
 const len = (x, y) => Math.hypot(x, y) || 1;
@@ -64,7 +93,8 @@ export function tickPlaza(world, dt) {
   }
 
   // Los dos críos: el portero se mueve delante de su portería; el otro persigue la pelota
-  const [keeper, runner] = kids(world);
+  // (de noche se van a casa: kidsBedtime)
+  const [keeper, runner] = kidsBedtime(world, dt) ? [] : kids(world);
   if (keeper) {
     const ty = Math.max(PORTERIA.y0 + 4, Math.min(PORTERIA.y1 - 4, b.y));
     const tx = PORTERIA.x - 16;
