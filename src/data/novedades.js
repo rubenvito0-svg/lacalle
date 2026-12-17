@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "aceras-ordenadas", fecha: "2026-12-17",
+    titulo: "Aceras ordenadas",
+    texto: "Las vallas de obra ya van a lo largo del bordillo y no cruzando la acera, las esquinas de los pasos de cebra quedan libres y nadie se sienta encima de una moto ni fuma subido a una papelera. Ayuntamiento, toma nota." },
   { id: "autobuses", fecha: "2026-12-16",
     titulo: "Autobuses que paran (y te llevan)",
     texto: "En las marquesinas de las avenidas pide el bus, súbete con 1,50 € y bájate en otro barrio. Los de línea paran en todas, abren puertas y alguno se lleva a quien esperaba." },
