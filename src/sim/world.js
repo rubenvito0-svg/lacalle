@@ -30,6 +30,7 @@ import { ensureGangs } from "./gangs.js";
 import { ensureNocturnas } from "./nocturnas.js";
 import { ensureOcio } from "./ocio.js";
 import { ensureTransporte } from "./transporte.js";
+import { movilOf } from "./movil.js";
 import { TPOINTS, tpointById } from "../data/transporte.js";
 
 export function createWorld(seed = Date.now()) {
@@ -150,6 +151,7 @@ export function addPlayer(world, id) {
     `Llevas ${START_MONEY} € en el bolsillo. Haz recados para los vecinos o búscate la vida en la calle, ` +
     `pero ojo con la Policía Local y con quién te mira. De noche el barrio cambia: menos ojos, más fiesta.`);
   startMissions(world, p);   // la Iaia Reme te enseña el barrio (sim/missions.js)
+  movilOf(p);                // un ladrillo en el bolsillo para empezar (sim/movil.js)
   return p;
 }
 

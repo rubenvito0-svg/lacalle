@@ -13,6 +13,9 @@ import { sellPrice, checkGoal } from "./player.js";
 import { speakerOf } from "./dialog.js";
 import { random, rand, randInt, pick } from "./random.js";
 import { gainGangRep, districtIdOf } from "./gangs.js";
+import { movilMsg, recibe } from "./movil.js";
+import { caught } from "./police.js";
+import { PINCHAZO } from "../data/movil.js";
 
 /* ---------- Relación con cada contacto ---------- */
 export function relOf(p, npcId) {
@@ -91,22 +94,32 @@ export const canCredit = (p, npcId) => !!SELLERS[npcId] && p.rep >= DEALS.credit
 /* ---------- Pedidos ---------- */
 export const ordersFor = (p, npcId) => p.orders.filter(o => o.npc === npcId);
 
+// Un pedido nuevo de un cliente (llega por el móvil: sin móvil, o apagado, no te llega)
 function newOrder(world, p) {
   const O = DEALS.orders;
   const pool = Object.keys(BUYERS).filter(id => !BUYERS[id].fence && p.known[id] && loyalty(p, id) >= O.minLoyal
     && !p.orders.some(o => o.npc === id));
   if (!pool.length) return;
-  const id = pick(world, pool);
+  orderFrom(world, p, pick(world, pool));
+}
+// También cuando llamas tú a un cliente y le preguntas si le hace falta algo (sim/movil.js)
+export function orderFrom(world, p, id) {
+  const O = DEALS.orders;
+  if (!BUYERS[id] || BUYERS[id].fence || p.orders.some(o => o.npc === id) || !recibe(p)) return null;
   const n = npcById(world, id);
+  if (!n) return null;
   const item = pick(world, Object.keys(BUYERS[id].wants));
   const qty = randInt(world, O.qty[0], O.qty[1]);
   const unit = Math.round(sellPrice(world, item, BUYERS[id].wants[item]) * O.premium);
   const left = Math.round(rand(world, O.time[0], O.time[1]));
+  const got = movilMsg(world, p, { de: id, nombre: n.name, color: n.color, sucio: true,
+    text: `Oye, ¿me traes ${qty} de ${ITEMS[item].name.toLowerCase()}? Estoy en ${n.place}. ` +
+          `Te pago ${unit * qty} € si llegas en ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}.` });
+  if (!got) return null;     // bloqueado
   p.orderSeq = (p.orderSeq || 0) + 1;
-  p.orders.push({ id: p.orderSeq, npc: id, item, qty, pay: unit * qty, left });
-  p.notices.push({ speaker: { name: `Mensaje de ${n.name}`, color: n.color },
-    text: `"Oye, ¿me traes ${qty} de ${ITEMS[item].name.toLowerCase()}? Estoy en ${n.place}. ` +
-          `Te pago ${unit * qty} € si llegas en ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}."` });
+  const o = { id: p.orderSeq, npc: id, item, qty, pay: unit * qty, left, tap: got.tapped || undefined };
+  p.orders.push(o);
+  return o;
 }
 
 /* ---------- Avance en el tiempo (lo llama update.js) ---------- */
@@ -149,7 +162,7 @@ export function tickDeals(world, p, dt) {
     const n = npcById(world, o.npc);
     const r = relOf(p, o.npc);
     r.sales = Math.max(0, r.sales - 2);
-    p.notices.push({ speaker: { name: `Mensaje de ${n.name}`, color: n.color }, text: `"Déjalo, ya me lo ha traído otro. Si no puedes, no digas que sí."` });
+    movilMsg(world, p, { de: o.npc, nombre: n.name, color: n.color, text: "Déjalo, ya me lo ha traído otro. Si no puedes, no digas que sí." });
   }
   p.orders = p.orders.filter(o => o.left > 0);
   p.orderT -= dt;
@@ -163,6 +176,12 @@ export function tickDeals(world, p, dt) {
 export function deliverOrder(world, p, n, orderId) {
   const o = p.orders.find(o => o.id === orderId && o.npc === n.id);
   if (!o || p.inv[o.item] < o.qty) return false;
+  // El pedido llegó al móvil pinchado: a veces, en vez del cliente, te espera un secreta (sim/movil.js)
+  if (o.tap && random(world) < PINCHAZO.secreta) {
+    p.orders = p.orders.filter(x => x !== o);
+    caught(world, p, true);
+    return false;          // la escena de la detención manda (sim/jail.js)
+  }
   let complained = false;
   for (let k = 0; k < o.qty; k++) { complained = cutSold(world, p, o.item, n.id) || complained; p.inv[o.item]--; }
   p.money += o.pay;

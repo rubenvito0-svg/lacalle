@@ -12,6 +12,7 @@ import { isInside, sameArea } from "./areas.js";
 import { policeStop, startChase } from "./persecucion.js";
 import { startArrest } from "./jail.js";
 import { gangPerk } from "./gangs.js";
+import { movilCacheo, quizaRobado } from "./movil.js";
 
 // De noche se ve menos: la patrulla te distingue desde más cerca y hay menos testigos atentos
 export const NIGHT_POLICE_R = 0.75, NIGHT_THEFT_BONUS = 0.08;
@@ -44,11 +45,14 @@ export function policeSees(world, p) {
 // Te quitan todo lo de la mochila y te multan: la multa sube con lo que llevabas
 // (no es lo mismo un cartón de tabaco que unos gramos de coca)
 export const FINE_PER_SEV = 8;
-export function confiscate(p, baseFine) {
+export function confiscate(world, p, baseFine) {
   let lost = invList(p);
   const had = invTotal(p) > 0 || p.bling > 0;
   if (p.bling > 0) { lost = (invTotal(p) > 0 ? lost + " y " : "") + `las ${p.bling} joya${p.bling > 1 ? "s" : ""} que llevabas puestas`; delete p.bling; }
-  const fine = Math.round((baseFine + invSeverity(p.inv) * FINE_PER_SEV) * gangPerk(p, "fine"));
+  const mv = movilCacheo(world, p);   // el escáner y los mensajes de trato del móvil (sim/movil.js)
+  if (mv.lost) lost = (lost && lost !== "nada" ? lost + " y " : "") + mv.lost;
+  if (mv.leen) lost += ` (y te leen ${mv.leen} mensajes de trato del móvil)`;
+  const fine = Math.round((baseFine + invSeverity(p.inv) * FINE_PER_SEV + mv.fine) * gangPerk(p, "fine"));
   p.inv = emptyInv();
   const paid = Math.min(p.money, fine);
   p.money -= paid;
@@ -58,7 +62,7 @@ export function confiscate(p, baseFine) {
 // Pillado en plena faena por un secreta (la patrulla ya no te pilla al momento: te persigue)
 export function caught(world, p, byUndercover = false) {
   const sev = invSeverity(p.inv);
-  const { lost, had, paid } = confiscate(p, 45);
+  const { lost, had, paid } = confiscate(world, p, 45);
   p.rep = Math.max(0, p.rep - 3);
   p.heat = 30; p.cacheoCd = 20;
   p.arrests = (p.arrests || 0) + 1;
@@ -112,7 +116,7 @@ export function doCacheo(world, p, cop) {
 
 // Te requisan lo que llevas y te multan (mult y texto: soborno fallido, ver sim/charla.js)
 export function cacheoGoods(world, p, mult = 1, why = null) {
-  const { lost, paid } = confiscate(p, 30 * mult);
+  const { lost, paid } = confiscate(world, p, 30 * mult);
   p.rep = Math.max(0, p.rep - 2);
   p.heat = 25;
   addFloat(world, p, -26, "Cacheo", "#ff6b6b");

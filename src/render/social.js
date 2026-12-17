@@ -39,8 +39,14 @@ export function createSocialUI(stage, { getPlayer, getWorld, send, isOnline, isB
   let lines = [];
 
   const isOpen = () => box.classList.contains("on");
-  function open() { box.classList.add("on"); input.value = ""; input.focus(); }
-  function close() { box.classList.remove("on"); input.blur(); const c = stage.querySelector("#game"); if (c) c.focus(); }
+  const label = box.querySelector("span");
+  let smsTo = null;    // escribiendo un mensaje en el móvil (sim/movil.js: ctx.smsTo) en vez de hablar en voz alta
+  function open(to = null) {
+    smsTo = to; label.textContent = to ? "MENSAJE" : "DI ALGO";
+    input.maxLength = to ? 160 : 80;
+    box.classList.add("on"); input.value = ""; input.focus();
+  }
+  function close() { box.classList.remove("on"); smsTo = null; input.blur(); const c = stage.querySelector("#game"); if (c) c.focus(); }
 
   // En "captura" sobre document: el tutorial (en window) va antes y se lo queda si está abierto
   document.addEventListener("keydown", e => {
@@ -49,9 +55,10 @@ export function createSocialUI(stage, { getPlayer, getWorld, send, isOnline, isB
       if (e.code === "Enter" || e.code === "NumpadEnter") {
         e.preventDefault();
         const text = input.value.trim();
-        if (text) send({ type: "chat", text });
+        if (smsTo) { if (text) send({ type: "sms", to: smsTo, text }); else send({ type: "choose", index: 0 }); }
+        else if (text) send({ type: "chat", text });
         close();
-      } else if (e.code === "Escape") { e.preventDefault(); close(); }
+      } else if (e.code === "Escape") { e.preventDefault(); if (smsTo) send({ type: "choose", index: 0 }); close(); }
       return;
     }
     if ((e.code !== "Enter" && e.code !== "NumpadEnter") || e.repeat || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -80,6 +87,10 @@ export function createSocialUI(stage, { getPlayer, getWorld, send, isOnline, isB
       while (lines.length && lines[0].t > 15) lines.shift().el.remove();
       // Aviso de "T" si tienes a otro jugador cerca (solo en online)
       const p = getPlayer();
+      // El móvil pide escribir un mensaje: se abre la caja (y se cierra si el móvil cambia de pantalla)
+      const want = p && p.dialog && p.dialog.ctx && p.dialog.ctx.smsTo;
+      if (want && !isOpen()) open(want);
+      else if (!want && isOpen() && smsTo) close();
       let near = null;
       if (p && isOnline() && !p.dialog && !isOpen()) {
         let bd = 70;

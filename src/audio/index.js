@@ -41,6 +41,7 @@ const POR_NOMBRE = {
   insulto: (m, p) => fx.insulto(m, p), grito: (m, p) => fx.grito(m, p), saludo: (m, p) => fx.saludo(m, p), risa: fx.risa,
   bocina: (m, p) => fx.bocina(m, p), sirena: fx.aviso, petardo: (m, p) => fx.petardo(m, p), traca: (m, p) => fx.petardo(m, p, true),
   beber, comer, mechero, vomito, piano: (m, p) => piano(m, p), pianoMal: (m, p) => piano(m, p, true),   // ocio (audio/locales.js)
+  movil: (m, e) => fx.movilTono(m, e, e.tono || 0, e.modelo), vibra: fx.movilVibra, camara: fx.camara,   // el móvil (sim/movil.js)
   ladrido: (m, p) => fx.ladrido(m, p), moto: m => fx.moto(m, 0.6), paloma: fx.paloma, gaviota: fx.gaviota, persiana: fx.persiana, vasos: fx.vasos, campana: (m, p) => fx.campana(m, p),
 };
 

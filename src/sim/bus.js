@@ -17,6 +17,7 @@ import { LANES } from "../data/map.js";
 import { BUS_STOPS, HUBS, STOPS_BY_LANE, FARE, RIDE_TIME, WAIT_MAX, BOARD_R, LEAVE_R, DWELL, RIDE_LINES } from "../data/bus.js";
 import { dist } from "../util.js";
 import { openDialog, opt } from "./dialog.js";
+import { movilRobado, tieneApps } from "./movil.js";
 import { addFloat } from "./world.js";
 import { rand, random, randInt, pick } from "./random.js";
 import { BUS as B, REVISOR } from "../data/transporte.js";
@@ -314,7 +315,9 @@ export function tickBus(world, dt) {
 function rideEvents(world, p, b) {
   b.ev = true;
   if (isPunta(world) && !b.robado && random(world) < (b.seat === "sentado" ? B.carterista.sentado : B.carterista.pie)) {
-    if (p.money > 2 && random(world) < 0.7) {
+    if (tieneApps(p) && random(world) < 0.25) {   // el tuyo, que asoma por el bolsillo de atrás (sim/movil.js)
+      movilRobado(world, p, "En el apretón del bus alguien se ha arrimado más de la cuenta.");
+    } else if (p.money > 2 && random(world) < 0.7) {
       const c = Math.min(p.money, randInt(world, 5, 25)); p.money -= c;
       b.log = (b.log || "") + ` Al bajar te tocas el bolsillo: te han birlado ${c} € en el apretón. En hora punta, la cartera en el bolsillo de delante.`;
     } else if (p.inv && p.inv.movil > 0) {

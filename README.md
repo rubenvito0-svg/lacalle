@@ -19,7 +19,7 @@ Al usar módulos JavaScript ya no funciona abriendo `index.html` con doble clic.
 Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir opciones,
 **M** para el mapa completo del barrio, **V** para cambiar entre vista 3D (por defecto) y 2D,
 **T** para tratar con otro jugador, **Enter** para chatear,
-**C** para tomarte algo de la bolsa o la mochila, **B** para montarte o bajarte de la bici, el patinete o el ciclomotor, **N** para silenciar el sonido y **− / +** para el volumen.
+**C** para tomarte algo de la bolsa o la mochila, **B** para montarte o bajarte de la bici, el patinete o el ciclomotor, **Q** para sacar el móvil, **N** para silenciar el sonido y **− / +** para el volumen.
 
 El barrio se diseñó en 160 × 120 casillas y, con las calles ensanchadas, mide 197 × 151. El trazado (calles, avenidas, plazas, mercado, jardín,
 solares y el núcleo original) está escrito a mano en `src/data/district.js`; las manzanas
@@ -94,6 +94,34 @@ y en `src/sim/bus.js` (bonos, colarse, revisor, carteristas y asientos).
   calzada, la grúa se lo lleva al depósito del Port (60 € sacarlo). Contra un coche, golpe: el taller hace chapa y pintura.
 - **Carreras de motos**: en las carreras ilegales del Port, con tu ciclomotor, una vuelta de verdad por los cruces
   marcados contra el tiempo de El Rata.
+
+## El móvil (fase 14)
+
+Datos en `src/data/movil.js`; lógica en `src/sim/movil.js` (todo vive en `p.movil` y `p.banco`, así que va igual en online
+y se guarda con la partida); la pantalla en `src/render/movil.js` (un diálogo con `speaker.phone` se dibuja como un teléfono).
+
+- **Tecla Q**: sacar el móvil. Se empieza con un **Ladrillo** (pantalla verde, solo mensajes y llamadas, batería para días).
+  En los locutorios, **Edu** y **Hassan** venden el Bazar Pro (90 €), el Taronja 12 (350 €) y el Taronja 15 Pro Max (1.200 €, +2 de
+  reputación por postureo), fundas (protegen la pantalla), cambian pantallas rotas, secan móviles y cargan la batería.
+- **Batería**: se gasta sola (y más con el GPS) y se carga en tu casa, en un bar o en el locutorio.
+- **Mensajes**: los pedidos de los clientes llegan ahora como mensajes (sin móvil o sin batería, no llegan). Escriben también
+  los amigos (lealtad alta), tu banda, la Reme y la compañía con su publicidad. Se puede bloquear a quien sea.
+  Online: «Darle tu número» en el menú de la T, mensajes entre jugadores (se escriben en la caja de abajo) y grupos.
+- **Llamadas**: a la Reme (te recuerda lo que tienes que hacer), a la abogada (te dice si te han pinchado el teléfono y te saca
+  de la lista de fichados), a Radio Taxi (te recoge donde estés) y a tus contactos (a un cliente: «¿te hace falta algo?»).
+- **Apps** (no en el Ladrillo): GPS (marca el destino en la flecha y en el mapa), Banco (ingresar hasta 200 €/día, sacar,
+  mandar a otros jugadores; lo del banco no te lo quitan), Cámara y Galería (las fotos se guardan en tu navegador; una foto
+  de una pelea o una persecución es una exclusiva que compra el periódico), Noticias (detenciones, fugas, mercado, bandas),
+  Rastro (segunda mano: anuncias algo de la mochila y alguien lo compra; online, también otros jugadores), Lligar (perfiles y
+  matches; quedar de verdad llega con la fase 15), Calendario (pedidos, deudas, alquileres, abonos) y Ajustes (tono, silencio,
+  modo avión, fondo y funda).
+- **Percances**: en una paliza o en el bus en hora punta te lo pueden robar (más cuanto mejor es); con un golpe en la bici se
+  cae y, sin funda, se raja la pantalla; muy borracho en un bar puede acabar en el cubata (y a esperar en arroz).
+- **Lado oscuro**: si suena sin silencio con un agente cerca, te oye (y si te estabas escondiendo, te encuentra). Hassan vende
+  una **tarjeta de prepago** (los pedidos llegan ahí, 8 tratos) y el **escáner de la Local** (650 €, con reputación: dice dónde
+  están las patrullas). Al escaparte de una persecución te **pinchan el móvil** un día: los mensajes de trato suben el calor y,
+  al entregar ese pedido, a veces te espera un secreta. En un **cacheo** te quitan el escáner y te leen los mensajes de trato
+  (más multa); en una detención suben la condena. Bórralos a tiempo.
 
 ## La Plaça de la Llum (zona de inicio)
 

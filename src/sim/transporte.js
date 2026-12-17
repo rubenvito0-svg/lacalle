@@ -33,6 +33,7 @@ import { alertPolice } from "./persecucion.js";
 import { makeLocal } from "./areas.js";
 import { lightAt } from "./semaforos.js";
 import { random, rand, randInt, pick } from "./random.js";
+import { movilCae } from "./movil.js";
 
 const STREET = "street";
 const fmt = v => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",").replace(",00", "") + " €";
@@ -476,6 +477,7 @@ export function vehBump(world, p, c) {
   addFloat(world, p, -34, "¡PUM!", "#ff6b6b");
   addFloat(world, c, -26, pick(world, ["¡Mira por dónde vas!", "¡Me cago en...!", "¡Que es un coche, no un bolo!", "¡El parte, el parte!"]), "#ffef9a");
   world.events.push({ type: "sound", name: "golpe", x: p.x, y: p.y, area: STREET });
+  movilCae(world, p);   // con el golpe, el móvil al suelo (sim/movil.js)
   if (v.dmg >= 100) addFloat(world, p, -48, `${v.name}: destrozada`, "#ff6b6b");
   else if (v.dmg >= 60) addFloat(world, p, -48, "Chapa y pintura... y algo más", "#ffb3a0");
 }
