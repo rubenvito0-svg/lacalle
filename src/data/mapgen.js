@@ -191,7 +191,8 @@ function generateMap() {
     const doorAt = (i, j) => out.buildings.some(o => { const [fx, fy] = doorFront(o); return fx === i && fy === j; });
     for (let i0 = b.x + 2; i0 < b.x + b.w - 2; i0 += 7) {
       const i = doorAt(i0, b.y) ? i0 + 1 : i0;   // nunca delante de una puerta
-      if (hh(i0, b.y) < 0.6 && !doorAt(i, b.y)) out.props.push({ type: "bin", x: i, y: b.y, w: 1, h: 1, solid: false });
+      const someoneThere = out.locals.some(l => l.x === i && l.y === b.y);   // ni donde fuma el de la barra
+      if (hh(i0, b.y) < 0.6 && !doorAt(i, b.y) && !someoneThere) out.props.push({ type: "bin", x: i, y: b.y, w: 1, h: 1, solid: false });
     }
   }
 
@@ -454,18 +455,8 @@ function streetLife(out) {
     const len = s.axis === "h" ? COLS : ROWS;
     const sides = s.axis === "h" ? [[s.y - 1, -1], [s.y + s.h, 1]] : [[s.x - 1, -1], [s.x + s.w, 1]];
     for (const [line, dir] of sides) {
-      for (let k0 = 3; k0 < len - 1; k0 += 6) {
-        const front = k => doorFronts.has((s.axis === "h" ? [k, line] : [line, k]).join(","));
-        const k = front(k0) ? (front(k0 + 1) ? k0 - 1 : k0 + 1) : k0;   // la farola no va delante de una puerta
-        const [i, j] = s.axis === "h" ? [k, line] : [line, k];
-        if (!isWalk(i, j) || front(k)) continue;
-        // la farola va en el bordillo, del lado de la calzada
-        // (ax, az) = hacia dónde apunta el brazo: hacia la calzada
-        const off = 0.5 + dir * -0.38;
-        out.lamps.push(s.axis === "h" ? { x: i + 0.5, y: j + off, ax: 0, az: -dir } : { x: i + off, y: j + 0.5, ax: -dir, az: 0 });
-      }
-      if (s.kind !== "avenida") continue;
-      for (let k0 = 12; k0 < len - 6; k0 += 21) {
+      const stopTiles = new Set();
+      if (s.kind === "avenida") for (let k0 = 12; k0 < len - 6; k0 += 21) {
         // la marquesina ocupa 2 casillas: se corre unos pasos si taparía una puerta
         const at = k => s.axis === "h" ? [k, line] : [line, k];
         const fits = k => [k, k + 1].every(q => isWalk(...at(q))) && [k - 1, k, k + 1, k + 2].every(q => !doorFronts.has(at(q).join(",")));
@@ -473,11 +464,27 @@ function streetLife(out) {
         if (k == null) continue;
         const [i, j] = at(k);
         out.stops.push({ x: i, y: j, axis: s.axis, dir, line: s.name });
+        for (let q = -1; q <= 2; q++) stopTiles.add(at(k + q).join(","));
         const n = 1 + Math.floor(hh(i, j) * 2);
         for (let q = 0; q < n; q++) {
           const face = s.axis === "h" ? [0, -dir] : [-dir, 0];
           local("parada", s.axis === "h" ? i + 0.5 + q * 0.9 : i + 0.5, s.axis === "h" ? j + 0.5 : j + 0.5 + q * 0.9, { face, exact: true });
         }
+      }
+      for (let k0 = 3; k0 < len - 1; k0 += 6) {
+        const front = k => doorFronts.has((s.axis === "h" ? [k, line] : [line, k]).join(","));
+        const k = front(k0) ? (front(k0 + 1) ? k0 - 1 : k0 + 1) : k0;   // la farola no va delante de una puerta
+        const [i, j] = s.axis === "h" ? [k, line] : [line, k];
+        if (!isWalk(i, j) || front(k)) continue;
+        // ni en la esquina del cruce (ahí van el semáforo y el paso de cebra, y la farola de la otra calle)
+        const isRoad = (a, b) => inMap(a, b) && grid[b][a] === ROAD;
+        if (s.axis === "h" ? isRoad(i - 1, j) || isRoad(i + 1, j) : isRoad(i, j - 1) || isRoad(i, j + 1)) continue;
+        // ni dentro de una marquesina
+        if (stopTiles.has(i + "," + j)) continue;
+        // la farola va en el bordillo, del lado de la calzada
+        // (ax, az) = hacia dónde apunta el brazo: hacia la calzada
+        const off = 0.5 + dir * -0.38;
+        out.lamps.push(s.axis === "h" ? { x: i + 0.5, y: j + off, ax: 0, az: -dir } : { x: i + off, y: j + 0.5, ax: -dir, az: 0 });
       }
     }
   }

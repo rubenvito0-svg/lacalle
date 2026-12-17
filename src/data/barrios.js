@@ -98,10 +98,15 @@ function generateDecor() {
     // pegado a la pared (mirando a la calle) o en el bordillo
     const wall = walls[0], road = roads[0];
     const nearWall = wall && { x: i + 0.5 + wall[0] * 0.34, y: j + 0.5 + wall[1] * 0.34, rot: Math.atan2(-wall[0], -wall[1]) };
-    const curb = road && { x: i + 0.5 + road[0] * 0.3, y: j + 0.5 + road[1] * 0.3, rot: Math.atan2(road[0], road[1]) };
     // posición a lo largo de la calle (para repartir árboles y cosas con ritmo)
     const along = road ? (road[0] ? j : i) : 0;
     const id = d.id;
+    // Nada en el bordillo junto a un cruce: ahí se espera para cruzar por el paso de cebra
+    // (con las aceras dobles, la casilla de la esquina y la de antes)
+    const nearCrossing = road && [1, 2].some(k => road[0]
+      ? at(i, j - k) === ROAD || at(i, j + k) === ROAD
+      : at(i - k, j) === ROAD || at(i + k, j) === ROAD);
+    const curb = road && !nearCrossing && { x: i + 0.5 + road[0] * 0.3, y: j + 0.5 + road[1] * 0.3, rot: Math.atan2(road[0], road[1]) };
 
     // Árboles de alcorque en el bordillo, alternando con las farolas
     if (curb) {
@@ -145,6 +150,9 @@ function generateDecor() {
     const ci = dx + side * 2;
     if (at(ci, fy) !== WALK) continue;
     const y = fy + 0.5 + (s === "N" ? 0.3 : -0.3);
+    // ni encima de una moto, una maceta o una papelera
+    if (out.some(o => o.type !== "guirnalda" && Math.abs(o.x - (ci + 0.55)) < 0.8 && Math.abs(o.y - y) < 0.7)) continue;
+    if (PROPS.some(p => ci >= p.x - 1 && ci <= p.x + (p.w || 1) && fy >= p.y && fy < p.y + (p.h || 1))) continue;
     out.push({ type: "silla", x: ci + 0.3, y, rot: s === "N" ? Math.PI : 0, color: hash(b.x, 5) < 0.5 ? "#e9e4d6" : "#b08a5a" });
     out.push({ type: "silla", x: ci + 0.8, y, rot: s === "N" ? Math.PI + 0.4 : -0.4, color: "#b08a5a" });
   }
