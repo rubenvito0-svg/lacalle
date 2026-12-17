@@ -10,6 +10,8 @@ import { LANES } from "../data/map.js";
 import { INAKI, INAKI_LINES } from "../data/inaki.js";
 import { randInt, rand, random } from "./random.js";
 import { openDialog } from "./dialog.js";
+import { addFloat } from "./world.js";
+import { isInside } from "./areas.js";
 
 export const isInaki = c => !!c && c.id === INAKI.id;
 
@@ -44,4 +46,29 @@ export function talkInaki(world, p, c) {
   c.v = 0;
   openDialog(p, { name: INAKI.name, color: INAKI.color }, INAKI_LINES[(c.lineIdx || 0) % INAKI_LINES.length]);
   c.lineIdx = (c.lineIdx || 0) + 1;
+}
+
+/* ---------- Pararse a saludar ----------
+   Si tienes a Iñaki cerca (en la calle), frena y se queda al ralentí a tu lado
+   para que puedas hablarle. Si no le dices nada en un rato, se aburre y sigue. */
+export const RIDER_REACH = 50;     // alcance extra para hablarle (está montado en medio de la calzada)
+const NOTICE_R = 95, PATIENCE = 9, IGNORE = 7;
+
+export function inakiStops(world, c, dt) {
+  if (c.ignoreT > 0) { c.ignoreT -= dt; c.waitT = 0; return false; }
+  let near = null;
+  for (const p of Object.values(world.players)) {
+    if (p.status !== "playing" || isInside(p)) continue;
+    // de lado: lo que te separa de su carril; de frente: cuánto le falta para llegar a tu altura
+    const dx = p.x - c.x, dy = p.y - c.y;
+    const along = (c.axis === "h" ? dx : dy) * c.dir, side = Math.abs(c.axis === "h" ? dy : dx);
+    const waiting = (c.waitT || 0) > 0;
+    if (side < NOTICE_R && (waiting ? Math.abs(along) < 60 : along > -20 && along < 45)) { near = p; break; }
+  }
+  if (!near) { c.waitT = 0; c.greeted = false; return false; }
+  if (near.dialog && near.dialog.speaker && near.dialog.speaker.name === INAKI.name) c.waitT = 0;   // charlando: no se va
+  if ((c.v || 0) < 5 && !c.greeted) { c.greeted = true; addFloat(world, c, -30, "¿Qué pasa, nano?", INAKI.color); }
+  c.waitT = (c.waitT || 0) + dt;
+  if (c.waitT > PATIENCE) { c.ignoreT = IGNORE; c.waitT = 0; c.greeted = false; addFloat(world, c, -30, "¡Me piro!", INAKI.color); return false; }
+  return true;
 }
