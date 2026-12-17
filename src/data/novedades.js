@@ -19,7 +19,7 @@ export const NOVEDADES = [
     texto: "Tecla Q: mensajes, llamadas, contactos, GPS, banco, cámara, noticias, Rastro de segunda mano y hasta una app para ligar. Empiezas con un ladrillo; Edu y Hassan (locutorios) venden de todo, y Hassan, bajito, un prepago para los tratos y un escáner de la Local. Ojo: si te pillan con mensajes de trato, te los leen. Y ponlo en silencio cuando te escondas." },
   { id: "moverse", fecha: "2026-12-17",
     titulo: "Moverse por València",
-    texto: "Valenbisi, bici, patinete y ciclomotor (tecla B), taller, gasolineras, taxis y bonos de bus. Y también revisor, carteristas, grúa, multas y controles de alcoholemia, que esto es València y no Le Mans. Con el ciclomotor, carreras de verdad en el Port." },
+    texto: "Valenbisi, bici, patinete y ciclomotor (tecla B), taller, gasolineras, taxis y bonos de bus. Y de noche los críos de la plaza se van a casa, que mañana hay cole. Y también revisor, carteristas, grúa, multas y controles de alcoholemia, que esto es València y no Le Mans. Con el ciclomotor, carreras de verdad en el Port." },
   { id: "inaki", fecha: "2026-12-17",
     titulo: "Iñaki y su moto azul",
     texto: "Pelo negro, chaqueta negra y un tubo de escape que despierta a medio barrio. Va dando vueltas por todas las calles: ponte delante y pitará; háblale y se para a contarte su vida." },

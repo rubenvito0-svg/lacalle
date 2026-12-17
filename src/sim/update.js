@@ -36,7 +36,7 @@ import { tickTransporte, vehBump } from "./transporte.js";
 import { tickMovil } from "./movil.js";
 import { tickPlaza } from "./plaza.js";
 import { lightAt, toStopLine } from "./semaforos.js";
-import { isInaki, inakiWrap } from "./inaki.js";
+import { isInaki, inakiWrap, inakiStops, RIDER_REACH } from "./inaki.js";
 import { INAKI_HONK } from "../data/inaki.js";
 
 export const carRect = c => c.axis === "h"
@@ -153,6 +153,7 @@ function updateCar(world, cars, c, dt) {
   let reason = null;
 
   if (anyPlayerIn(world, ahead)) reason = "player";
+  if (!reason && isInaki(c) && inakiStops(world, c, dt)) reason = "greet";   // Iñaki se para a tu lado
   if (!reason) for (const w of world.walkers) if (near(w, c) && overlap(ahead, box(w.x, w.y, 8))) { reason = "ped"; break; }
   if (!reason) for (const o of cars) {
     if (o !== c && o.lane === c.lane && near(o, c) && overlap(ahead, carRect(o))) { reason = "car"; break; }
@@ -277,7 +278,8 @@ export function tick(world, dt) {
     p.nearId = null;
     let best = INTERACT_R;
     for (const n of interactables(world, p.area || STREET)) {
-      const d = reachDist(p, n) + (n.kind === "door" ? 14 : 0);
+      let d = reachDist(p, n) + (n.kind === "door" ? 14 : 0) - (n.kind === "rider" ? RIDER_REACH : 0);
+      if (n.kind === "rider" && n.waitT > 0 && d < INTERACT_R) d = 0;   // Iñaki parado esperándote: él primero
       if (d < best) { best = d; p.nearId = n.id; }
     }
     // Avisos pendientes (alijo descubierto, alquiler vencido...)

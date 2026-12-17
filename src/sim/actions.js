@@ -25,6 +25,8 @@ import { entityById, isInteractable, addFloat } from "./world.js";
 import { afterDialog, closeDialog } from "./dialog.js";
 import { interact } from "./interact.js";
 import { sameArea, reachDist } from "./areas.js";
+import { RIDER_REACH } from "./inaki.js";
+const riderBonus = t => (t.kind === "rider" ? RIDER_REACH : 0);   // Iñaki va montado en la calzada (sim/inaki.js)
 import { JOB_OPTIONS } from "./jobs.js";
 import { STREET_OPTIONS } from "./street.js";
 import { STASH_OPTIONS } from "./stashes.js";
@@ -94,7 +96,7 @@ export function dispatch(world, playerId, action) {
       if (p.dialog || p.off) return;   // off: montado en el autobús (sim/bus.js)
       if (action.targetId == null) {
         const t = p.nearId && entityById(world, p.nearId);
-        const ok = t && isInteractable(t) && sameArea(t, p) && reachDist(p, t) <= INTERACT_R;
+        const ok = t && isInteractable(t) && sameArea(t, p) && reachDist(p, t) - riderBonus(t) <= INTERACT_R;
         // Otro jugador más cerca que lo demás: E abre el menú entre jugadores (sim/social.js)
         const q = world.online && nearestPlayer(world, p);
         if (q && (!ok || dist(q, p) < reachDist(p, t))) { socialWith(world, p, q.id); return; }
@@ -104,7 +106,7 @@ export function dispatch(world, playerId, action) {
       if (action.targetId !== p.id && world.players[action.targetId]) { socialWith(world, p, action.targetId); return; }   // clic sobre otro jugador
       const t = entityById(world, action.targetId);
       if (!t || !isInteractable(t) || !sameArea(t, p)) return;   // solo lo que está en tu misma zona
-      if (reachDist(p, t) <= INTERACT_R + 12) interact(world, p, t);
+      if (reachDist(p, t) - riderBonus(t) <= INTERACT_R + 12) interact(world, p, t);
       else addFloat(world, p, -24, "Acércate más", "#ddd");
       return;
     }

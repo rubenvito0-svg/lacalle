@@ -119,23 +119,22 @@ export function createAmbiente(m) {
     return { o, lp, g, rueda, pan, car: null };
   });
 
-  // La moto de Iñaki (sim/inaki.js): dos tiempos con el tubo trucado. Ruidosa a propósito:
-  // sierra + cuadrada saturadas, un temblor rápido (el "ring-ding-ding") y petardeos sueltos.
+  // La moto de Iñaki (sim/inaki.js): un scooter de 125 de los de toda la vida.
+  // Explosiones del motor = tren de pulsos (sierra) muy filtrado + soplido del escape
+  // (ruido rosa en banda) + un poco de "carraca" de la transmisión. Se nota al pasar,
+  // pero sin tapar la calle.
   const motoIn = (() => {
-    const o1 = ctx.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = 70;
-    const o2 = ctx.createOscillator(); o2.type = "square"; o2.frequency.value = 141;
-    const g2 = gain(0.45), pre = gain(2.2);
-    const dist = ctx.createWaveShaper(), curve = new Float32Array(1024);
-    for (let i = 0; i < curve.length; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 3.2); }
-    dist.curve = curve;
-    const trem = ctx.createOscillator(); trem.type = "square"; trem.frequency.value = 22;
-    const tremG = gain(0.35), am = gain(0.65);
-    trem.connect(tremG); tremG.connect(am.gain);
-    const lp = filt("lowpass", 1800, 2.5), hp = filt("highpass", 70), g = gain(), pan = ctx.createStereoPanner();
-    o1.connect(pre); o2.connect(g2); g2.connect(pre); pre.connect(dist); dist.connect(am); am.connect(hp); hp.connect(lp);
-    lp.connect(g); g.connect(pan); pan.connect(m.outBus); g.connect(m.verbIn);
-    o1.start(); o2.start(); trem.start();
-    return { o1, o2, trem, lp, g, pan, petardo: 0 };
+    const o1 = ctx.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = 30;
+    const o2 = ctx.createOscillator(); o2.type = "sawtooth"; o2.frequency.value = 30.4;   // dos casi iguales: el "tembleque" natural
+    const oG = gain(0.5);
+    const body = filt("lowpass", 420, 1.2), cuerpo = filt("peaking", 180, 1.5); cuerpo.gain.value = 5;
+    const escape = gain(0); loop("pink", filt("bandpass", 650, 1.1), escape);
+    const g = gain(), pan = ctx.createStereoPanner(), lp = filt("lowpass", 2200, 0.7);
+    o1.connect(oG); o2.connect(oG); oG.connect(cuerpo); cuerpo.connect(body); body.connect(lp); escape.connect(lp);
+    lp.connect(g); g.connect(pan); pan.connect(m.outBus);
+    const send = gain(0.25); g.connect(send); send.connect(m.verbIn);
+    o1.start(); o2.start();
+    return { o1, o2, body, escape, lp, g, pan, lastV: 0, petardo: 3 };
   })();
 
   // Grillos: un tono agudo que tiembla a 30 Hz y canta a ratos
@@ -293,25 +292,29 @@ export function createAmbiente(m) {
       set(v.pan.pan, k.s.pan, 0.1);
     }
 
-    // La moto de Iñaki: se oye venir desde lejos; al ralentí cuando para
+    // La moto de Iñaki: ralentí cuando para, sube de vueltas al arrancar
     {
       const c = world.cars.find(c => c.kind === "rider" && !(c.hidden > 0));
-      const s = c && m.spatial(c.x, c.y, 7, 60);
-      if (!s) set(motoIn.g.gain, 0, 0.2);
+      const s = c && fuera && m.spatial(c.x, c.y, 3, 32);
+      if (!s) set(motoIn.g.gain, 0, 0.3);
       else {
-        const vel = clamp((c.v ?? c.speed) / 100, 0, 1.2), f = 62 + vel * 70 + Math.sin(now * 7) * 3 * vel;
-        set(motoIn.o1.frequency, f, 0.12); set(motoIn.o2.frequency, f * 2.02, 0.12);
-        set(motoIn.trem.frequency, 14 + vel * 22, 0.12);
-        set(motoIn.lp.frequency, Math.min(s.cutoff, 900 + vel * 2600), 0.12);
-        set(motoIn.g.gain, s.gain * (0.22 + 0.2 * vel) * (fuera ? 1 : 0.5), 0.1);
-        set(motoIn.pan.pan, s.pan, 0.1);
-        // petardeos del tubo de vez en cuando (más al acelerar)
+        const vel = clamp((c.v ?? c.speed) / 100, 0, 1.1);
+        const acel = clamp(((c.v ?? 0) - motoIn.lastV) / Math.max(dt, 0.001) / 120, 0, 1);   // tirando de puño
+        motoIn.lastV = c.v ?? 0;
+        // ~1500 rpm al ralentí (25 Hz) hasta ~6500 con el variador estirado (~100 Hz)
+        const f = 25 + vel * 62 + acel * 10 + (m.rnd() - 0.5) * 1.5;
+        set(motoIn.o1.frequency, f, 0.25); set(motoIn.o2.frequency, f * 1.013, 0.25);
+        set(motoIn.body.frequency, 260 + vel * 520 + acel * 200, 0.25);
+        set(motoIn.lp.frequency, Math.min(s.cutoff, 1400 + vel * 1600), 0.25);
+        set(motoIn.escape.gain, 0.12 + vel * 0.25 + acel * 0.2, 0.25);
+        set(motoIn.g.gain, s.gain * (0.035 + 0.05 * vel + 0.03 * acel), 0.2);
+        set(motoIn.pan.pan, s.pan, 0.15);
+        // algún petardeo flojito al soltar gas (pocos y bajos)
         motoIn.petardo -= dt;
-        if (motoIn.petardo <= 0) {
-          motoIn.petardo = 1.5 + m.rnd() * 4;
-          if (s.d < 30) for (let i = 0, n = 1 + Math.floor(m.rnd() * 3); i < n; i++)
-            m.burst(motoIn.lp, now + i * (0.07 + m.rnd() * 0.12), { type: "lowpass", freq: 700, gain: 1.4, decay: 0.06 });
-        }
+        if (motoIn.petardo <= 0 && vel > 0.4 && s.d < 12 && m.rnd() < 0.3) {
+          m.burst(motoIn.lp, now, { type: "lowpass", freq: 500, gain: 0.25, decay: 0.04 });
+          motoIn.petardo = 6 + m.rnd() * 8;
+        } else if (motoIn.petardo <= 0) motoIn.petardo = 2;
       }
     }
 

@@ -1680,6 +1680,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const vestGeo = new THREE.CylinderGeometry(0.155, 0.128, 0.26, 12); vestGeo.scale(1, 1, 0.74);
   const shoulderGeo = new THREE.SphereGeometry(0.047, 8, 6);
   const legGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.3, 8); legGeo.translate(0, -0.15, 0);
+  const RIDE_SHIN = 0.27;   // espinilla de quien va en bici o en moto (rideLegs)
   const shoeGeo = new THREE.BoxGeometry(0.08, 0.05, 0.14); shoeGeo.translate(0, -0.315, 0.025);
   const armGeo2 = new THREE.CylinderGeometry(0.042, 0.035, 0.27, 8); armGeo2.translate(0, -0.135, 0);
   const handGeo = new THREE.SphereGeometry(0.038, 8, 6); handGeo.translate(0, -0.29, 0);
@@ -1839,9 +1840,11 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
         leg.rotation.x = -Math.PI / 2;
         const shin = new THREE.Group();
         shin.position.set(0, -0.29, 0); shin.rotation.x = Math.PI / 2;
-        const sm = add(new THREE.Mesh(legGeo, pants), shin); sm.scale.y = (hipY - 0.04) / 0.3;
-        add(new THREE.Mesh(shoeGeo, mat(look.shoes)), shin, false).position.y = -(hipY - 0.04) + 0.3;
-        leg.add(shin);
+        // en bici o en moto la espinilla es más corta: la rodilla queda doblada hacia el pedal (rideLegs)
+        const shinLen = opts.ride ? RIDE_SHIN : hipY - 0.04;
+        const sm = add(new THREE.Mesh(legGeo, pants), shin); sm.scale.y = shinLen / 0.3;
+        add(new THREE.Mesh(shoeGeo, mat(look.shoes)), shin, false).position.y = -shinLen + 0.3;
+        leg.add(shin); leg.userData.shin = shin;
       } else add(new THREE.Mesh(shoeGeo, mat(look.shoes)), leg, false);
       body.add(leg); legs.push(leg);
       const arm = new THREE.Group();
@@ -1890,7 +1893,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     // se funde en UNA malla con el color en los vértices: 8 llamadas de dibujo por persona
     bake(body, m => m.parent === body);
     bake(head, m => m !== face);
-    for (const x of [...legs, ...arms]) bake(x, () => true);
+    for (const x of opts.ride ? arms : [...legs, ...arms]) bake(x, () => true);   // montado: la rodilla se dobla al pedalear
     if (opts.dog) bake(g.children.find(c => c.isGroup && c !== body), () => true);
     if (opts.cart) bake(g, m => m.parent === g);
     g.userData = { body, head, face, legs, arms, sit, look, rest: { bodyRx: body.rotation.x, headRx: head.rotation.x, armRz: arms.map(a => a.rotation.z), armRx: arms.map(a => a.rotation.x) } };
@@ -1942,6 +1945,33 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const lerp = (a, b, k) => a + (b - a) * k;
   const easeOut = k => 1 - (1 - k) * (1 - k);
 
+  // Piernas de quien va en bici o en moto: muslo y espinilla (dos huesos) hasta el pie, que va
+  // en el pedal (gira al avanzar) o en el piso del ciclomotor. Todo en el plano y-z del muñeco.
+  const THIGH = 0.29;
+  function legTo(leg, hz, hy, tz, ty, bodyRx) {
+    const dz = tz - hz, dy = ty - hy, b = RIDE_SHIN;
+    const d = Math.min(THIGH + b - 0.002, Math.max(Math.abs(THIGH - b) + 0.002, Math.hypot(dz, dy)));
+    const th = Math.atan2(-dz, -dy);   // rotation.x que apunta la pierna recta al pie
+    const al = Math.acos((THIGH * THIGH + d * d - b * b) / (2 * THIGH * d));
+    const be = Math.acos((b * b + d * d - THIGH * THIGH) / (2 * b * d));
+    leg.rotation.set(th - al - bodyRx, 0, 0);          // la rodilla, hacia delante
+    leg.userData.shin.rotation.set(al + be, 0, 0);
+  }
+  function rideLegs(U, a, moved) {
+    const F = RIDE_FIT[U.ride] || RIDE_FIT.bici, r = U.rest.bodyRx;
+    const hy = 0.47 * Math.cos(r), hz = 0.03 + 0.47 * Math.sin(r);   // cadera (el cuerpo va inclinado)
+    if (U.ride === "ciclo") {   // pies quietos en el piso del ciclomotor
+      for (const leg of U.legs) legTo(leg, hz, hy, F.z + 0.05, 0.27 - F.lift, r);
+      return;
+    }
+    a.pedal = (a.pedal || 0) + Math.min(moved, 6) * 0.09;
+    const cz = F.z, cy = 0.22 - F.lift + 0.04;   // eje de los pedales (+ el grosor del zapato)
+    U.legs.forEach((leg, i) => {
+      const ph = a.pedal + i * Math.PI;
+      legTo(leg, hz, hy, cz + Math.sin(ph) * 0.09, cy + Math.cos(ph) * 0.09, r);
+    });
+  }
+
   function animatePerson(a, e, moved, talking) {
     const U = a.obj.userData, { body, head, face, legs, arms, rest, look } = U;
     a.seed = a.seed ?? hash(a.x * 0.37, a.y * 0.11) * 100;
@@ -1956,6 +1986,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     body.position.y = 0;
     head.rotation.set(rest.headRx, 0, 0);
     arms.forEach((arm, i) => { arm.rotation.set(rest.armRx[i], 0, rest.armRz[i]); });
+    if (U.ride && legs[0].userData.shin) rideLegs(U, a, moved);
     if (!U.sit) {
       legs[0].rotation.set(sw, 0, 0); legs[1].rotation.set(-sw, 0, 0);
       arms[0].rotation.x = -sw * 0.8; arms[1].rotation.x = sw * 0.8;
@@ -2119,7 +2150,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     if (a && !!a.obj.userData.sit !== sit) { scene.remove(a.obj); actors.delete(key); a = null; }
     if (!a) {
       if (!visible || !nearCam(e)) return;          // no se crea hasta que hace falta
-      a = { obj: makePerson(color, ring, looksFor(key, e), { sit, dog: e.dog, cart: e.cart, cop: e.kind === "cop" || e.role === "guardia" }), x: e.x, y: e.y }; actors.set(key, a);
+      a = { obj: makePerson(color, ring, looksFor(key, e), { sit, ride: sit && ride ? ride.t : null, dog: e.dog, cart: e.cart, cop: e.kind === "cop" || e.role === "guardia" }), x: e.x, y: e.y }; actors.set(key, a);
       if (ride) mountRide(a.obj, ride);
     }
     a.seen = true;
