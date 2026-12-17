@@ -83,6 +83,30 @@ export function createRenderer2D(canvas, overlay) {
     ctx.restore();
   }
 
+  // Bici, patinete o ciclomotor visto desde arriba (sim/transporte.js), mirando hacia (fx, fy)
+  function drawRide(x, y, fx, fy, t, color, locked = false) {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(Math.atan2(fy || 0, fx || (fy ? 0 : 1)));
+    if (t === "ciclo") {
+      ctx.fillStyle = "rgba(0,0,0,.3)"; roundRect(ctx, -12, -4, 26, 10, 4); ctx.fill();
+      ctx.fillStyle = "#1d1d1d"; ctx.fillRect(-14, -2, 5, 4); ctx.fillRect(10, -2, 5, 4);
+      ctx.fillStyle = color; roundRect(ctx, -11, -5, 23, 10, 4); ctx.fill();
+      ctx.fillStyle = "#9a9a9a"; ctx.fillRect(7, -8, 2, 16);
+    } else if (t === "patin") {
+      ctx.fillStyle = "#1d1d1d"; ctx.fillRect(-11, -2, 22, 4);
+      ctx.fillStyle = color; ctx.fillRect(-9, -3, 16, 6);
+      ctx.fillStyle = "#9a9a9a"; ctx.fillRect(9, -7, 2, 14);
+    } else {
+      ctx.strokeStyle = "#1d1d1d"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-8, 0); ctx.moveTo(8, 0); ctx.lineTo(14, 0); ctx.stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.stroke();
+      ctx.strokeStyle = "#3a3a3a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(8, -6); ctx.lineTo(8, 6); ctx.stroke();
+      if (t === "valenbisi") { ctx.fillStyle = "#9a9da2"; ctx.fillRect(10, -3, 5, 6); }
+    }
+    if (locked) { ctx.strokeStyle = "#e0c030"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(-4, 0, 3, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore();
+  }
+
   // Cámara: esquina superior izquierda de lo visible, en píxeles del mundo
   let VW = canvas.width, VH = canvas.height - HUD_H;   // cambian con resize()
   const cam = { x: 0, y: 0, ready: false };
@@ -152,6 +176,7 @@ export function createRenderer2D(canvas, overlay) {
     if (target) drawTargetRing(target);
 
     for (const c of cars) drawCar(c);
+    for (const v of world.vehs || []) if (inView(v)) drawRide(v.x, v.y, v.fx, v.fy, v.vtype, v.color, v.locked);   // aparcados
 
     drawPelota(world);
     drawPeople(world, p, STREET);
@@ -189,6 +214,7 @@ export function createRenderer2D(canvas, overlay) {
     for (const e of people) {
       if (e.player) {
         const q = e.player, me = q === p;
+        if (q.montado) drawRide(q.x, q.y, q.fx, q.fy, q.montado.t, q.montado.color);   // montado (sim/transporte.js)
         const gang = q.gang && !q.gangHide && GANGS[q.gang];   // colores de su banda (sim/gangs.js)
         drawPerson(q.x, q.y, gang ? gang.colors.shirt : (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), 11, me ? "#1fd6c4" : "#ffffff");
         if (q.bling > 0) {   // joyas puestas: cadena de oro (sim/consumo.js)

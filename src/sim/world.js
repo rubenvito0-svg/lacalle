@@ -29,6 +29,8 @@ import { startMissions } from "./missions.js";
 import { ensureGangs } from "./gangs.js";
 import { ensureNocturnas } from "./nocturnas.js";
 import { ensureOcio } from "./ocio.js";
+import { ensureTransporte } from "./transporte.js";
+import { TPOINTS, tpointById } from "../data/transporte.js";
 
 export function createWorld(seed = Date.now()) {
   const world = {
@@ -116,6 +118,7 @@ export function createWorld(seed = Date.now()) {
   ensureGangs(world);   // bandas de barrio: líderes, miembros, paredes y esquinas (ver sim/gangs.js)
   ensureNocturnas(world);   // trabajadoras de la noche y el chulo (ver sim/nocturnas.js)
   ensureOcio(world);        // pubs, coctelerías y discotecas: porteros y sitios (ver sim/ocio.js)
+  ensureTransporte(world);  // agentes de los controles de alcoholemia (ver sim/transporte.js)
 
   return world;
 }
@@ -160,6 +163,8 @@ export function entityById(world, id) {
   if (id.startsWith("door-")) return DOORS[Number(id.slice(5))] || null;
   if (id.startsWith("parada-")) return BUS_STOPS[Number(id.slice(7))] || null;
   if (id.startsWith("exit-")) { const I = getInterior(Number(id.slice(5))); return I ? I.exit : null; }
+  if (id.startsWith("veh-")) return (world.vehs || []).find(v => v.id === id) || null;   // aparcados (sim/transporte.js)
+  const tp = tpointById(id); if (tp) return tp;                                            // Valenbisi, taller, taxis...
   return world.npcs.find(n => n.id === id)
       || world.walkers.find(w => w.id === id)
       || world.locals.find(l => l.id === id)
@@ -169,6 +174,7 @@ export function entityById(world, id) {
       || (world.homePoints || []).find(s => s.id === id)
       || (world.gangSpots || []).find(s => s.id === id)
       || world.cars.find(c => c.kind === "rider" && c.id === id)   // Iñaki en su moto (sim/inaki.js)
+      || world.cars.find(c => c.model === "taxi" && !c.police && c.id === id)   // taxis (sim/transporte.js)
       || null;
 }
 
@@ -185,7 +191,8 @@ export function interactables(world, area = STREET) {
     ...(world.homePoints || []).filter(s => inArea(s, area)),
     ...(world.gangSpots || []).filter(s => inArea(s, area)),
   ];
-  if (area === STREET) list.push(...world.walkers, ...world.spots, ...DOORS, ...BUS_STOPS, ...world.cars.filter(c => c.kind === "rider" && !(c.hidden > 0)));
+  if (area === STREET) list.push(...world.walkers, ...world.spots, ...DOORS, ...BUS_STOPS, ...world.cars.filter(c => c.kind === "rider" && !(c.hidden > 0)),
+    ...TPOINTS, ...(world.vehs || []), ...world.cars.filter(c => c.model === "taxi" && !c.police && !(c.hidden > 0) && !(c.v > 25)));   // sim/transporte.js
   else { const I = getInterior(Number(area.slice(1))); if (I) list.push(I.exit); }
   return list;
 }

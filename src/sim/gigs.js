@@ -9,6 +9,8 @@
      p.gigBan   = { spotId: segundos }           te han echado de esa timba
      spot.cd    = segundos hasta que vuelva a haber chatarra
    ===================================================================== */
+import { canRace } from "./transporte.js";
+import { CARRERA } from "../data/transporte.js";
 import { T, INV_CAP } from "../config.js";
 import { dist } from "../util.js";
 import { ITEMS } from "../data/economy.js";
@@ -76,6 +78,7 @@ export function talkGig(world, p, s) {
     case "race": {
       const ch = raceChance(p, G);
       const opts = [];
+      if (canRace(p) && p.money >= CARRERA.entry) opts.push(opt(`Correr con tu ciclomotor por las calles (entrada ${CARRERA.entry} €)`, "carreraStart"));   // sim/transporte.js
       if (p.money >= G.entry) opts.push(opt(`Correr (entrada ${G.entry} €, ganas ${chanceText(ch)})`, "gigRace"));
       if (p.money >= G.bet) opts.push(opt(`Apostar ${G.bet} € por una moto`, "gigRaceBet"));
       if (!opts.length) { openDialog(p, sp, `${G.intro} Sin pasta para la entrada, a mirar desde la acera.`); return; }

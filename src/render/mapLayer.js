@@ -586,6 +586,30 @@ function drawSceneProp(g, p) {
       g.strokeStyle = "#b0a68a"; g.lineWidth = 1; for (let k = -8; k <= 8; k += 8) { g.beginPath(); g.moveTo(k, -7); g.lineTo(k, 7); g.stroke(); }
       g.fillStyle = "rgba(120,90,50,.35)"; g.beginPath(); g.arc(4, 2, 4, 0, Math.PI * 2); g.fill();   // mancha
       break;
+    case "valenbisi":  // estación de Valenbisi (data/transporte.js)
+      shadow(28, 12);
+      g.fillStyle = "#7a7e82"; g.fillRect(-14, -7, 28, 3);
+      for (const x of [-10, -2, 6]) { g.fillStyle = "#d8262f"; g.fillRect(x, -4, 3, 12); g.fillStyle = "#1d1d1d"; g.fillRect(x, -5, 3, 2); g.fillRect(x, 7, 3, 2); }
+      g.fillStyle = "#d8262f"; g.fillRect(11, -6, 4, 12);
+      break;
+    case "taller":     // neumáticos y carro de herramientas
+      g.fillStyle = "#1d1d1d"; g.beginPath(); g.arc(-6, 0, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#4a4a4a"; g.beginPath(); g.arc(-6, 0, 3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#c43b3b"; g.fillRect(3, -5, 9, 10);
+      break;
+    case "surtidor":   // surtidor de gasolina
+      shadow(16, 12);
+      g.fillStyle = "#f2f2f2"; g.fillRect(-8, -6, 16, 12); g.fillStyle = "#c43b3b"; g.fillRect(-8, -6, 16, 3);
+      g.fillStyle = "#1d1d1d"; g.fillRect(6, 0, 4, 2);
+      break;
+    case "taxi":       // poste de la parada de taxis
+      g.fillStyle = "#1d3a2a"; g.fillRect(-9, -4, 18, 8); g.fillStyle = "#4ad46a"; g.font = "bold 7px system-ui, sans-serif";
+      g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TAXI", 0, 0.5);
+      break;
+    case "deposito":   // depósito de la grúa
+      g.strokeStyle = "#9aa0a6"; g.lineWidth = 2; g.strokeRect(-13, -9, 26, 18);
+      g.fillStyle = "#2a5bd7"; g.fillRect(-7, -4, 14, 8);
+      break;
     case "cart":       // carro del súper
       shadow(16, 20);
       g.strokeStyle = "#a8b0b8"; g.lineWidth = 2; g.strokeRect(-7, -9, 14, 18);

@@ -32,6 +32,8 @@ import { secretObjective } from "../sim/secretas.js";
 import { wrapText } from "./util.js";
 import { drawDetencion } from "./detencion.js";
 import { drawFundido } from "./fundido.js";
+import { riding } from "../sim/transporte.js";
+import { CIRCUITO } from "../data/transporte.js";
 
 export const DISPLAY = `"Bungee", "Impact", "Arial Black", sans-serif`;
 export const TAG = `"Permanent Marker", "Segoe Script", cursive`;
@@ -404,6 +406,19 @@ export function createHUD(canvas) {
     if (p.gig) out.push({ key: "gig", icon: "♪", color: "#e0b070", title: "CURRANDO", text: `+${p.gig.earned} € (${p.gig.n} veces)`, sub: "no te alejes del sitio" });
     if (p.delivery) out.push({ key: "del:" + p.delivery.bid, icon: "▶", color: p.delivery.left < 15 ? NEON.red : "#e0b070", title: "REPARTO",
       text: `Lleva la bolsa a ${p.delivery.name}`, sub: `${p.delivery.pay} € · ${mmss(p.delivery.left)}`, left: p.delivery.left, urgent: p.delivery.left < 15, wrap: true });
+    // Carrera de motos y lo que vas montando (sim/transporte.js)
+    if (p.carrera) {
+      const c = p.carrera, n = CIRCUITO.length - 1, left = c.rival - c.t;
+      out.push({ key: "carrera", icon: "»", color: "#ff8a2a", title: "CARRERA ILEGAL", text: c.i >= n ? "¡Vuelve a la salida!" : `Control ${c.i + 1} de ${n}`,
+        sub: `${Math.floor(c.t)} s · El Rata hace ${c.rival} s · premio ${c.prize} €`, left: Math.max(0, left), max: c.rival, urgent: left < 8 });
+    }
+    const v = riding(p);
+    if (v) {
+      const st = [v.fuel != null ? `${v.vtype === "patin" ? "batería" : "gasolina"} ${Math.round(v.fuel)} %` : null, v.dmg > 0 ? `daños ${Math.round(v.dmg)} %` : null,
+        v.vtype === "ciclo" && !p.casco ? "¡sin casco!" : null].filter(Boolean).join(" · ") || "en perfecto estado";
+      out.push({ key: "veh:" + v.id, icon: "»", color: v.vtype === "valenbisi" ? "#ff6b6b" : "#9fd6ff", title: `EN ${v.name.toUpperCase()}`, text: st,
+        sub: v.vtype === "valenbisi" ? "B: bajarte · déjala en una estación" : "B: bajarte y aparcar", urgent: (v.fuel != null && v.fuel < 15) || v.dmg >= 60 });
+    }
     if (!out.length) out.push({ key: "hint", icon: "?", color: NEON.dim, title: "SIN ENCARGO", hint: true,
       text: p.rep >= RAMON_REP ? "Lola (kiosco) o Don Ramón (esquina)" : "Habla con Lola en el kiosco", sub: "o búscate la vida" });
     return out;
@@ -512,7 +527,7 @@ export function createHUD(canvas) {
   /* ---------- Teclas (abajo a la derecha) ---------- */
   function drawKeys(alpha) {
     if (alpha <= 0.01) return;
-    const items = [["WASD", "moverse"], ["E", "usar"], ["ESPACIO", "pegar"], ["C", "tomar"], ["M", "mapa"], ["V", "2D/3D"], ["F", "pantalla"], ["P", "pausa"]];
+    const items = [["WASD", "moverse"], ["E", "usar"], ["B", "montar"], ["ESPACIO", "pegar"], ["C", "tomar"], ["M", "mapa"], ["V", "2D/3D"], ["F", "pantalla"], ["P", "pausa"]];
     ctx.globalAlpha = alpha * 0.85;
     let x = canvas.width - 16;
     const y = canvas.height - 32;

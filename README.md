@@ -19,7 +19,7 @@ Al usar módulos JavaScript ya no funciona abriendo `index.html` con doble clic.
 Controles: WASD/flechas para moverse, E o clic para interactuar, 1-4 para elegir opciones,
 **M** para el mapa completo del barrio, **V** para cambiar entre vista 3D (por defecto) y 2D,
 **T** para tratar con otro jugador, **Enter** para chatear,
-**C** para tomarte algo de la bolsa o la mochila, **N** para silenciar el sonido y **− / +** para el volumen.
+**C** para tomarte algo de la bolsa o la mochila, **B** para montarte o bajarte de la bici, el patinete o el ciclomotor, **N** para silenciar el sonido y **− / +** para el volumen.
 
 El barrio se diseñó en 160 × 120 casillas y, con las calles ensanchadas, mide 197 × 151. El trazado (calles, avenidas, plazas, mercado, jardín,
 solares y el núcleo original) está escrito a mano en `src/data/district.js`; las manzanas
@@ -69,6 +69,31 @@ y se puede quitar el import map.
 - **Semáforos** (`src/sim/semaforos.js`): en los cruces con alguna avenida. Van por el reloj del mundo (ciclo
   de 18 s; los cruces vecinos a contratiempo), así que en online no hay que mandar nada. Los coches paran en
   rojo antes del paso de cebra y en ámbar solo si no les da tiempo. Los zetas en persecución, ni caso.
+
+## Moverse por València (fase 13)
+
+Datos en `src/data/transporte.js`; lógica en `src/sim/transporte.js` (dos ruedas, taxi, multas, grúa y carreras)
+y en `src/sim/bus.js` (bonos, colarse, revisor, carteristas y asientos).
+
+- **Autobús**: la marquesina dice cuántos minutos faltan para el próximo (sale del reloj: cada 5 min en hora punta,
+  8 de normal y 25 de noche, cuando pasan los búhos N1...N4). Al elegir destino eliges cómo pagas: billete (1,50 €),
+  bono de 10 viajes (10 €), abono de 30 días (30 €) o colarte por la puerta de atrás. Dentro, eliges asiento: sentado,
+  de pie o cederle el sitio a la iaia (+1 de respeto al día). En hora punta hay carteristas (de pie te birlan más) y tú
+  también puedes trabajarte los bolsillos. A mitad de viaje puede subir el revisor: si te has colado, multa de 50 €,
+  hacerte el sueco o bajarte corriendo en la siguiente.
+- **Dos ruedas** (tecla **B**: montarte, bajarte y aparcar): Valenbisi en cada barrio (2 € el viaje o abono de 18 €;
+  fuera de una estación te la recogen y te cobran 5 €), y en los talleres (Ciutat Vella y El Port) bici (90 €),
+  patinete eléctrico (240 €, batería), ciclomotor de segunda mano (520 €, gasolina), candado y casco. En el taller
+  se repara, se carga el patinete y se tunea el ciclomotor (+10 % y pintura nueva). Gasolineras en el Regne y en
+  Tarongers. Lo tuyo va en `p.garaje` (se guarda también online); lo aparcado de todos está en `world.vehs`.
+  Las bicis sin candado vuelan.
+- **Taxi**: en las paradas de taxi de las plazas o parando uno por la calle (ponte delante y pulsa E). Bajada de
+  bandera más la distancia; de noche, tarifa 2.
+- **Normas**: con el ciclomotor, sin casco o a contramano por la calzada, multa si te ve la Local; saltarte un semáforo
+  en rojo (en bici también). De noche hay controles de alcoholemia en dos avenidas. Si dejas el ciclomotor en la
+  calzada, la grúa se lo lleva al depósito del Port (60 € sacarlo). Contra un coche, golpe: el taller hace chapa y pintura.
+- **Carreras de motos**: en las carreras ilegales del Port, con tu ciclomotor, una vuelta de verdad por los cruces
+  marcados contra el tiempo de El Rata.
 
 ## La Plaça de la Llum (zona de inicio)
 

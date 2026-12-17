@@ -1405,6 +1405,28 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
           m.rotation.y = k * 0.9; m.rotation.z = (k % 2 ? 0.2 : -0.15);
         });
         box(0.5, 0.45, 0.45, "#d8d8d0", 0.25, 0.22, 0.2);   // lavadora destripada
+      } else if (p.type === "valenbisi") {   // estación de Valenbisi (sim/transporte.js): tótem rojo y bicis ancladas
+        box(0.22, 1.35, 0.14, "#d8262f", 0.42, 0.68, 0); box(0.18, 0.22, 0.02, "#1d2430", 0.42, 1.05, 0.08, { emissive: "#2a4a6a", emissiveIntensity: 0.4 });
+        box(0.05, 0.4, 0.8, "#7a7e82", 0.2, 0.2, 0, { metalness: 0.6, roughness: 0.4 });   // la barra de los anclajes
+        for (const z of [-0.28, 0, 0.28]) { const b = makeBike("#d8262f", true); b.scale.setScalar(0.75); b.position.set(-0.12, 0, z); g.add(b); }
+      } else if (p.type === "taller") {     // neumáticos apilados y el carro de herramientas
+        for (let k = 0; k < 3; k++) { const t = add(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.08, 8, 16), mat("#1d1d1d", { roughness: 0.95 })), g); t.rotation.x = Math.PI / 2; t.position.set(-0.25, 0.08 + k * 0.15, 0); }
+        box(0.32, 0.62, 0.26, "#c43b3b", 0.25, 0.31, 0); box(0.34, 0.03, 0.28, "#9a9a9a", 0.25, 0.63, 0);
+        box(0.16, 0.2, 0.08, "#e0a020", 0.25, 0.1, 0.18);   // bidón de aceite
+      } else if (p.type === "surtidor") {   // surtidor de gasolina con su manguera
+        box(0.5, 1.15, 0.32, "#f2f2f2", 0, 0.58, 0); box(0.52, 0.16, 0.34, "#c43b3b", 0, 1.22, 0);
+        box(0.3, 0.2, 0.02, "#10161c", 0, 0.9, 0.17, { emissive: "#3a8a5a", emissiveIntensity: 0.35 });
+        box(0.06, 0.32, 0.06, "#1d1d1d", 0.2, 0.55, 0.19); box(0.3, 0.05, 0.3, "#5a5f58", 0, 0.025, 0);
+        box(0.08, 2.4, 0.08, "#5a5f58", -0.4, 1.2, -0.3); box(0.55, 0.4, 0.08, "#e0a020", -0.4, 2.45, -0.3, { emissive: "#a06a10", emissiveIntensity: 0.3 });
+      } else if (p.type === "taxi") {       // poste con el cartel verde de TAXI
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.2, 8), mat("#5a5f58")), g).position.set(0, 1.1, 0);
+        add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.05), taxiSignMat), g, false).position.set(0, 2.15, 0);
+      } else if (p.type === "deposito") {   // valla, cartel azul y un coche olvidado
+        for (const x of [-0.45, 0.45]) box(0.05, 1.1, 0.05, "#9aa0a6", x, 0.55, -0.35);
+        box(0.95, 0.85, 0.02, "#a0a6ac", 0, 0.55, -0.35, { transparent: true, opacity: 0.55 });
+        box(0.6, 0.35, 0.04, "#2a5bd7", 0, 1.3, -0.33); box(0.5, 0.05, 0.045, "#f2f2f2", 0, 1.3, -0.31);
+        const car = box(0.8, 0.3, 0.42, "#7a6a55", 0.05, 0.2, 0.15); car.rotation.y = 0.2;
+        box(0.4, 0.2, 0.38, "#5a4a3a", 0, 0.45, 0.16).rotation.y = 0.2;
       } else if (p.type === "scooter") {
         box(0.2, 0.3, 0.75, "#c43b3b", 0, 0.32, 0); box(0.18, 0.12, 0.32, "#2a2a2a", 0, 0.52, 0.12);
         box(0.06, 0.5, 0.06, "#555", 0, 0.55, -0.33); box(0.45, 0.04, 0.04, "#9a9a9a", 0, 0.8, -0.33);
@@ -1925,7 +1947,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     a.seed = a.seed ?? hash(a.x * 0.37, a.y * 0.11) * 100;
     const T = time + a.seed;
     // --- andar ---
-    const goal = U.sit ? 0 : Math.min(1, moved / 2.2);   // px por fotograma ≈ velocidad
+    const goal = U.sit || U.ride ? 0 : Math.min(1, moved / 2.2);   // px por fotograma ≈ velocidad (montado: no anda)
     a.amp = (a.amp || 0) + (goal - (a.amp || 0)) * 0.2;
     a.phase = (a.phase || 0) + moved * 0.05;
     const sw = Math.sin(a.phase) * 0.55 * a.amp, idle = 1 - a.amp;
@@ -2090,13 +2112,15 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   const actors = new Map();   // "npc:lola" / "walker:walker-0" / "player:local" → { obj, x, y, area }
   const nearCam = (e, r = ACTOR_R) => Math.abs(u(e.x) - camTarget.x) < r && Math.abs(u(e.y) - camTarget.z) < r;
 
-  function syncActor(key, e, color, ring, visible, faceX, faceY, bob = 0) {
+  function syncActor(key, e, color, ring, visible, faceX, faceY, bob = 0, ride = null) {
     let a = actors.get(key);
+    const sit = !!(e.sit || (ride && ride.t !== "patin"));   // en bici o en moto, sentado (sim/transporte.js)
     // Se ha levantado de la silla (o vuelve a sentarse) tras un roce: se rehace el muñeco (sim/brawl.js)
-    if (a && !!a.obj.userData.sit !== !!e.sit) { scene.remove(a.obj); actors.delete(key); a = null; }
+    if (a && !!a.obj.userData.sit !== sit) { scene.remove(a.obj); actors.delete(key); a = null; }
     if (!a) {
       if (!visible || !nearCam(e)) return;          // no se crea hasta que hace falta
-      a = { obj: makePerson(color, ring, looksFor(key, e), { sit: e.sit, dog: e.dog, cart: e.cart, cop: e.kind === "cop" || e.role === "guardia" }), x: e.x, y: e.y }; actors.set(key, a);
+      a = { obj: makePerson(color, ring, looksFor(key, e), { sit, dog: e.dog, cart: e.cart, cop: e.kind === "cop" || e.role === "guardia" }), x: e.x, y: e.y }; actors.set(key, a);
+      if (ride) mountRide(a.obj, ride);
     }
     a.seen = true;
     a.obj.visible = visible && nearCam(e);
@@ -2171,8 +2195,23 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     box: new THREE.BoxGeometry(0.26, 0.2, 0.3),
   };
   function makeMoto(c) {
+    const g = makeMotoBody(c.color);
+    // Iñaki montado: sentado, mirando al frente (+x), con las manos en el manillar
+    const rider = makePerson("#141414", null, looksFor("inaki", { name: "Iñaki", look: INAKI.look }), { sit: true });
+    scene.remove(rider); g.add(rider);
+    rider.rotation.y = Math.PI / 2;
+    rider.position.set(-0.24, 0.1, 0);
+    const U = rider.userData;
+    U.arms.forEach((a, i) => { a.rotation.x = -1.25; a.rotation.z = (i ? -1 : 1) * -0.28; });
+    U.body.rotation.x = 0.12;              // un poco echado hacia delante
+    U.head.rotation.x = -0.1;
+    scene.add(g);
+    return { obj: g, lights: null, doors: null, rider };
+  }
+  // La carrocería del scooter, sin nadie encima (Iñaki y los ciclomotores de los jugadores)
+  function makeMotoBody(color) {
     const g = new THREE.Group();
-    const paint = mat(c.color, { roughness: 0.3, metalness: 0.35 }), dark = mat("#1a1a1a", { roughness: 0.9 });
+    const paint = mat(color, { roughness: 0.3, metalness: 0.35 }), dark = mat("#1a1a1a", { roughness: 0.9 });
     const chrome = mat("#c9ccd2", { roughness: 0.25, metalness: 0.9 });
     add(new THREE.Mesh(motoGeo.floor, mat("#2a2a2a")), g).position.set(0.05, 0.2, 0);
     add(new THREE.Mesh(motoGeo.tail, paint), g);
@@ -2193,18 +2232,87 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       const h = add(new THREE.Mesh(motoGeo.hub, chrome), g, false); h.position.set(x, 0.15, 0); h.rotation.x = Math.PI / 2;
     }
     const pipe = add(new THREE.Mesh(motoGeo.pipe, chrome), g, false); pipe.position.set(-0.4, 0.2, -0.14); pipe.rotation.z = Math.PI / 2 + 0.15;
-    // Iñaki montado: sentado, mirando al frente (+x), con las manos en el manillar
-    const rider = makePerson("#141414", null, looksFor("inaki", { name: "Iñaki", look: INAKI.look }), { sit: true });
-    scene.remove(rider); g.add(rider);
-    rider.rotation.y = Math.PI / 2;
-    rider.position.set(-0.24, 0.1, 0);
-    const U = rider.userData;
-    U.arms.forEach((a, i) => { a.rotation.x = -1.25; a.rotation.z = (i ? -1 : 1) * -0.28; });
-    U.body.rotation.x = 0.12;              // un poco echado hacia delante
-    U.head.rotation.x = -0.1;
-    scene.add(g);
-    return { obj: g, lights: null, doors: null, rider };
+    return g;
   }
+
+  /* ---------- Bicis, patinetes y ciclomotores (sim/transporte.js) ----------
+     El frente es +x, como los coches. Montado, el vehículo cuelga del muñeco: se gira
+     para mirar a +z (adonde mira la persona) y se coloca bajo la cadera. */
+  const bikeGeo = {
+    wheel: new THREE.TorusGeometry(0.19, 0.022, 6, 18),
+    tube: new THREE.CylinderGeometry(0.018, 0.018, 1, 6),
+    saddle: new THREE.BoxGeometry(0.2, 0.04, 0.09),
+    basket: new THREE.BoxGeometry(0.16, 0.12, 0.22),
+    bar: new THREE.CylinderGeometry(0.016, 0.016, 0.42, 6),
+    deck: new THREE.BoxGeometry(0.62, 0.04, 0.14),
+    small: new THREE.CylinderGeometry(0.075, 0.075, 0.04, 12),
+    helmet: new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  };
+  const lockGeo = new THREE.TorusGeometry(0.06, 0.015, 6, 10, Math.PI);
+  const UP = new THREE.Vector3(0, 1, 0);
+  function tube(g, m, a, b) {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length();
+    const t = add(new THREE.Mesh(bikeGeo.tube, m), g, false);
+    t.scale.y = len;
+    t.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    t.quaternion.setFromUnitVectors(UP, d.normalize());
+    return t;
+  }
+  function makeBike(color, valenbisi) {
+    const g = new THREE.Group();
+    const paint = mat(color, { roughness: 0.4, metalness: 0.4 }), dark = mat("#1a1a1a", { roughness: 0.9 }), chrome = mat("#c9ccd2", { roughness: 0.3, metalness: 0.8 });
+    for (const x of [0.36, -0.36]) add(new THREE.Mesh(bikeGeo.wheel, dark), g).position.set(x, 0.2, 0);
+    tube(g, paint, [-0.36, 0.2, 0], [0, 0.22, 0]); tube(g, paint, [0, 0.22, 0], [-0.12, 0.5, 0]); tube(g, paint, [-0.36, 0.2, 0], [-0.12, 0.5, 0]);
+    tube(g, paint, [0, 0.22, 0], [0.27, 0.5, 0]); tube(g, paint, [-0.12, 0.47, 0], [0.27, 0.5, 0]); tube(g, chrome, [0.27, 0.5, 0], [0.36, 0.2, 0]);
+    tube(g, chrome, [0.27, 0.5, 0], [0.25, 0.63, 0]);
+    const bar = add(new THREE.Mesh(bikeGeo.bar, dark), g, false); bar.rotation.x = Math.PI / 2; bar.position.set(0.25, 0.63, 0);
+    add(new THREE.Mesh(bikeGeo.saddle, dark), g).position.set(-0.13, 0.53, 0);
+    if (valenbisi) {
+      add(new THREE.Mesh(bikeGeo.basket, mat("#9a9da2", { metalness: 0.5, roughness: 0.5 })), g).position.set(0.42, 0.5, 0);
+      tube(g, mat("#e9e9e9"), [-0.36, 0.34, 0.03], [0.0, 0.34, 0.03]);   // la franja blanca del guardabarros
+    }
+    return g;
+  }
+  function makePatin(color) {
+    const g = new THREE.Group();
+    const paint = mat(color, { roughness: 0.4, metalness: 0.3 }), dark = mat("#1a1a1a", { roughness: 0.9 }), chrome = mat("#c9ccd2", { roughness: 0.3, metalness: 0.8 });
+    add(new THREE.Mesh(bikeGeo.deck, paint), g).position.set(0, 0.1, 0);
+    for (const x of [0.3, -0.3]) { const w = add(new THREE.Mesh(bikeGeo.small, dark), g, false); w.position.set(x, 0.075, 0); w.rotation.x = Math.PI / 2; }
+    tube(g, chrome, [0.3, 0.1, 0], [0.26, 1.0, 0]);
+    const bar = add(new THREE.Mesh(bikeGeo.bar, dark), g, false); bar.rotation.x = Math.PI / 2; bar.position.set(0.26, 1.0, 0);
+    add(new THREE.Mesh(lightGeo, mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1 })), g, false).position.set(0.3, 0.9, 0);
+    return g;
+  }
+  const makeRideMesh = (t, color) => t === "ciclo" ? makeMotoBody(color) : t === "patin" ? makePatin(color) : makeBike(color, t === "valenbisi");
+  // Dónde va el vehículo respecto a quien lo monta: adelante (z) y abajo (lift: lo que sube el muñeco)
+  const RIDE_FIT = { bici: { z: 0.13, lift: 0.08 }, valenbisi: { z: 0.13, lift: 0.08 }, patin: { z: 0.04, lift: 0.1 }, ciclo: { z: 0.24, lift: 0.1 } };
+  function mountRide(obj, ride) {
+    const F = RIDE_FIT[ride.t] || RIDE_FIT.bici;
+    const v = makeRideMesh(ride.t, ride.color);
+    v.rotation.y = -Math.PI / 2;
+    v.position.set(0, -F.lift, F.z);
+    obj.add(v);
+    const U = obj.userData;
+    U.ride = ride.t;
+    // manos al manillar (el patinete, de pie y más estirado)
+    U.rest.armRx = U.arms.map(() => ride.t === "patin" ? -0.95 : -1.2);
+    U.rest.armRz = U.arms.map((a, i) => (i ? 1 : -1) * 0.22);
+    U.rest.bodyRx = ride.t === "patin" ? 0.04 : 0.14;
+    if (ride.casco) {
+      const h = add(new THREE.Mesh(bikeGeo.helmet, mat("#e8e8e8", { roughness: 0.35, metalness: 0.2 })), U.head, false);
+      h.position.set(0, 0.02, -0.005); h.scale.set(1.04, 0.95, 1.1);
+    }
+  }
+  const parked = new Map();   // aparcados: id → { obj, sig }
+  for (const geo of Object.values(bikeGeo)) sharedGeos.add(geo);   // las estaciones de Valenbisi las usan en los trozos del mapa
+  // Cartel de TAXI (paradas de taxi)
+  const taxiSignMat = (() => {
+    const c = document.createElement("canvas"); c.width = 128; c.height = 48;
+    const g = c.getContext("2d");
+    g.fillStyle = "#1d3a2a"; g.fillRect(0, 0, 128, 48);
+    g.fillStyle = "#4ad46a"; g.font = "bold 34px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TAXI", 64, 26);
+    return new THREE.MeshStandardMaterial({ map: canvasTexture(c, renderer), emissive: "#2a8a3a", emissiveIntensity: 0.35, roughness: 0.6 });
+  })();
 
   function makeCar(c) {
     if (c.model === "moto") return makeMoto(c);
@@ -2526,8 +2634,10 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       const me = q === p;
       const gang = q.gang && !q.gangHide && GANGS[q.gang];          // con los colores de su banda (sim/gangs.js)
       const lk = (q.look ? ":" + Object.values(q.look).join("") : "") + (gang ? ":" + q.gang : "") + (q.bling ? ":b" + q.bling : "");   // si cambia el aspecto (o las joyas), se rehace el muñeco
-      syncActor(`player:${q.id}${lk}`, q, gang ? gang.colors.shirt : (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), me ? "#1fd6c4" : "#d6a21f", here(q),
-        q.fx || q.fy ? q.fx : 0, q.fx || q.fy ? q.fy : 1);
+      const ride = q.montado || null;   // en bici, patinete o ciclomotor (sim/transporte.js)
+      const rk = ride ? `:r${ride.t}${ride.color}${ride.casco ? 1 : 0}` : "";
+      syncActor(`player:${q.id}${lk}${rk}`, q, gang ? gang.colors.shirt : (q.look && q.look.shirt) || (me ? "#1fd6c4" : "#d6a21f"), me ? "#1fd6c4" : "#d6a21f", here(q),
+        q.fx || q.fy ? q.fx : 0, q.fx || q.fy ? q.fy : 1, ride ? RIDE_FIT[ride.t].lift : 0, ride);
     }
     for (const [key, a] of actors) if (!a.seen) { scene.remove(a.obj); actors.delete(key); }
 
@@ -2562,6 +2672,27 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
         k.lights[0].material.color.set(blink ? "#4d8dff" : "#ffffff");
         k.lights[1].material.color.set(blink ? "#ffffff" : "#4d8dff");
       }
+    }
+
+    // Bicis, patinetes y ciclomotores aparcados (sim/transporte.js)
+    {
+      const live = new Set();
+      for (const v of world.vehs || []) {
+        if (!street || !nearCam(v)) continue;
+        live.add(v.id);
+        let k = parked.get(v.id);
+        const sig = v.vtype + v.color + (v.locked ? 1 : 0) + (v.dmg >= 60 ? "x" : "");
+        if (k && k.sig !== sig) { scene.remove(k.obj); parked.delete(v.id); k = null; }
+        if (!k) {
+          const obj = makeRideMesh(v.vtype, v.color);
+          if (v.locked) add(new THREE.Mesh(lockGeo, mat("#e0c030", { metalness: 0.7, roughness: 0.3 })), obj, false).position.set(-0.3, 0.3, 0.05);
+          if (v.dmg >= 60) obj.rotation.z = 0.04;
+          scene.add(obj); k = { obj, sig }; parked.set(v.id, k);
+        }
+        k.obj.position.set(u(v.x), 0, u(v.y));
+        k.obj.rotation.y = Math.atan2(-(v.fy || 0), v.fx || (v.fy ? 0 : 1));
+      }
+      for (const [id, k] of parked) if (!live.has(id)) { scene.remove(k.obj); parked.delete(id); }
     }
 
     // Conos de visión de la Local (según la visibilidad de la zona del jugador y la alerta)

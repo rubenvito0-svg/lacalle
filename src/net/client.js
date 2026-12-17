@@ -126,6 +126,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
     }
     if (s.graffiti) world.graffiti = s.graffiti;
     if (s.ocio) world.ocio = s.ocio;   // gramolas de los pubs (sim/ocio.js)
+    if (s.vehs) world.vehs = s.vehs;   // bicis y motos aparcadas (sim/transporte.js)
     for (const col in s.ents) {
       for (const o of s.ents[col]) {
         let e = index[col].get(o.id);

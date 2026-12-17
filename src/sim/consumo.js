@@ -17,6 +17,7 @@
      calor; ir muy pedo por la calle a la vista, también.
    Solo datos en el jugador: viaja en online y se guarda con la partida.
    ===================================================================== */
+import { vehSpeed } from "./transporte.js";
 import { ITEMS } from "../data/economy.js";
 import { NARRATOR } from "../data/characters.js";
 import { CONSUMIBLES, BOLSA_CAP, CIGS_PER_CARTON, EFECTOS, SUSTANCIAS, ALCOHOL, PERFUME, JOYAS } from "../data/ocio.js";
@@ -66,10 +67,11 @@ export const hasFx = (p, k) => !!(p.efx && p.efx.t && p.efx.t[k] > 0);
 export function moveMods(world, p) {
   let speed = 1, wobble = 0;
   const e = p.efx;
-  if (!e) return { speed, wobble };
+  if (!e) return { speed: speed * vehSpeed(p), wobble };
   for (const k in e.t) if (e.t[k] > 0 && EFECTOS[k] && EFECTOS[k].speed) speed *= EFECTOS[k].speed;
   const tr = alcTramo(p);
   if (tr) { if (tr.speed) speed *= tr.speed; wobble = tr.wobble || 0; }
+  speed *= vehSpeed(p);   // en bici, patinete o ciclomotor (sim/transporte.js)
   return { speed, wobble };
 }
 // Lo rápido que se enfría el calor (los porros te dejan "tranquilo": no das el cante)
