@@ -22,6 +22,7 @@ import { talkBusStop } from "./bus.js";
 import { talkOrxatera } from "./plaza.js";
 import { talkInaki } from "./inaki.js";
 import { talkTpunto, talkVeh, talkTaxi, talkControlAgent, park } from "./transporte.js";
+import { isLocutorio, talkLocutorio } from "./movil.js";
 import { talkGangLeader, talkGangMember, talkGangSpot, gangJobIntercept } from "./gangs.js";
 
 export function interact(world, p, n) {
@@ -60,6 +61,7 @@ export function interact(world, p, n) {
     case "lola":  return talkLola(world, p);
     case "ramon": return talkRamon(world, p);
   }
+  if (isLocutorio(n)) return talkLocutorio(world, p, n);   // Edu y Hassan: móviles, fundas y lo otro (sim/movil.js)
   if (isTrader(n.id)) return talkTrader(world, p, n);
   // Frases de ambiente. lineIdx es compartido: en online cada vecino irá rotando para todos.
   const lines = LINES[n.id];

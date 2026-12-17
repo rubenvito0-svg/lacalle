@@ -29,6 +29,8 @@ import { ensureInteriorPeople } from "./areas.js";
 import { openDialog, opt, speakerOf, say } from "./dialog.js";
 import { addFloat, npcById } from "./world.js";
 import { random, pick } from "./random.js";
+import { movilSev, pushNews } from "./movil.js";
+import { playerZone } from "./player.js";
 
 export const JAIL_AREA = `b${JAIL_BID}`;
 export const inJail = p => !!(p && p.jail);
@@ -83,7 +85,9 @@ export function jailPlayer(world, p, { crime, sev = 0, ran = false, secs: given 
    (audio/persecucion.js). Al acabar, al calabozo con el atestado en un diálogo. */
 export const ARREST_T = 6.5;
 export function startArrest(world, p, { crime, sev = 0, ran = false, lost = "", paid = 0, text = "" }) {
+  sev += movilSev(p);   // los mensajes de trato del móvil también cuentan (sim/movil.js)
   const secs = sentenceFor(p, crime, sev, ran);
+  pushNews(world, `Detenido${p.name ? ` «${p.name}»` : " un joven"} en ${playerZone(p).name} por ${crime || "un delito"}`);
   p.arrest = { left: ARREST_T, total: ARREST_T, crime: crime || "un delito", sev, ran, secs, lost, paid, n: p.arrests || 1, text };
   p.wanted = null; p.manta = null; p.dialog = null;
   if (p.move) { p.move.dx = 0; p.move.dy = 0; }

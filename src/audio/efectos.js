@@ -410,3 +410,45 @@ export function aplauso(m, pos) {
     m.burst(out, t, { freq: r(m, 1200, 3500), q: 1.5, gain: 0.25 * fade, attack: 0.001, decay: 0.02 });
   }
 }
+
+/* ---------- El móvil (sim/movil.js) ---------- */
+// Tonos: 0 Clásico, 1 Dolçaina, 2 Reguetón, 3 Traca. El Ladrillo suena a pitido de los de antes.
+export function movilTono(m, pos, tono = 0, modelo = null) {
+  const out = m.voice(pos, { life: 3, gain: 0.55, ref: 4, range: 30 });
+  if (!out) return;
+  const t0 = m.now + 0.02;
+  const nota = (t, midi, d, type = "sine", g = 0.35) => m.tone(out, t, { type, freq: mtof(midi), gain: g, attack: 0.008, decay: d });
+  if (modelo === "ladrillo") {             // pitidos de los de antes, en onda cuadrada
+    for (let k = 0; k < 3; k++) [[81, 0], [77, 0.09], [81, 0.18], [77, 0.27]].forEach(([n, d]) => nota(t0 + k * 0.55 + d, n, 0.08, "square", 0.1));
+    return;
+  }
+  switch (tono) {
+    case 1:   // dolçaina: nasal, con su floritura
+      [[74, 0.14], [76, 0.1], [78, 0.1], [79, 0.3], [78, 0.14], [76, 0.14], [74, 0.36]].reduce((t, [n, d]) => {
+        nota(t, n, d * 1.4, "sawtooth", 0.08); nota(t, n + 12, d, "square", 0.03); return t + d; }, t0);
+      break;
+    case 2: { // reguetón: el ritmo de siempre
+      const step = 0.13;
+      [0, 3, 4, 6, 8, 11, 12, 14].forEach(k => m.tone(out, t0 + k * step, { freq: 70, to: 45, glide: 0.1, gain: 0.6, attack: 0.003, decay: 0.16 }));
+      [2, 6, 10, 14].forEach(k => m.burst(out, t0 + k * step, { type: "highpass", freq: 4000, gain: 0.2, decay: 0.05 }));
+      [[69, 0], [72, 4], [74, 8], [72, 12]].forEach(([n, k]) => nota(t0 + k * step, n, 0.2, "triangle", 0.2));
+      break;
+    }
+    case 3:   // traca: una ristra de petardillos
+      for (let i = 0, t = t0, dt = 0.12; i < 14; i++) { m.burst(out, t, { type: "lowpass", freq: 2800, gain: r(m, 0.3, 0.55), attack: 0.001, decay: 0.08 }); t += dt; dt = Math.max(0.04, dt * 0.88); }
+      break;
+    default:  // clásico: marimba
+      for (let k = 0; k < 2; k++) [[72, 0], [76, 0.13], [79, 0.26], [84, 0.39]].forEach(([n, d]) => { nota(t0 + k * 0.8 + d, n, 0.35, "sine", 0.3); nota(t0 + k * 0.8 + d, n + 19, 0.12, "sine", 0.05); });
+  }
+}
+export function movilVibra(m, pos) {
+  const out = m.voice(pos, { life: 1.4, gain: 0.5, ref: 2, range: 10 });
+  if (!out) return;
+  for (let k = 0; k < 2; k++) m.tone(out, m.now + k * 0.45, { type: "sawtooth", freq: 120, gain: 0.18, attack: 0.02, decay: 0.32 });
+}
+export function camara(m, pos) {
+  const out = m.voice(pos, { life: 0.6, gain: 0.6, ref: 3, range: 20 });
+  if (!out) return;
+  m.burst(out, m.now, { freq: 3500, q: 1.2, gain: 0.35, decay: 0.03 });
+  m.burst(out, m.now + 0.07, { freq: 2200, q: 1.2, gain: 0.3, decay: 0.04 });
+}

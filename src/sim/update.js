@@ -33,6 +33,7 @@ import { tickConsumo, moveMods, wobbleMove, heatDecayMult } from "./consumo.js";
 import { tickSecretas } from "./secretas.js";
 import { busStep, tickBus } from "./bus.js";
 import { tickTransporte, vehBump } from "./transporte.js";
+import { tickMovil } from "./movil.js";
 import { tickPlaza } from "./plaza.js";
 import { lightAt, toStopLine } from "./semaforos.js";
 import { isInaki, inakiWrap } from "./inaki.js";
@@ -256,6 +257,7 @@ export function tick(world, dt) {
 
   tickBus(world, dt);       // autobuses que vienen a por ti y viajes (sim/bus.js)
   tickTransporte(world, dt);   // bicis, patinetes, ciclomotores, multas, grúa y carreras (sim/transporte.js)
+  tickMovil(world, dt);        // batería, mensajes, Rastro y percances del móvil (sim/movil.js)
   tickPlaza(world, dt);     // la pelota de los críos en la plaza de inicio (sim/plaza.js)
   const cars = activeCars(world);
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);

@@ -26,6 +26,7 @@ import { createPause } from "./menu/pause.js";
 import { saveGame, loadGame, deleteSave } from "./menu/save.js";
 import { createSonido } from "./audio/index.js";
 import { createSocialUI } from "./render/social.js";
+import { guardarFoto } from "./render/movil.js";
 
 // Modo online: abre la página con ?online (o ?online=ws://servidor/ws para otro servidor).
 // Con &nombre=Pepe eliges cómo te ven los demás (también se puede poner en "Crear personaje").
@@ -161,13 +162,26 @@ function loop(now) {
   overlay.consume(world.events);
   sonido.update(world, LOCAL_ID, dt);     // ambiente, pasos y peleas (lee world.events antes de vaciarlo)
   socialUI.update(world, LOCAL_ID, dt);   // chat y "T · Tratar con…" (render/social.js)
+  const foto = world.events.find(e => e.type === "foto" && e.id === LOCAL_ID);   // foto con el móvil (sim/movil.js)
   world.events.length = 0;
   overlay.update(dt);
   view.draw(world, LOCAL_ID, dt);
+  if (foto) hacerFoto(foto.fotoId);
 
   requestAnimationFrame(loop);
 }
 
+// La foto es lo que se ve en pantalla justo ahora (en 3D, sin la interfaz). Se guarda en este navegador.
+const fotoCanvas = document.createElement("canvas");
+fotoCanvas.width = 240; fotoCanvas.height = 180;
+function hacerFoto(id) {
+  try {
+    const src = view === view3D ? glCanvas : canvas;
+    const c = fotoCanvas.getContext("2d"), sw = src.width, sh = src.height, k = Math.min(sw / 4, sh / 3);
+    c.drawImage(src, (sw - 4 * k) / 2, (sh - 3 * k) / 2, 4 * k, 3 * k, 0, 0, 240, 180);
+    guardarFoto(id, fotoCanvas.toDataURL("image/jpeg", 0.7));
+  } catch (err) { console.warn("Foto:", err); }
+}
 function startLoop() {
   started = true; menuOpen = false;
   sonido.start();

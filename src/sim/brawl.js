@@ -26,6 +26,8 @@ import { policeSees, witnesses, NIGHT_POLICE_R, inCone } from "./police.js";
 import { startChase } from "./persecucion.js";
 import { relOf } from "./deals.js";
 import { openDialog } from "./dialog.js";
+import { quizaRobado } from "./movil.js";
+import { PERCANCES } from "../data/movil.js";
 import { isInside, sameArea, STREET } from "./areas.js";
 import { random, rand, randInt, pick } from "./random.js";
 import { gangPerk, onGangPunch } from "./gangs.js";
@@ -395,6 +397,7 @@ function playerBeaten(world, p, by) {
   if (lost && by) setSay(world, by, "¡Esto me lo quedo!", "fight", 0.6);
   p.notices.push({ speaker: NARRATOR, text: `Te han dejado tirado en la acera${by ? ` (${by.name})` : ""}. ` +
     (lost ? `Al levantarte te faltan ${lost} €` : "Por suerte no llevabas un duro") + " y en el barrio se comenta (−1 reputación)." });
+  quizaRobado(world, p, PERCANCES.paliza, "Mientras estabas en el suelo, alguien te ha vaciado el bolsillo de atrás.");   // sim/movil.js
 }
 
 /* ---------- Bandas (sim/gangs.js) ---------- */

@@ -24,6 +24,7 @@ import { crimeCheck, policeSees, startCacheo } from "./police.js";
 import { rankOf, repWith, isRival, gainGangRep, hostileTo } from "./gangs.js";
 import { dayOf } from "./clock.js";
 import { setWaypoint } from "./charla.js";
+import { darNumero } from "./movil.js";
 
 export const SOCIAL = {
   reach: 70,          // distancia para tratar con alguien (px)
@@ -99,6 +100,7 @@ function socialMenu(world, p, q) {
     opt("Darle dinero…", "socialMoney"),
     opt("Venderle o pasarle género…", "socialGoods"),
     opt("Invitarle…", "socialInvite"),
+    opt("Darle tu número", "socialNumero"),
     opt("Nada"),
   ];
   const gang = q.gang && !q.gangHide && GANGS[q.gang] ? ` Lleva los colores de ${GANGS[q.gang].name}.` : "";
@@ -181,6 +183,7 @@ function acceptHome(world, q, p, o) {
 /* ---------- Opciones ---------- */
 export const SOCIAL_OPTIONS = {
   socialMenu(world, p, { pid }) { const q = other(world, p, pid); if (q) socialMenu(world, p, q); },
+  socialNumero(world, p, { pid }) { const q = other(world, p, pid, 400); if (q) darNumero(world, p, q); },   // el móvil (sim/movil.js)
 
   socialGestures(world, p, { pid }) {
     const q = other(world, p, pid);

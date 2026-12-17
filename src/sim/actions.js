@@ -14,6 +14,8 @@
      { type: "chat", text }            decir algo en voz alta (Enter, ver sim/social.js)
      { type: "consume" }               tomarse algo de la bolsa o de la mochila (tecla C, ver sim/consumo.js)
      { type: "veh" }                   montarte o bajarte de la bici, el patinete o el ciclomotor (tecla B, ver sim/transporte.js)
+     { type: "movil" }                 sacar el móvil (tecla Q, ver sim/movil.js)
+     { type: "sms", to, text }         mandar un mensaje a otro jugador o a un grupo (online, ver sim/movil.js)
    La simulación valida todo (distancias, que exista el diálogo...), así que
    un servidor puede ejecutar este mismo código y fiarse de sus resultados.
    ===================================================================== */
@@ -44,6 +46,7 @@ import { SECRET_OPTIONS } from "./secretas.js";
 import { BUS_OPTIONS } from "./bus.js";
 import { TRANS_OPTIONS, toggleVeh } from "./transporte.js";
 import { PLAZA_OPTIONS } from "./plaza.js";
+import { MOVIL_OPTIONS, openMovil, sendSms } from "./movil.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
 export const LOOK_CHOICES = {
@@ -73,6 +76,7 @@ const OPTIONS = {
   ...BUS_OPTIONS,      // autobuses (sim/bus.js)
   ...TRANS_OPTIONS,    // dos ruedas, taxi, taller, gasolinera, grúa y carreras (sim/transporte.js)
   ...PLAZA_OPTIONS,    // la orxatera de la plaza (sim/plaza.js)
+  ...MOVIL_OPTIONS,    // el móvil y el locutorio (sim/movil.js)
 };
 
 export function dispatch(world, playerId, action) {
@@ -130,6 +134,14 @@ export function dispatch(world, playerId, action) {
 
     case "veh":          // tecla B: montarte o bajarte (sim/transporte.js)
       toggleVeh(world, p);
+      return;
+
+    case "movil":        // tecla Q: sacar el móvil (sim/movil.js)
+      if (!p.dialog && !p.off) openMovil(world, p);
+      return;
+
+    case "sms":
+      sendSms(world, p, action.to, action.text);
       return;
 
     case "consume":

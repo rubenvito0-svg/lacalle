@@ -40,6 +40,7 @@ import { startArrest } from "./jail.js";
 import { openDialog } from "./dialog.js";
 import { confiscate, doCacheo, inCone } from "./police.js";
 import { random, rand, pick } from "./random.js";
+import { pinchar, pushNews } from "./movil.js";
 
 export const CHASE = {
   walk: 95,          // agente que viene a registrarte (andando con prisa)
@@ -336,7 +337,7 @@ function arrest(world, p, by) {
   const w = p.wanted;
   const extra = w.t > 4 ? CHASE.fineRun : 0;
   const sev = invSeverity(p.inv);
-  const { lost, had, paid } = confiscate(p, CHASE.fineBase + extra);
+  const { lost, had, paid } = confiscate(world, p, CHASE.fineBase + extra);
   p.rep = Math.max(0, p.rep - 3);
   p.heat = 40; p.cacheoCd = 30; p.fichado = 0;
   p.arrests = (p.arrests || 0) + 1;
@@ -367,6 +368,8 @@ function escape(world, p) {
   const fame = w.t >= 8;
   if (fame) p.rep += 1;
   p.fichado = CHASE.fichadoT;
+  pinchar(world, p);   // y ya que estamos, te pinchan el móvil (sim/movil.js): mejor un prepago para los tratos
+  pushNews(world, `La Policía Local pierde a un sospechoso a la carrera en ${playerZone(p).name}`);
   p.heat = Math.max(p.heat, 70);
   p.escapes = (p.escapes || 0) + 1;
   for (const k of cops(world)) if (k.target === p.id) { shout(world, k, pick(world, SHOUT_LOST)); break; }

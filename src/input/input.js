@@ -24,10 +24,10 @@ export function createInput(canvas, { getPlayer, send, toggleView, overlay, pick
 
     if (p.dialog) {
       if (p.dialog.options) {
-        const num = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6"].indexOf(e.code);
+        const num = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0"].indexOf(e.code);
         if (num >= 0) send({ type: "choose", index: num });
         else if (e.code === "KeyE" || e.code === "Enter") send({ type: "choose", index: 0 });
-        else if (e.code === "Escape" || e.code === "KeyQ") send({ type: "choose", index: p.dialog.options.length - 1 });
+        else if (e.code === "Escape" || e.code === "KeyQ") send({ type: "choose", index: p.dialog.options.length - 1 });   // en el móvil, la última es "Atrás" o "Guardar"
       } else if (["KeyE", "Space", "Enter", "Escape"].includes(e.code)) {
         send({ type: "closeDialog" });
       }
@@ -35,6 +35,7 @@ export function createInput(canvas, { getPlayer, send, toggleView, overlay, pick
     }
     if (e.code === "KeyE") send({ type: "interact" });
     if (e.code === "KeyB") send({ type: "veh" });      // montarte o bajarte (sim/transporte.js)
+    if (e.code === "KeyQ" && !overlay.mapOpen) send({ type: "movil" });   // sacar el móvil (sim/movil.js)
     if (e.code === "KeyT") send({ type: "social" });   // tratar con otro jugador (sim/social.js); Enter = chat (render/social.js)
     if (e.code === "Space") send({ type: "punch" });   // F es pantalla completa (main.js)
     if (e.code === "KeyG" && p.wanted) send({ type: "ditch" });

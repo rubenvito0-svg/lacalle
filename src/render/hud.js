@@ -34,6 +34,8 @@ import { drawDetencion } from "./detencion.js";
 import { drawFundido } from "./fundido.js";
 import { riding } from "../sim/transporte.js";
 import { CIRCUITO } from "../data/transporte.js";
+import { drawPhone } from "./movil.js";
+import { unread } from "../sim/movil.js";
 
 export const DISPLAY = `"Bungee", "Impact", "Arial Black", sans-serif`;
 export const TAG = `"Permanent Marker", "Segoe Script", cursive`;
@@ -174,6 +176,7 @@ export function createHUD(canvas) {
       debts: new Set(Object.keys(p.debts || {})), job: p.job ? p.job.steps[p.job.step].text : null,
       full: invTotal(p) >= INV_CAP, day: dayOf(world), night: nightNow(world), title: repTitle(p),
       gang: p.gang || null, turf: p.area === "street" || !p.area ? districtIdOf(p) : null,   // bandas (sim/gangs.js)
+      msg: p.movil ? p.movil.seq || 0 : 0,   // mensajes del móvil (sim/movil.js)
     };
     if (money == null) money = p.money;
     if (prev) {
@@ -191,7 +194,11 @@ export function createHUD(canvas) {
       if (now.jail && !prev.jail) showBanner("AL CALABOZO", "a la sombra una temporada", NEON.blue);
       if (!now.jail && prev.jail) showBanner("¡LIBRE!", "otra vez en la calle", NEON.green);
       if (now.fichado && !prev.fichado && !now.wanted) toast("Te tienen fichado", { color: NEON.orange, icon: "👁", sub: "si otra patrulla te ve, va a por ti", life: 4.5 });
-      for (const o of p.orders || []) if (!prev.orders.has(o.id ?? `${o.npc}${o.item}`)) {
+      if (now.msg > prev.msg && p.movil) {
+        const x = [...p.movil.msgs].reverse().find(x => x.de !== p.id && !x.leido);
+        if (x) toast(x.nombre, { color: x.color || NEON.cyan, icon: "📱", sub: `${x.text.slice(0, 46)}${x.text.length > 46 ? "…" : ""}  ·  Q para leer`, life: 5 });
+      }
+      if (!p.movil) for (const o of p.orders || []) if (!prev.orders.has(o.id ?? `${o.npc}${o.item}`)) {
         const n = npcById(world, o.npc);
         toast(`Mensaje de ${n ? n.name : "un cliente"}`, { color: NEON.cyan, icon: "✉", sub: `quiere ${o.qty} de ${ITEMS[o.item].name.toLowerCase()} · ${mmss(o.left)}`, life: 5 });
       }
@@ -527,7 +534,7 @@ export function createHUD(canvas) {
   /* ---------- Teclas (abajo a la derecha) ---------- */
   function drawKeys(alpha) {
     if (alpha <= 0.01) return;
-    const items = [["WASD", "moverse"], ["E", "usar"], ["B", "montar"], ["ESPACIO", "pegar"], ["C", "tomar"], ["M", "mapa"], ["V", "2D/3D"], ["F", "pantalla"], ["P", "pausa"]];
+    const items = [["WASD", "moverse"], ["E", "usar"], ["Q", keysUnread ? `móvil (${keysUnread})` : "móvil"], ["B", "montar"], ["ESPACIO", "pegar"], ["C", "tomar"], ["M", "mapa"], ["V", "2D/3D"], ["F", "pantalla"], ["P", "pausa"]];
     ctx.globalAlpha = alpha * 0.85;
     let x = canvas.width - 16;
     const y = canvas.height - 32;
@@ -724,7 +731,7 @@ export function createHUD(canvas) {
 
   /* ---------- Diálogo ---------- */
   let dlgH = 0;
-  function drawDialog(p, dt) {
+  function drawDialog(world, p, dt) {
     optRects = [];
     const d = p.dialog;
     if (!d) { if (dlg) dlg.closing = (dlg.closing || 0) + dt; if (dlg && dlg.closing > 0.2) dlg = null; if (!dlg) { dlgH = 0; return; } }
@@ -735,6 +742,8 @@ export function createHUD(canvas) {
     const outA = dlg.closing ? 1 - dlg.closing / 0.2 : 1;
     const inA = dlg.fresh ? ease(dlg.t / 0.3) : 1;
     const a = Math.min(inA, outA);
+    // El móvil (sim/movil.js) se dibuja como un teléfono a la derecha (render/movil.js)
+    if (cur.speaker.phone) { dlgH = 0; drawPhone(ctx, canvas.width, canvas.height, cur, p, { a, mouse, optRects, time, clock: clockText(world) }); return; }
 
     const W = canvas.width, bw = Math.min(900, W - 64), bx = (W - bw) / 2;
     const opts = cur.options || [];
@@ -833,6 +842,7 @@ export function createHUD(canvas) {
   }
 
   let arrestClock = null;
+  let keysUnread = 0;   // mensajes sin leer en el móvil (sale junto a la tecla Q)
   /* ---------- Interfaz pública ---------- */
   return {
     reset() { prev = null; toasts = []; banner = null; barrioCard = null; lastBarrio = null; money = null; moneyDelta = null; seen.clear(); slotBorn.length = 0; dlg = null; },
@@ -852,6 +862,7 @@ export function createHUD(canvas) {
       }
       arrestClock = null;
       const dialogUp = !!p.dialog;
+      keysUnread = unread(p);
       let sees = false;
       if (!mapOpen) {
         sees = (policeSees(world, p) || (p.wanted && p.wanted.seen)) && !p.dialog;
@@ -867,7 +878,7 @@ export function createHUD(canvas) {
       }
       drawToasts(dt, mapOpen ? 16 : miniBottom);
       drawFundido(ctx, canvas.width, canvas.height, p, dt);   // "Un rato después..." (render/fundido.js)
-      drawDialog(p, dt);
+      drawDialog(world, p, dt);
     },
     optionAt(sx, sy) { return optRects.findIndex(o => sx >= o.x && sx <= o.x + o.w && sy >= o.y && sy <= o.y + o.h); },
   };
