@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "moverse", fecha: "2026-12-17",
+    titulo: "Moverse por València",
+    texto: "Valenbisi, bici, patinete y ciclomotor (tecla B), taller, gasolineras, taxis y bonos de bus. Y también revisor, carteristas, grúa, multas y controles de alcoholemia, que esto es València y no Le Mans. Con el ciclomotor, carreras de verdad en el Port." },
   { id: "inaki", fecha: "2026-12-17",
     titulo: "Iñaki y su moto azul",
     texto: "Pelo negro, chaqueta negra y un tubo de escape que despierta a medio barrio. Va dando vueltas por todas las calles: ponte delante y pitará; háblale y se para a contarte su vida." },

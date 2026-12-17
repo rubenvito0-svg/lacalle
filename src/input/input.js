@@ -34,6 +34,7 @@ export function createInput(canvas, { getPlayer, send, toggleView, overlay, pick
       return;
     }
     if (e.code === "KeyE") send({ type: "interact" });
+    if (e.code === "KeyB") send({ type: "veh" });      // montarte o bajarte (sim/transporte.js)
     if (e.code === "KeyT") send({ type: "social" });   // tratar con otro jugador (sim/social.js); Enter = chat (render/social.js)
     if (e.code === "Space") send({ type: "punch" });   // F es pantalla completa (main.js)
     if (e.code === "KeyG" && p.wanted) send({ type: "ditch" });

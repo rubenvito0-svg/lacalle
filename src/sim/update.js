@@ -32,6 +32,7 @@ import { tickOcio } from "./ocio.js";
 import { tickConsumo, moveMods, wobbleMove, heatDecayMult } from "./consumo.js";
 import { tickSecretas } from "./secretas.js";
 import { busStep, tickBus } from "./bus.js";
+import { tickTransporte, vehBump } from "./transporte.js";
 import { tickPlaza } from "./plaza.js";
 import { lightAt, toStopLine } from "./semaforos.js";
 import { isInaki, inakiWrap } from "./inaki.js";
@@ -66,7 +67,7 @@ function blocked(world, cars, p, nx, ny, ox, oy) {
   for (const c of cars) {
     if (!near(c, { x: nx, y: ny })) continue;
     const r = carRect(c);
-    if (overlap(nr, r) && !overlap(or, r)) return true;
+    if (overlap(nr, r) && !overlap(or, r)) { if (p.veh) vehBump(world, p, c); return true; }   // en bici o moto: ¡pum! (sim/transporte.js)
   }
   return false;
 }
@@ -254,6 +255,7 @@ export function tick(world, dt) {
   tickSecretas(world, dt);  // misiones secretas: audífonos de José Enrique (sim/secretas.js)
 
   tickBus(world, dt);       // autobuses que vienen a por ti y viajes (sim/bus.js)
+  tickTransporte(world, dt);   // bicis, patinetes, ciclomotores, multas, grúa y carreras (sim/transporte.js)
   tickPlaza(world, dt);     // la pelota de los críos en la plaza de inicio (sim/plaza.js)
   const cars = activeCars(world);
   for (const p of players) if (!p.dialog) updatePlayer(world, cars, p, dt);

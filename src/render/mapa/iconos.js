@@ -14,6 +14,7 @@ import { streetPos, isInside } from "../../sim/areas.js";
 import { dist } from "../../util.js";
 import { GANGS, GANG_REP } from "../../data/gangs.js";
 import { repWith, repLabel, hostileTo } from "../../sim/gangs.js";
+import { TPOINTS } from "../../data/transporte.js";
 
 // Categorías (se pueden ocultar desde la leyenda del mapa)
 export const CATS = [
@@ -21,6 +22,7 @@ export const CATS = [
   { id: "contactos",  label: "Contactos" },
   { id: "bandas",     label: "Bandas" },
   { id: "tiendas",    label: "Tiendas" },
+  { id: "transporte", label: "Transporte" },
   { id: "casas",      label: "Casas" },
   { id: "escondites", label: "Escondites y mantas" },
   { id: "gente",      label: "Vecinos y jugadores" },
@@ -126,6 +128,20 @@ export function collectMarkers(world, p, target, fog, { mini = false } = {}) {
     if (h.type !== "manta" || !fog.seenAt(h.x, h.y)) continue;
     const here = p.manta && p.manta.spotId === h.id;
     out.push({ cat: "escondites", type: "manta", name: h.name || "Sitio para la manta", sub: here ? "Tu manta está montada aquí" : "Buen sitio para montar la manta", x: h.x, y: h.y, color: "#e0a24a" });
+  }
+
+  // Transporte (sim/transporte.js): Valenbisi, talleres, gasolineras, taxis y depósito si ya has pasado;
+  // lo tuyo aparcado, siempre (en el mapa grande)
+  const TP = { valenbisi: ["#d8262f", "V", "Estación de Valenbisi"], taller: ["#5a5a5a", "wrench", "Taller: bicis, patinetes y ciclomotores"],
+    gasolinera: ["#e0a020", "G", "Gasolina y punto de carga"], taxi: ["#3fbf5f", "T", "Parada de taxis"], deposito: ["#2a5bd7", "D", "Depósito de la grúa"] };
+  if (!mini) for (const t of TPOINTS) {
+    if (!fog.seenAt(t.x, t.y) && t.type !== "valenbisi") continue;
+    const [color, glyph, sub] = TP[t.type];
+    out.push({ cat: "transporte", type: "shop", glyph, name: t.name, sub, x: t.x, y: t.y, color, small: true });
+  }
+  for (const v of p.garaje || []) {
+    if (v.where !== "calle" || v.vtype === "valenbisi") continue;
+    out.push({ cat: "transporte", type: "shop", glyph: "B", name: `Tu ${v.name.toLowerCase()}`, sub: v.locked ? "Aparcada con candado" : v.onRoad ? "En la calzada: ¡ojo con la grúa!" : "Aparcada", x: v.x, y: v.y, color: "#9fd6ff" });
   }
 
   // Tiendas (solo en el mapa grande)

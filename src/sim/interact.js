@@ -21,17 +21,24 @@ import { venueDoor, isBarStaff, talkBarra, talkOcioSpot } from "./ocio.js";
 import { talkBusStop } from "./bus.js";
 import { talkOrxatera } from "./plaza.js";
 import { talkInaki } from "./inaki.js";
+import { talkTpunto, talkVeh, talkTaxi, talkControlAgent, park } from "./transporte.js";
 import { talkGangLeader, talkGangMember, talkGangSpot, gangJobIntercept } from "./gangs.js";
 
 export function interact(world, p, n) {
   if (p.jail && jailInteract(world, p, n)) return;   // en el calabozo (sim/jail.js)
   if (missionInteract(world, p, n)) return;   // misiones de introducción (sim/missions.js)
   if (secretInteract(world, p, n)) return;    // misiones secretas (sim/secretas.js)
+  // En bici o en moto no se entra en los sitios ni se sube al bus o al taxi: la dejas aparcada (sim/transporte.js)
+  if (p.veh && (n.kind === "door" || n.kind === "busstop" || n.model === "taxi" || (n.kind === "tpunto" && n.type === "taxi"))) park(world, p);
   if (n.kind === "door" && tryDeliver(world, p, n)) return;   // reparto entregado (sim/gigs.js)
   if (n.kind === "door") return useDoor(world, p, n);
   if (n.kind === "exit") return leaveBuilding(world, p);
   if (n.kind === "rider") return talkInaki(world, p, n);            // Iñaki en su moto azul (sim/inaki.js)
   if (n.kind === "busstop") return talkBusStop(world, p, n);       // paradas de autobús (sim/bus.js)
+  if (n.kind === "tpunto") return talkTpunto(world, p, n);         // Valenbisi, taller, gasolinera, taxis y depósito (sim/transporte.js)
+  if (n.kind === "veh") return talkVeh(world, p, n);               // bicis, patinetes y ciclomotores aparcados
+  if (n.model === "taxi" && !n.police) return talkTaxi(world, p, n);   // parar un taxi por la calle
+  if (n.kind === "local" && n.ctrl) return talkControlAgent(world, p, n);   // control de alcoholemia
   if (n.kind === "stash") return talkStash(world, p, n);
   if (n.kind === "spot") return interactSpot(world, p, n);
   if (n.kind === "walker") return talkWalker(world, p, n);

@@ -13,6 +13,7 @@
      { type: "social" }                tratar con el jugador más cercano (tecla T, ver sim/social.js)
      { type: "chat", text }            decir algo en voz alta (Enter, ver sim/social.js)
      { type: "consume" }               tomarse algo de la bolsa o de la mochila (tecla C, ver sim/consumo.js)
+     { type: "veh" }                   montarte o bajarte de la bici, el patinete o el ciclomotor (tecla B, ver sim/transporte.js)
    La simulación valida todo (distancias, que exista el diálogo...), así que
    un servidor puede ejecutar este mismo código y fiarse de sus resultados.
    ===================================================================== */
@@ -41,6 +42,7 @@ import { OCIO_OPTIONS } from "./ocio.js";
 import { CONSUMO_OPTIONS, openConsumir } from "./consumo.js";
 import { SECRET_OPTIONS } from "./secretas.js";
 import { BUS_OPTIONS } from "./bus.js";
+import { TRANS_OPTIONS, toggleVeh } from "./transporte.js";
 import { PLAZA_OPTIONS } from "./plaza.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
@@ -69,6 +71,7 @@ const OPTIONS = {
   ...CONSUMO_OPTIONS,  // comer, beber y tomarse cosas (sim/consumo.js)
   ...SECRET_OPTIONS,   // misiones secretas (sim/secretas.js)
   ...BUS_OPTIONS,      // autobuses (sim/bus.js)
+  ...TRANS_OPTIONS,    // dos ruedas, taxi, taller, gasolinera, grúa y carreras (sim/transporte.js)
   ...PLAZA_OPTIONS,    // la orxatera de la plaza (sim/plaza.js)
 };
 
@@ -123,6 +126,10 @@ export function dispatch(world, playerId, action) {
 
     case "social":
       openSocial(world, p);
+      return;
+
+    case "veh":          // tecla B: montarte o bajarte (sim/transporte.js)
+      toggleVeh(world, p);
       return;
 
     case "consume":

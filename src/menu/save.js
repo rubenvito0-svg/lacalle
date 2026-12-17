@@ -8,6 +8,7 @@ import { dayOf } from "../sim/clock.js";
 import { migrateWorld } from "../sim/world.js";
 import { ensureInaki } from "../sim/inaki.js";
 import { fixBusOnLoad } from "../sim/bus.js";
+import { ensureTransporte } from "../sim/transporte.js";
 
 const KEY = "lacalle.partida";
 const FORMAT = 1;
@@ -49,6 +50,7 @@ export function loadGame() {
   s.world.events = [];
   const world = migrateWorld(s.world);
   fixBusOnLoad(world);
+  ensureTransporte(world);   // controles de alcoholemia (sim/transporte.js)
   ensureInaki(world);    // partidas de antes de que Iñaki saliera con la moto   // guardada a medio viaje en autobús
   return { world, playerId: s.playerId };   // partidas de antes de ensanchar las calles
 
