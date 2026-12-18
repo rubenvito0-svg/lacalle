@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roadmap de La Calle</title>
+<meta name="claude:search" content="Hoja de ruta pública de La Calle, un juego de navegador de vida callejera en los barrios de València. Cuenta el desarrollo como una línea de autobús con casi treinta paradas: las fases hechas, la que está en marcha, las que llevan a la versión 1.0 y las de después, cada una con su lista de cosas. Se puede filtrar por estado y buscar. Estilo de cartel de calle en azul azulejo, blanco y naranja.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1a33);--ink:light-dark(#13213d,#eef2fb);--soft:light-dark(#56627c,#a9b5cf);--blue:#1f4fa8;--deep:#132f66;--or:#ff8a00;--card:light-dark(#f3f6fc,#152547);--line:light-dark(#d5ddee,#29406e);--hi:light-dark(#1f4fa8,#8fb0f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(42px,7vw,72px);font-weight:800}
+h2{font-size:clamp(30px,4vw,44px);font-weight:800}
+h3{font-size:clamp(24px,3vw,30px);font-weight:700}
+p{margin:0;max-width:68ch}
+body>header{background:var(--blue);color:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.sign{display:inline-block;border:3px solid #fff;border-radius:8px;padding:4px 12px;font:700 17px "Barlow Condensed",sans-serif;margin-bottom:18px}
+.lede{font-size:18px;margin-top:14px;color:#e2eaff}
+.figs{display:flex;flex-wrap:wrap;gap:14px 36px;margin-top:26px}
+.figs b{display:block;font:800 54px/1 "Barlow Condensed",sans-serif}
+.figs b.o{color:var(--or)}
+.figs span{color:#dfe8ff;font-size:15px}
+.big{margin-top:26px}
+.big .bar{height:16px;border-radius:999px;background:rgba(255,255,255,.2);overflow:hidden;display:flex}
+.big .bar i{display:block;height:100%}
+.big small{display:block;margin-top:8px;font-size:15px;color:#dfe8ff}
+#poste{width:100%;max-width:440px;height:auto;display:block;margin-inline:auto}
+.track{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;margin-top:34px}
+.track a{height:34px;border-radius:5px;display:grid;place-items:center;font:700 14px "Barlow Condensed",sans-serif;text-decoration:none;color:#fff;background:rgba(255,255,255,.16)}
+.track a.h{background:#fff;color:var(--blue)}
+.track a.a,.track a.v{background:var(--or);color:#13213d}
+.track a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+@media(max-width:640px){.track{grid-template-columns:repeat(10,minmax(0,1fr))}.track a{height:30px;font-size:13px}}
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.tools .in{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip:focus-visible,#q:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#q{flex:1 1 200px;font:16px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+#cuenta{font-size:14px;color:var(--soft);width:100%}
+@media(min-width:900px){#cuenta{width:auto;margin-left:auto}}
+@media(max-width:600px){.tools{position:static}}
+.temp{margin-top:clamp(30px,5vw,56px)}
+.temp:first-child{margin-top:0}
+.temp>header{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;border-bottom:4px solid var(--ink);padding-bottom:10px;margin-bottom:8px}
+.temp>header p{color:var(--soft)}
+.ruta{position:relative;padding-left:64px}
+.ruta::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:6px;border-radius:3px;background:var(--line)}
+.ruta.h::before{background:var(--blue)}
+.f{position:relative;padding:22px 0;border-bottom:1px solid var(--line)}
+.f:last-child{border-bottom:0}
+.n{position:absolute;left:-64px;top:20px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:800 22px "Barlow Condensed",sans-serif;background:var(--blue);color:#fff;border:4px solid var(--bg)}
+.f.a .n{background:var(--or);color:#13213d}
+.f.u .n{background:var(--bg);color:var(--hi);border:4px solid var(--hi)}
+.fh{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+.fh .st{font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--card);color:var(--soft)}
+.f.h .st{background:var(--blue);color:#fff}
+.f.a .st{background:var(--or);color:#13213d}
+.fd{color:var(--soft);margin:6px 0 10px}
+.pb{height:6px;border-radius:3px;background:var(--line);max-width:360px;overflow:hidden;margin-bottom:12px}
+.pb i{display:block;height:100%;background:var(--blue)}
+.f.a .pb i{background:var(--or)}
+ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));column-gap:28px}
+li{padding:6px 0 6px 30px;position:relative;border-top:1px solid var(--line)}
+li::before{content:"";position:absolute;left:2px;top:10px;width:16px;height:16px;border-radius:4px;border:2px solid var(--soft)}
+li.ok::before{background:var(--blue);border-color:var(--blue)}
+li.ok::after{content:"";position:absolute;left:8px;top:12px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+li.go::before{border-color:var(--or);background:linear-gradient(90deg,var(--or) 50%,transparent 50%)}
+li .tu{font-size:13px;font-weight:700;color:#13213d;background:var(--or);border-radius:4px;padding:0 6px;margin-left:6px;white-space:nowrap}
+details.f>summary{list-style:none;cursor:pointer;display:block}
+details.f>summary::-webkit-details-marker{display:none}
+details.f>summary:focus-visible{outline:3px solid var(--or);outline-offset:4px;border-radius:8px}
+.fh .tam{font-size:14px;color:var(--soft)}
+.fh .fl{margin-left:auto;font-size:14px;color:var(--soft)}
+details[open] .fl::after{content:"Plegar"}details:not([open]) .fl::after{content:"Desplegar"}
+.pq{background:var(--card);border-radius:10px;padding:12px 14px;margin:4px 0 12px;font-size:15px}
+.pq b{font-weight:700}
+.pq a{color:var(--hi);font-weight:700}
+.subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px 28px}
+.sub h4{font:700 19px "Barlow Condensed",sans-serif;margin:0 0 4px;display:flex;gap:8px;align-items:baseline}
+.sub h4 small{font:600 13px Barlow,sans-serif;color:var(--soft)}
+.sub ul{display:block}
+.idx{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.idx span{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.chip.sm{background:transparent}
+@media(max-width:600px){.ruta{padding-left:46px}.ruta::before{left:15px}.n{left:-46px;width:36px;height:36px;font-size:17px;border-width:3px}}
+mark{background:var(--or);color:#13213d;border-radius:3px}
+.uno{margin:clamp(30px,5vw,56px) 0 0;background:var(--deep);color:#fff;border-radius:18px;padding:clamp(22px,4vw,40px)}
+.uno .tag{display:inline-block;background:var(--or);color:#13213d;font:800 26px "Barlow Condensed",sans-serif;padding:2px 14px;border-radius:6px;margin-bottom:12px}
+.uno p{color:#dfe8ff;margin-top:10px}
+.vacio{padding:30px 0;color:var(--soft);display:none}
+footer{font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
+footer p+p{margin-top:6px}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.8s ease-in-out infinite}@keyframes p{50%{opacity:.35}}}
+</style>
+<script src="/roadmap-datos.js"></script>
+</head>
+<body>
+<header class="band">
+ <div class="in">
+  <div class="hero">
+   <div>
+    <span class="sign">Línea 1 · La Calle</span>
+    <h1>Hoja de ruta de La Calle</h1>
+    <p class="lede">Catorce paradas hechas y la siguiente, la gran expansión «Amigos, enemigos y amores», a la vuelta de la esquina. Después vienen fiestas, negocios, bandas de jugadores y, al final, las afueras. Y tras la 1.0, cuatro paradas más para un barrio que no se acaba.</p>
+    <div class="figs">
+     <div><b id="fH">11</b><span>fases hechas</span></div>
+     <div><b class="o">1</b><span>en marcha</span></div>
+     <div><b id="fU">13</b><span>hasta la 1.0</span></div>
+     <div><b id="fD">4</b><span>después</span></div>
+    </div>
+    <div class="big"><div class="bar" id="gbar"></div><small id="gtxt"></small></div>
+   </div>
+   <svg id="poste" viewBox="0 0 400 430" role="img" aria-label="Poste de parada de autobús con las próximas paradas de la línea">
+    <rect x="186" y="300" width="14" height="128" rx="4" fill="#0c2352"/>
+    <rect x="186" y="300" width="5" height="128" fill="#fff" fill-opacity=".18"/>
+    <ellipse cx="193" cy="426" rx="60" ry="6" fill="#0c2352" fill-opacity=".45"/>
+    <rect x="30" y="8" width="340" height="300" rx="18" fill="#fff"/>
+    <rect x="30" y="8" width="340" height="66" rx="18" fill="#ff8a00"/>
+    <rect x="30" y="50" width="340" height="24" fill="#ff8a00"/>
+    <circle cx="70" cy="41" r="22" fill="#13213d"/>
+    <text x="70" y="49" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="24" fill="#ff8a00">1</text>
+    <text x="104" y="38" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="24" fill="#13213d">Próximas paradas</text>
+    <text x="104" y="60" font-family="Barlow,sans-serif" font-weight="600" font-size="15" fill="#13213d">dirección 1.0</text>
+    <g id="prox"></g>
+   </svg>
+  </div>
+  <nav class="track" id="track" aria-label="Todas las paradas"></nav>
+ </div>
+</header>
+
+<div class="tools">
+ <div class="in">
+  <button class="chip" data-f="todo" aria-pressed="true" id="c-todo">Todo</button>
+  <button class="chip" data-f="h" aria-pressed="false" id="c-h">Hecho</button>
+  <button class="chip" data-f="a" aria-pressed="false" id="c-a">En marcha</button>
+  <button class="chip" data-f="u" aria-pressed="false" id="c-u">Por hacer</button>
+  <button class="chip" data-f="tu" aria-pressed="false" id="c-tu">Ideas de Ruxen</button>
+  <input id="q" type="search" placeholder="Buscar: móvil, fallas, banda…" aria-label="Buscar en la hoja de ruta">
+  <button class="chip sm" id="plegar">Plegar todo</button>
+  <span id="cuenta"></span>
+ </div>
+</div>
+
+<main class="band">
+ <div class="in" id="lista"></div>
+ <p class="in vacio" id="vacio">Nada por aquí con esa búsqueda. Prueba con otra palabra.</p>
+</main>
+
+<footer class="band"><div class="in">
+ <p>Las casillas llenas están hechas; las medio llenas, a medias. Lo marcado como «idea de Ruxen» viene de la lista de ideas del creador del juego; el resto son propuestas, en el orden que tiene más sentido, y se pueden mover. Las fases hechas son del 14 al 17 de diciembre de 2026. ¿Echas algo en falta? Mándalo al buzón de ideas desde el juego o con /idea en el Discord.</p>
+ <p>Contar el desarrollo por fases numeradas es una idea que usan otros juegos de navegador; el diseño, las fases y el contenido son de La Calle.</p>
+</div></footer>
+
+<script>
+{
+const T=window.TEMPORADAS,F=window.FASES;
+const ESC=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mk=(x,s)=>{const go=x[0]==="~";if(go)x=x.slice(1);const tu=x[0]==="*";if(tu)x=x.slice(1);return{x,tu,st:s==="h"?"ok":go?"go":""}};
+F.forEach((f,k)=>{f.n=k+1;f.gs=f.g.map(([n,i])=>({n,it:i.map(x=>mk(x,f.s))}));f.it=f.gs.flatMap(g=>g.it)});
+const ST={h:"Hecha",a:"En marcha",u:"Por hacer"};
+const all=F.flatMap(f=>f.it),done=all.filter(i=>i.st==="ok").length,half=all.filter(i=>i.st==="go").length;
+const unoAt=F.findIndex(f=>f.tp==="t3");
+const $=i=>document.getElementById(i);
+$("fH").textContent=F.filter(f=>f.s==="h").length;
+$("fU").textContent=F.filter(f=>f.tp==="t2"&&f.s==="u").length;
+$("fD").textContent=F.filter(f=>f.tp==="t3").length;
+$("gbar").innerHTML=`<i style="width:${done/all.length*100}%;background:#fff"></i><i style="width:${half/all.length*100}%;background:#ff8a00"></i>`;
+$("gtxt").textContent=`${done} de ${all.length} cosas hechas y ${half} a medias, en ${F.reduce((a,f)=>a+f.gs.length,0)} subsecciones`;
+const tr=$("track");
+const cells=F.map(f=>`<a href="#fase-${f.n}" class="${f.s}" title="${ESC(f.t)}">${f.n}</a>`);
+cells.splice(unoAt,0,`<a href="#uno" class="v" title="Versión 1.0">1.0</a>`);
+tr.style.setProperty("--n",cells.length);tr.innerHTML=cells.join("");
+const cur=F.findIndex(f=>f.s==="a"),nx=F.slice(cur,cur+5);
+$("prox").innerHTML=nx.map((f,i)=>{const y=110+i*44,c=f.s==="a",t=f.t.length>24?f.t.slice(0,23)+"…":f.t;
+ return (i<nx.length-1?`<line x1="70" y1="${y}" x2="70" y2="${y+44}" stroke="#1f4fa8" stroke-width="6"/>`:"")
+ +(c?`<circle class="pulse" cx="70" cy="${y}" r="21" fill="#ff8a00" fill-opacity=".35"/>`:"")
+ +`<circle cx="70" cy="${y}" r="15" fill="${c?"#ff8a00":"#fff"}" stroke="${c?"#ff8a00":"#1f4fa8"}" stroke-width="4"/><text x="70" y="${y+5}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="15" fill="#13213d">${f.n}</text><text x="100" y="${y+6}" font-family="Barlow,sans-serif" font-weight="${c?700:600}" font-size="18" fill="#13213d">${ESC(t)}</text>`}).join("");
+let filt="todo",q="";const closed=new Set();
+const L=$("lista");
+const render=()=>{let shown=0,items=0;const ql=q.trim().toLowerCase();
+ const hl=s=>{if(!ql)return ESC(s);const i=s.toLowerCase().indexOf(ql);return i<0?ESC(s):ESC(s.slice(0,i))+"<mark>"+ESC(s.slice(i,i+ql.length))+"</mark>"+ESC(s.slice(i+ql.length))};
+ let out="";
+ for(const tp of T){let body="";
+  for(const f of F.filter(f=>f.tp===tp.id)){
+   if((filt==="h"||filt==="a"||filt==="u")&&f.s!==filt)continue;
+   const mt=(f.t+" "+f.d).toLowerCase().includes(ql);
+   const gs=f.gs.map(g=>{const gm=mt||g.n.toLowerCase().includes(ql);return{n:g.n,all:g.it,it:g.it.filter(i=>(filt!=="tu"||i.tu)&&(!ql||gm||i.x.toLowerCase().includes(ql)))}}).filter(g=>g.it.length);
+   if(!gs.length)continue;shown++;const cnt=gs.reduce((a,g)=>a+g.it.length,0);items+=cnt;
+   const ok=f.it.filter(i=>i.st==="ok").length,d=ok+f.it.filter(i=>i.st==="go").length/2;
+   const nec=(f.nec||[]).map(n=>`<a href="#fase-${n}">${n}. ${ESC(F[n-1].t)}</a>`).join(", ");
+   const open=ql||filt!=="todo"||!closed.has(f.n);
+   body+=`<details class="f ${f.s}" id="fase-${f.n}" data-n="${f.n}"${open?" open":""}><summary><span class="n">${f.n}</span><div class="fh"><h3>${hl(f.t)}</h3><span class="st">${ST[f.s]} · ${ok}/${f.it.length}</span><span class="tam">${f.tam} · ${f.gs.length} subsecciones</span><span class="fl"></span></div><p class="fd">${hl(f.d)}</p><div class="pb"><i style="width:${d/f.it.length*100}%"></i></div></summary>`
+    +`<div class="pq"><b>Por qué aquí:</b> ${ESC(f.pq)}${nec?` <b>Necesita:</b> ${nec}.`:""}</div>`
+    +`<div class="subs">${gs.map(g=>{const gk=g.all.filter(i=>i.st==="ok").length;return `<section class="sub"><h4>${hl(g.n)} <small>${f.s==="h"?gk+"/":""}${g.all.length}</small></h4><ul>${g.it.map(i=>`<li class="${i.st}">${hl(i.x)}${i.tu?'<span class="tu">idea de Ruxen</span>':""}</li>`).join("")}</ul></section>`}).join("")}</div></details>`}
+  if(tp.id==="t3"&&(filt==="todo"||filt==="u")&&!ql)out+=`<section class="uno" id="uno"><span class="tag">Versión 1.0</span><h2>El barrio entero, vivo y con afueras</h2><p>Con la parada ${unoAt} hecha, La Calle sale como 1.0: el doble de mapa, transporte, un móvil que suena, gente que te recuerda, fiestas, negocios y bandas llevadas por jugadores. Lo que venga después sale de la temporada 3 y de lo que pidáis jugando.</p></section>`;
+  if(body)out+=`<section class="temp" id="${tp.id}"><header><h2>${tp.t}</h2><p>${tp.d}</p></header><div class="ruta ${tp.id==="t1"?"h":""}">${body}</div></section>`;
+ }
+ L.innerHTML=out;$("vacio").style.display=shown?"none":"block";
+ $("cuenta").textContent=`${shown} fases · ${items} cosas`;
+ L.querySelectorAll("details").forEach(dt=>dt.addEventListener("toggle",()=>{const n=+dt.dataset.n;dt.open?closed.delete(n):closed.add(n);syncBtn()}));
+ syncBtn();
+};
+const syncBtn=()=>{$("plegar").textContent=closed.size>=F.length?"Desplegar todo":"Plegar todo"};
+$("plegar").addEventListener("click",()=>{if(closed.size>=F.length)closed.clear();else F.forEach(f=>closed.add(f.n));render()});
+document.querySelectorAll(".chip[data-f]").forEach(b=>b.addEventListener("click",()=>{filt=b.dataset.f;document.querySelectorAll(".chip[data-f]").forEach(c=>c.setAttribute("aria-pressed",String(c===b)));render()}));
+$("q").addEventListener("input",e=>{q=e.target.value;render()});
+render();
+const go=()=>{const h=location.hash.slice(1);if(!h)return;const m=h.match(/^fase-(\d+)$/);if(m&&closed.has(+m[1])){closed.delete(+m[1]);render()}const el=document.getElementById(h);if(el)el.scrollIntoView()};
+addEventListener("hashchange",go);go();
+}
+</script>
+</body>
+</html>
