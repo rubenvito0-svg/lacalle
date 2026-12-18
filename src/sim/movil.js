@@ -27,7 +27,7 @@
    La pantalla es un diálogo con speaker.phone = true: render/movil.js lo dibuja
    como un teléfono. Así funciona igual en local y en online sin mandar nada más.
    ===================================================================== */
-import { T, INV_CAP } from "../config.js";
+import { T } from "../config.js";
 import { dist } from "../util.js";
 import { NARRATOR, LINES } from "../data/characters.js";
 import { ITEMS, SELLERS, BUYERS } from "../data/economy.js";
@@ -40,7 +40,7 @@ import {
 import { openDialog, opt, speakerOf } from "./dialog.js";
 import { addFloat, npcById, entityById } from "./world.js";
 import { random, rand, pick } from "./random.js";
-import { hourOf, playerZone, invTotal, sellPrice } from "./player.js";
+import { hourOf, playerZone, invTotal, sellPrice, invCap } from "./player.js";
 import { dayOf } from "./clock.js";
 import { STREET, isInside, areaOfEntity, streetPos } from "./areas.js";
 import { bidOf } from "../data/interiorgen.js";
@@ -608,7 +608,7 @@ function anunciar(world, p, { item, mult }) {
 function quitarAnuncio(world, p, { id }) {
   const m = movilOf(p), a = m.anuncios.find(x => x.id === id);
   if (!a) return rastro(world, p);
-  if (invTotal(p) + ITEMS[a.item].size > INV_CAP) return openDialog(p, PHONE(p, "Rastro", "#9fd65a"), "No te cabe en la mochila. Haz sitio primero.", [opt("Atrás", "movilRastro")]);
+  if (invTotal(p) + ITEMS[a.item].size > invCap(p)) return openDialog(p, PHONE(p, "Rastro", "#9fd65a"), "No te cabe en la mochila. Haz sitio primero.", [opt("Atrás", "movilRastro")]);
   p.inv[a.item] += a.qty;
   m.anuncios = m.anuncios.filter(x => x !== a);
   rastro(world, p);
@@ -621,7 +621,7 @@ function rastroOtros(world, p, { pid, id } = {}) {
     if (!it) return rastroOtros(world, p);
     const { q, a } = it;
     if (banco(p) + p.money < a.price) return openDialog(p, PHONE(p, "Rastro", "#9fd65a"), "No te llega (ni sumando lo del banco).", [opt("Atrás", "movilRastroOtros")]);
-    if (invTotal(p) + ITEMS[a.item].size > INV_CAP) return openDialog(p, PHONE(p, "Rastro", "#9fd65a"), "No te cabe en la mochila.", [opt("Atrás", "movilRastroOtros")]);
+    if (invTotal(p) + ITEMS[a.item].size > invCap(p)) return openDialog(p, PHONE(p, "Rastro", "#9fd65a"), "No te cabe en la mochila.", [opt("Atrás", "movilRastroOtros")]);
     const fromBank = Math.min(banco(p), a.price);
     p.banco -= fromBank; p.money -= a.price - fromBank;
     p.inv[a.item] += a.qty;

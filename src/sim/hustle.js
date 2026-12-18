@@ -11,9 +11,8 @@
    ===================================================================== */
 import { ITEMS, STREET_DEMAND, WALKER_DEMAND, STREET_SALE_CD, SHOPLIFT, COLGADO_GOODS, COLGADO_RESTOCK, LOOKOUT, MANTA } from "../data/economy.js";
 import { NARRATOR } from "../data/characters.js";
-import { INV_CAP } from "../config.js";
 import { dist } from "../util.js";
-import { invTotal } from "./player.js";
+import { invTotal, invCap } from "./player.js";
 import { VIS } from "../data/map.js";
 import { ROLES } from "../data/names.js";
 import { entityById, addFloat } from "./world.js";
@@ -121,7 +120,7 @@ export const HUSTLE_OPTIONS = {
     if (!l || l.role !== "colgado" || !l.goods || !sameArea(l, p) || unit !== colgadoUnit(world, l)) return;
     const it = ITEMS[l.goods];
     if (p.money < unit) { say(p, l, "¿Sin pasta? Pues nada, tío, se lo vendo a otro."); return; }
-    if (invTotal(p) + it.size > INV_CAP) { say(p, l, "Si no te cabe, no te cabe. Vacía esa mochila."); return; }
+    if (invTotal(p) + it.size > invCap(p)) { say(p, l, "Si no te cabe, no te cabe. Vacía esa mochila."); return; }
     if (!crimeCheck(world, p, "comprar género robado")) return;
     p.money -= unit; p.inv[l.goods]++;
     addHeat(p, 0.3);

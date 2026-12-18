@@ -209,6 +209,11 @@ no hay grabaciones ni derechos de nadie. Solo lee el mundo, así que suena igual
 Mercancías (en `src/data/economy.js`): maría, hachís, pastillas, coca, tabaco de contrabando,
 móviles, joyas, perfumes y portátiles. Cada una ocupa sitio en la mochila (el tabaco, el doble), tiene su precio de
 compra y venta, da más o menos calor al venderla y sube la multa si te la requisan.
+**Mochilas** (`data/mochilas.js`, `sim/mochilas.js`): empiezas con la del cole (6 huecos). La Mari,
+en el bazar, vende la del Decathlon (8), la de montaña (10, reputación 3) y la de repartidor (12,
+reputación 8), y te descuenta algo por la vieja. El hueco de cada jugador lo da `invCap(p)` de
+`sim/player.js` (`INV_CAP` de `config.js` queda como el de la mochila del cole). Salió de una idea del buzón.
+
 Proveedores (`SELLERS`), clientes de calle y peristas (`BUYERS`) están en el mismo archivo;
 algunos contactos solo aparecen en el mapa cuando otro te habla de ellos (`TIPS`).
 

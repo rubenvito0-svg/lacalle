@@ -21,8 +21,7 @@ import { vehSpeed } from "./transporte.js";
 import { ITEMS } from "../data/economy.js";
 import { NARRATOR } from "../data/characters.js";
 import { CONSUMIBLES, BOLSA_CAP, CIGS_PER_CARTON, EFECTOS, SUSTANCIAS, ALCOHOL, PERFUME, JOYAS } from "../data/ocio.js";
-import { invTotal } from "./player.js";
-import { INV_CAP } from "../config.js";
+import { invTotal, invCap } from "./player.js";
 import { SMOKE } from "../data/charla.js";
 import { addFloat } from "./world.js";
 import { openDialog, opt } from "./dialog.js";
@@ -244,7 +243,7 @@ export const CONSUMO_OPTIONS = {
     }
     if (from === "quitarse") {
       if (!(p.bling > 0)) return;
-      if (invTotal(p) + ITEMS.joyas.size > INV_CAP) { openDialog(p, NARRATOR, "No te cabe en la mochila. Haz sitio antes de quitártela."); return; }
+      if (invTotal(p) + ITEMS.joyas.size > invCap(p)) { openDialog(p, NARRATOR, "No te cabe en la mochila. Haz sitio antes de quitártela."); return; }
       p.bling--;
       p.inv.joyas = (p.inv.joyas || 0) + 1;
       if (!p.bling) delete p.bling;

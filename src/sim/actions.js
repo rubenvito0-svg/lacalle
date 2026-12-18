@@ -49,6 +49,7 @@ import { BUS_OPTIONS } from "./bus.js";
 import { TRANS_OPTIONS, toggleVeh } from "./transporte.js";
 import { PLAZA_OPTIONS } from "./plaza.js";
 import { MOVIL_OPTIONS, openMovil, sendSms } from "./movil.js";
+import { MOCHILA_OPTIONS } from "./mochilas.js";
 
 // Formas permitidas en el aspecto del personaje (las lee el render 3D)
 export const LOOK_CHOICES = {
@@ -79,6 +80,7 @@ const OPTIONS = {
   ...TRANS_OPTIONS,    // dos ruedas, taxi, taller, gasolinera, grúa y carreras (sim/transporte.js)
   ...PLAZA_OPTIONS,    // la orxatera de la plaza (sim/plaza.js)
   ...MOVIL_OPTIONS,    // el móvil y el locutorio (sim/movil.js)
+  ...MOCHILA_OPTIONS,  // mochilas más grandes en el bazar (sim/mochilas.js)
 };
 
 export function dispatch(world, playerId, action) {

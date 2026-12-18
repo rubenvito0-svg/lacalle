@@ -5,13 +5,13 @@
    Lo que hay en un alijo no se pierde en cacheos ni multas, pero cada uso
    genera sospecha y, si sube, alguien puede encontrarlo.
    ===================================================================== */
-import { INV_CAP, CACHEO_HEAT } from "../config.js";
+import { CACHEO_HEAT } from "../config.js";
 import { VIS } from "../data/map.js";
 import { STASH_DEFS, STASH_CHECK_PERIOD, SUSPICION_DECAY } from "../data/stashes.js";
 import { NARRATOR, POLICE } from "../data/characters.js";
 import { ITEMS, CRAFT } from "../data/economy.js";
 import { addFloat, emptyInv, npcById } from "./world.js";
-import { invTotal, invSpace, invSeverity, checkGoal } from "./player.js";
+import { invTotal, invSpace, invSeverity, checkGoal, invCap } from "./player.js";
 import { areaZone } from "./areas.js";
 import { crimeCheck, witnesses } from "./police.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
@@ -189,7 +189,7 @@ export const STASH_OPTIONS = {
     if (!s || !canUse(def, s, p) || p.inv.coca < CRAFT.cut.from) return;
     const { from, to } = CRAFT.cut;
     const pairs = Math.floor(p.inv.coca / from);
-    const room = Math.floor((INV_CAP - invTotal(p)) / ITEMS.coca.size);
+    const room = Math.floor((invCap(p) - invTotal(p)) / ITEMS.coca.size);
     const n = Math.min(pairs, Math.floor(room / (to - from)));
     if (n <= 0) { addFloat(world, p, -26, "Hace falta sitio en la mochila", "#ddd"); openStashMenu(p, def, s); return; }
     p.inv.coca += n * (to - from);
@@ -202,7 +202,7 @@ export const STASH_OPTIONS = {
     const def = stashDef(stashId), s = def && getStash(world, def.id, p.id);
     if (!s || !canUse(def, s, p)) return;
     if (stashTotal(s) > 0 && !crimeCheck(world, p, "sacar mercancía de un escondite")) return;
-    const moved = moveGoods(s.inv, p.inv, INV_CAP - invTotal(p));
+    const moved = moveGoods(s.inv, p.inv, invCap(p) - invTotal(p));
     const cash = s.money;
     p.money += cash; s.money = 0;
     if (!moved && !cash) return;

@@ -11,13 +11,13 @@
    sitio en la mochila...). Pegarse va aparte: Espacio (sim/brawl.js).
    Invitados en casa: world.homes[id].guests = { idJugador: true } (sim/properties.js: talkHome).
    ===================================================================== */
-import { INV_CAP, CACHEO_HEAT } from "../config.js";
+import { CACHEO_HEAT } from "../config.js";
 import { ITEMS } from "../data/economy.js";
 import { GANGS, GANG_REP, GANG_IDS } from "../data/gangs.js";
 import { listingById, TIERS } from "../data/properties.js";
 import { dist } from "../util.js";
 import { addFloat } from "./world.js";
-import { invTotal, sellPrice } from "./player.js";
+import { invTotal, sellPrice, invCap } from "./player.js";
 import { openDialog, opt } from "./dialog.js";
 import { sameArea, enterBuilding } from "./areas.js";
 import { crimeCheck, policeSees, startCacheo } from "./police.js";
@@ -141,7 +141,7 @@ function acceptGoods(world, q, p, o) {
   const it = ITEMS[o.item];
   if (!it || (p.inv[o.item] || 0) < o.qty) { tell(world, q, `${p.name} ya no lo tiene`, "#ff6b6b"); return; }
   if (q.money < o.price) { tell(world, q, "No te llega el dinero", "#ff6b6b"); tell(world, p, `A ${q.name} no le llega`, "#ff6b6b"); return; }
-  if (invTotal(q) + o.qty * it.size > INV_CAP) { tell(world, q, "No te cabe en la mochila", "#ff6b6b"); tell(world, p, `A ${q.name} no le cabe`, "#ff6b6b"); return; }
+  if (invTotal(q) + o.qty * it.size > invCap(q)) { tell(world, q, "No te cabe en la mochila", "#ff6b6b"); tell(world, p, `A ${q.name} no le cabe`, "#ff6b6b"); return; }
   // Un trato en plena calle: si la patrulla mira, el que vende se la juega (sim/police.js)
   if (o.price > 0 && !crimeCheck(world, p, "venta de género en plena calle")) { tell(world, q, "¡La Local! Trato cancelado", "#ff6b6b"); return; }
   // La coca cortada viaja con el gramo (sim/deals.js: p.cut)
