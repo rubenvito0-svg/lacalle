@@ -13,6 +13,7 @@
                          { t: "act", a: { type: "move" | "interact" | "choose" | "closeDialog", ... } }
                          { t: "restart" }  · { t: "who" } (quién está conectado: menú de pausa)
      servidor → cliente  { t: "welcome", id, seed }  · { t: "auth" | "kicked" | "full", reason }
+                         { t: "idle", left, reason }  (aviso: llevas 9 min sin hacer nada; a los 10, "kicked")
                          { t: "snap", ... }   (ver snapshot.js)
                          { t: "full", reason }  · { t: "who", list: [{ name, shirt, gang, admin, where, me }] }
    ===================================================================== */
@@ -42,6 +43,8 @@ const PORT = Number(process.env.PORT) || 8080;
 const TICK_HZ = 20, SNAP_HZ = 15;
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || 24;
 const KEEP_OFFLINE_S = 10 * 60;      // si te desconectas, tu personaje te espera 10 minutos
+const IDLE_KICK_S = Number(process.env.IDLE_KICK_S) || 10 * 60;        // 10 minutos sin tocar nada (ni moverte, ni hablar, ni abrir menús) y fuera
+const IDLE_WARN_S = IDLE_KICK_S - 60; // un minuto antes se avisa
 const MAX_MSGS_PER_S = 60;           // protección básica contra inundar el servidor
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "public");
@@ -237,6 +240,7 @@ wss.on("connection", ws => {
     }
     if (m.t === "ping") { ws.send(JSON.stringify({ t: "pong", c: m.c })); return; }
     if (!sess) return;
+    if (m.t !== "who") { sess.lastActive = now; sess.idleWarned = false; }   // todo cuenta como estar ahí menos el ping y el "who" automático del menú de pausa (ver "Inactivos")
     if (m.t === "pos") { movePlayer(sess, m); return; }
     if (m.t === "who") { ws.send(JSON.stringify({ t: "who", list: whoList(sess) })); return; }   // menú de pausa (src/menu/pause.js)
     if (m.t === "admin" && (m.cmd === "ideas" || m.cmd === "idea")) {   // buzón de ideas (server/ideas.js)
@@ -285,7 +289,7 @@ async function hello(ws, key, newChar) {
     sess = { key, id: "u:" + key, user: acc.user, ws: null, offlineT: 0, cache: new Map() };
     sessions.set(key, sess);
   }
-  sess.ws = ws; sess.offlineT = 0; sess.cache = new Map();
+  sess.ws = ws; sess.offlineT = 0; sess.cache = new Map(); sess.lastActive = Date.now(); sess.idleWarned = false;
   let p = world.players[sess.id];
   if (p && newChar) { delete world.players[sess.id]; p = null; }
   if (p) { if (p.status === "offline") p.status = p.prevStatus || "playing"; }
@@ -325,6 +329,25 @@ setInterval(() => {
     ws.ping();
   }
 }, 10000);
+
+// Inactivos: quien lleva 10 minutos conectado sin hacer nada deja sitio en el barrio.
+// El navegador solo manda "pos" si te mueves, así que estar quieto no cuenta; el "ping"
+// automático y el "who" que pide el menú de pausa cada 2,5 s tampoco. A falta de un minuto se le avisa; a los 10, se le saca (su personaje
+// se queda guardado y puede volver a entrar cuando quiera).
+setInterval(() => {
+  const now = Date.now();
+  for (const s of sessions.values()) {
+    if (!s.ws || s.ws.readyState !== 1 || !s.lastActive) continue;
+    const idle = (now - s.lastActive) / 1000;
+    if (idle >= IDLE_KICK_S) {
+      adminCtx.kick(s, "💤 Te has quedado dormido en el banco: llevabas 10 minutos sin hacer nada y te hemos sacado del barrio para dejar sitio. Tu personaje está guardado");
+    } else if (idle >= IDLE_WARN_S && !s.idleWarned) {
+      s.idleWarned = true;
+      s.ws.send(JSON.stringify({ t: "idle", left: Math.round(IDLE_KICK_S - idle),
+        reason: "💤 ¿Sigues ahí? Llevas 9 minutos sin hacer nada. Muévete o pulsa algo, o en 1 minuto te sacamos del barrio" }));
+    }
+  }
+}, 5000);
 
 // Al publicar una versión nueva, Render apaga este servidor (SIGTERM): se avisa a
 // todos para que vean la animación de actualización y se guarda a todo el mundo

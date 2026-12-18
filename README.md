@@ -645,6 +645,10 @@ Los navegadores solo mandan acciones y dibujan lo que reciben (`src/net/client.j
   Si un render empieza a leer un campo que está en `SERVER_ONLY`, hay que quitarlo de esa lista.
 - En online el mundo no se para con los diálogos (`world.online`). Si te desconectas, tu
   personaje te espera 10 minutos (el navegador guarda una ficha en `localStorage`).
+- Inactivos: quien lleva 10 minutos conectado sin hacer nada (ni moverse, ni hablar, ni pulsar nada que
+  llegue al servidor) sale del barrio solo, para dejar sitio. A los 9 minutos le sale el aviso
+  "¿Sigues ahí?" (mensaje `idle`) y a los 10 se le echa (`kicked`) con el personaje guardado.
+  No cuentan el `ping` ni el `who` automático del menú de pausa. Para probarlo rápido: `IDLE_KICK_S=90 npm start`.
 - De momento la partida vive en memoria: si el servidor se reinicia o se duerme, el barrio empieza de cero.
 - Alojamiento: `render.yaml` define el servicio gratuito `lacalle` en Render.
 - Google y redes: el servidor añade a la portada título, descripción, Open Graph (imagen `server/public/og.png`)

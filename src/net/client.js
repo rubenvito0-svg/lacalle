@@ -173,6 +173,7 @@ export function connectOnline({ url, token, newChar = false, onStatus = () => {}
       else if (m.t === "pong") rtt = rtt * 0.8 + Math.min(1, (performance.now() - m.c) / 1000) * 0.2;
       else if (m.t === "update") { updating = true; onUpdate("start"); }
       else if (m.t === "admin" || m.t === "announce") onMessage(m);   // panel de administrador y anuncios
+      else if (m.t === "idle") onStatus("inactivo", m.reason);   // aviso: 1 minuto para que te saquen por inactivo
       else if (m.t === "full" || m.t === "kicked" || m.t === "auth") { closedByUs = true; onStatus(m.t, m.reason); }
     };
     ws.onclose = () => {
