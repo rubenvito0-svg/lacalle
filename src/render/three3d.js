@@ -29,7 +29,7 @@ import { activeCars, interactables } from "../sim/world.js";
 import { playerZone } from "../sim/player.js";
 import { getStash } from "../sim/stashes.js";
 import { createHomeSigns3D } from "./homeSigns.js";
-import { listingById } from "../data/properties.js";
+import { portalById } from "../data/properties.js";
 import { hitsMap, tileAt } from "../sim/map.js";
 import { STREET, interiorOf, areaOfEntity } from "../sim/areas.js";
 import { drawBuilding } from "./mapLayer.js";
@@ -2766,12 +2766,13 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
     }
 
     for (const pt of world.stashPoints) {
+      if (!here(pt) && !stashMarks.has(pt.id)) continue;   // cientos de escondites de viviendas: solo se crea el de donde estás
       const s = getStash(world, pt.id, p.id);
       const m = stashMarkFor(pt);
       m.visible = here(pt);
       m.material.color.set(!s ? "#6b6359" : s.suspicion >= 50 ? "#ff6b6b" : s.suspicion >= 20 ? "#ffb04d" : "#8fbf6a");
     }
-    updateHomeSigns(world, p, pt => here(pt) && nearCam(pt, 40), id => (listingById(id) || { sign: {} }).sign.side);
+    updateHomeSigns(world, p, pt => here(pt) && nearCam(pt, 40), id => (portalById(id) || { sign: {} }).sign.side);
   }
 
   /* ---------- Interfaz pública ---------- */

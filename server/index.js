@@ -29,7 +29,8 @@ import { tick } from "../src/sim/update.js";
 import { hitsArea } from "../src/sim/areas.js";
 import { PLAYER_SPEED, PH } from "../src/config.js";
 import { buildSnapshot } from "./snapshot.js";
-import { register, login, me, checkToken, getAccount, savePlayer } from "./accounts.js";
+import { register, login, me, checkToken, getAccount, savePlayer, getSys, putSys } from "./accounts.js";
+import { homesState, loadHomesState } from "../src/sim/properties.js";
 import { isAdmin, bannedFor, adminCommand } from "./admin.js";
 import { sendIdea, ideasAdmin } from "./ideas.js";
 import { startDiscordBot } from "./discord.js";
@@ -90,6 +91,19 @@ const world = createWorld(seed);
 world.online = true;                 // el barrio no se para cuando alguien abre un diálogo
 const sessions = new Map();          // cuenta → { key, id, user, ws, offlineT, cache }
 const SAVE_EVERY_S = 60;
+
+// Mercado de viviendas (sim/properties.js): dueños, alquileres y ventas sobreviven a los reinicios
+try {
+  if (loadHomesState(world, await getSys("viviendas"))) console.log("Viviendas: mercado recuperado", Object.keys(world.homes).length, "con dueño o inquilino");
+  else console.log("Viviendas: mercado nuevo (la casa de el boss, a nombre de Ruxen)");
+} catch (e) { console.error("Viviendas: no se pudo leer el mercado", e); }
+let homesKey = "";
+const saveHomes = () => {
+  const data = homesState(world), key = JSON.stringify(data);
+  if (key === homesKey) return Promise.resolve();
+  homesKey = key;
+  return putSys("viviendas", data).catch(e => { homesKey = ""; console.error("Viviendas: no se pudo guardar", e); });
+};
 
 // Campos del jugador que no se guardan (son del momento)
 const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name", "invisible", "wanted",
@@ -312,7 +326,7 @@ async function shutdown() {
   closing = true;
   const msg = JSON.stringify({ t: "update" });
   for (const ws of wss.clients) if (ws.readyState === 1) ws.send(msg);
-  await Promise.race([Promise.all([...sessions.values()].map(s => save(s))), new Promise(r => setTimeout(r, 5000))]);
+  await Promise.race([Promise.all([...sessions.values()].map(s => save(s)).concat(saveHomes())), new Promise(r => setTimeout(r, 5000))]);
   process.exit(0);
 }
 process.on("SIGTERM", shutdown);
@@ -346,7 +360,7 @@ function movePlayer(sess, m) {
 
 /* ---------- Bucle ---------- */
 const DT = 1 / TICK_HZ;
-let snapAcc = 0, saveAcc = 0;
+let snapAcc = 0, saveAcc = 0, homesAcc = 0;
 // El servidor gratuito va a tirones: se mide el tiempo real y se dan los pasos que tocan
 let lastTick = performance.now(), tickAcc = 0;
 setInterval(() => {
@@ -378,6 +392,9 @@ setInterval(() => {
     saveAcc = 0;
     for (const s of sessions.values()) if (s.ws) save(s);
   }
+  // El mercado de viviendas, más a menudo (una compra entre jugadores no se puede perder)
+  homesAcc += DT;
+  if (homesAcc >= 10) { homesAcc = 0; saveHomes(); }
 }, 1000 / TICK_HZ / 2);   // se mira el doble de a menudo para no perder pasos
 
 server.listen(PORT, () => console.log(`La Calle online en http://localhost:${PORT}/ (semilla ${seed})`));

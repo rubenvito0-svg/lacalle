@@ -1,15 +1,18 @@
 /* =====================================================================
-   PROPIEDADES — casas que se pueden comprar (solo datos).
-   Seis categorías, del pisucho al gran apartamento. Las casas en venta se
-   eligen SIEMPRE IGUAL entre los portales (fincas) del mapa, así que el
-   servidor y todos los clientes tienen la misma lista sin guardarla.
+   PROPIEDADES — viviendas que se compran, se alquilan y se venden (solo datos).
+   Cada finca (portal) del mapa tiene VARIAS viviendas: un bajo, unos pisos y,
+   si el edificio da para ello, un ático. Se eligen SIEMPRE IGUAL a partir del
+   mapa, así que el servidor y todos los clientes tienen la misma lista sin
+   guardarla. En el centro está la súper vivienda: "La casa de el boss".
 
-   Cada casa tiene:
-     - un cartel en la acera, junto al portal ("SE VENDE" / "Tu casa")
+   Cada vivienda tiene:
+     - un buzón/cartel en la acera del portal (uno por portal, con la lista
+       de sus viviendas y de quién es cada una)
      - un interior propio: zona "b<HOME_BID_BASE + n>" (ver interiorgen.js)
-     - un escondite propio (access "owner"), más grande y seguro según la categoría
+     - un escondite propio (access "owner"): lo usa quien VIVE en ella
      - una cama para descansar (quita el calor y guarda la partida)
-   Quién es dueño de qué vive en world.homes (ver sim/properties.js).
+   Quién es dueño de qué, quién vive de alquiler y qué está en venta vive en
+   world.homes (ver sim/properties.js).
    ===================================================================== */
 import { T } from "../config.js";
 import { hash } from "../util.js";
@@ -33,6 +36,12 @@ export const WAKE_HOUR = 8;            // dormir en local: te despiertas a esta 
    safe:  caja fuerte (en un registro no se llevan el dinero)
    repGain: reputación al comprarla · heat: calor por pagar tanto en billetes */
 export const TIERS = {
+  habitacion: {
+    name: "Habitación", price: 350, rep: 0, size: [5, 5], floor: "terrazo", wall: "#d8ccb4", light: "#ffd9a0",
+    cap: 6, risk: 0.55, grow: false, growMult: 1, safe: false, repGain: 1, heat: 0,
+    stashName: "Bajo la cama", riskLabel: "medio",
+    blurb: "Una habitación en piso compartido. El baño es de todos y el yogur de la nevera, de nadie.",
+  },
   pisucho: {
     name: "Pisucho", price: 600, rep: 0, size: [6, 6], floor: "cemento", wall: "#b8ad96", light: "#ffd9a0",
     cap: 10, risk: 0.5, grow: false, growMult: 1, safe: false, repGain: 1, heat: 0,
@@ -45,17 +54,35 @@ export const TIERS = {
     stashName: "Doble fondo del armario", riskLabel: "medio",
     blurb: "Estudio con cocina americana (o sea, la cocina está en el salón).",
   },
+  bajopatio: {
+    name: "Bajo con patio", price: 2600, rep: 3, size: [10, 9], floor: "hidraulic", wall: "#e4d6b8", light: "#ffe6b8",
+    cap: 20, risk: 0.35, grow: true, growMult: 2, safe: false, repGain: 2, heat: 0,
+    stashName: "Arqueta del patio", riskLabel: "bajo",
+    blurb: "Bajo con patio interior lleno de macetas. La vecina de arriba tiende encima, pero aquí crece de todo.",
+  },
   piso: {
     name: "Piso", price: 4000, rep: 5, size: [10, 8], floor: "hidraulic", wall: "#e8dcc0", light: "#ffe6b8",
     cap: 24, risk: 0.3, grow: true, growMult: 1.5, safe: true, repGain: 3, heat: 5,
     stashName: "Caja fuerte", riskLabel: "bajo",
     blurb: "Piso de toda la vida, con suelo hidráulico y una caja fuerte detrás del cuadro.",
   },
+  loft: {
+    name: "Loft", price: 6500, rep: 6, size: [12, 9], floor: "cemento", wall: "#cfc8bc", light: "#fff0d8",
+    cap: 28, risk: 0.3, grow: true, growMult: 1.8, safe: true, repGain: 3, heat: 10,
+    stashName: "Falso techo", riskLabel: "bajo",
+    blurb: "Antigua nave convertida en loft: ladrillo visto, tuberías a la vista y un alquiler que antes era una fábrica.",
+  },
   reformado: {
     name: "Piso reformado", price: 9000, rep: 8, size: [11, 9], floor: "madera", wall: "#eeeae2", light: "#fff2dc",
     cap: 32, risk: 0.25, grow: true, growMult: 2, safe: true, repGain: 4, heat: 15,
     stashName: "Caja fuerte empotrada", riskLabel: "bajo",
     blurb: "Reformado, con parqué y cocina de isla. El de la inmobiliaria dice que es \"muy luminoso\".",
+  },
+  duplex: {
+    name: "Dúplex", price: 14000, rep: 10, size: [14, 10], floor: "madera", wall: "#f0ebe0", light: "#fff2dc",
+    cap: 38, risk: 0.2, grow: true, growMult: 2.2, safe: true, repGain: 5, heat: 20,
+    stashName: "Hueco de la escalera", riskLabel: "muy bajo",
+    blurb: "Dos plantas con escalera de caracol. Arriba duermes, abajo montas fiestas que oye media calle.",
   },
   atico: {
     name: "Ático", price: 20000, rep: 12, size: [13, 10], floor: "marmol", wall: "#f2efe8", light: "#fff4e0",
@@ -69,23 +96,34 @@ export const TIERS = {
     stashName: "Cámara acorazada", riskLabel: "muy bajo",
     blurb: "Dúplex de lujo con jacuzzi y mesa de billar. Aquí ya no eres del barrio: el barrio es tuyo.",
   },
+  superatico: {
+    name: "Súper ático", price: 1000000, rep: 0, size: [19, 13], floor: "marmol", wall: "#1c1a17", light: "#ffd77a",
+    cap: 120, risk: 0.05, grow: true, growMult: 4, safe: true, repGain: 25, heat: 60,
+    stashName: "Cámara del boss", riskLabel: "nulo",
+    blurb: "La casa de el boss. Súper ático en pleno centro con jacuzzi, billar, barra propia y vistas a todo el barrio. Aquí no se llama al timbre: se pide audiencia.",
+  },
 };
-export const TIER_ORDER = ["pisucho", "estudio", "piso", "reformado", "atico", "granapartamento"];
+export const TIER_ORDER = ["habitacion", "pisucho", "estudio", "bajopatio", "piso", "loft", "reformado", "duplex", "atico", "granapartamento", "superatico"];
+
+// La súper vivienda del centro: siempre la misma, con dueño de serie
+export const BOSS_ID = "casa-boss";
+export const BOSS_NAME = "La casa de el boss";
+export const BOSS_OWNER = { key: "ruxen", name: "Ruxen" };      // online: la cuenta "Ruxen" (id "u:ruxen")
+export const BOSS_PRICE = 1000000;
 
 // Precio según el barrio
 const DISTRICT_MULT = { sequia: 0.85, teatre: 0.9, vicent: 1.0, vella: 1.1, eixample: 1.25, port: 0.8 };
+// Nivel del barrio: 0 humilde, 1 normal, 2 pijo
+const DISTRICT_CLASS = { sequia: 0, teatre: 0, port: 0, vicent: 1, vella: 2, eixample: 2 };
 
-// Cuántas casas de cada categoría y en qué barrios se buscan (por orden de preferencia)
-const PLAN = [
-  ["pisucho", 4, ["sequia", "teatre"]],
-  ["estudio", 4, ["sequia", "teatre", "vicent"]],
-  ["piso", 3, ["vicent", "vella", "teatre"]],
-  ["reformado", 3, ["vella", "eixample"]],
-  ["atico", 2, ["eixample", "vella"]],
-  ["granapartamento", 2, ["eixample", "vella"]],
-];
+// Qué puede tocar en cada planta según el nivel del barrio (se elige una, siempre igual)
+const SLOT_TIERS = {
+  bajo:  [["habitacion", "pisucho", "pisucho", "bajopatio"], ["pisucho", "bajopatio", "estudio"], ["bajopatio", "estudio", "loft"]],
+  piso:  [["habitacion", "estudio", "estudio", "piso"], ["estudio", "piso", "piso", "loft", "reformado"], ["piso", "reformado", "reformado", "loft", "duplex"]],
+  atico: [["piso", "atico", "duplex"], ["atico", "duplex", "atico"], ["atico", "duplex", "granapartamento", "granapartamento"]],
+};
 
-const PLANTA = ["bajo", "1º", "2º", "3º", "4º", "5º", "6º", "7º"];
+const PLANTA = ["bajo", "1º", "2º", "3º", "4º", "5º", "6º", "7º", "8º"];
 const LETRA = ["A", "B", "C", "D"];
 
 // Sitio del cartel: en la acera, una casilla al lado de la puerta del portal
@@ -104,54 +142,85 @@ function signSpot(b) {
   return null;
 }
 
-const inCore = b => b.x >= CORE.x && b.x < CORE.x + (CORE.w || 22) && b.y >= CORE.y && b.y < CORE.y + (CORE.h || 18);
+const coreCenter = () => [CORE.x + CORE.w / 2, CORE.y + CORE.h / 2];
+const inCore = b => b.x >= CORE.x && b.x < CORE.x + CORE.w && b.y >= CORE.y && b.y < CORE.y + CORE.h;
 
-function buildListings() {
-  const used = new Set();
-  const out = [];
-  const fincas = BUILDINGS.map((b, bid) => ({ b, bid })).filter(({ b }) => b.kind === "finca" && !inCore(b));
-  const fits = (b, bid) => {
-    const sign = signSpot(b);
-    // que no queden dos casas en venta pegadas
-    return sign && !out.some(o => Math.abs(o.sign.x - sign.x) + Math.abs(o.sign.y - sign.y) < 6 * T) ? sign : null;
-  };
-  for (const [tier, count, districts] of PLAN) {
-    // Se reparten por turnos entre los barrios de la lista (uno de cada, y vuelta a empezar)
-    const pools = districts.map(dist => fincas
-      .filter(({ b }) => b.district === dist)
-      // primero los portales que no dan al norte: en 3D la cámara mira desde el sur y así el cartel se ve
-      .sort((a, c) => (a.b.door[2] === "N") - (c.b.door[2] === "N") || hash(a.bid, 3131) - hash(c.bid, 3131)));
-    let left = count, k = 0, miss = 0;
-    while (left > 0 && miss < pools.length) {
-      const pool = pools[k++ % pools.length];
-      let got = null;
-      while (pool.length && !got) {
-        const { b, bid } = pool.shift();
-        if (used.has(bid)) continue;
-        const sign = fits(b, bid);
-        if (sign) got = { b, bid, sign };
-      }
-      if (!got) { miss++; continue; }
-      miss = 0;
-      const { b, bid, sign } = got;
-      used.add(bid);
-      const n = out.length;
-      const t = TIERS[tier];
-      const price = Math.round(t.price * (DISTRICT_MULT[b.district] || 1) * (0.92 + hash(bid, 77) * 0.16) / 50) * 50;
-      const floor = tier === "atico" || tier === "granapartamento" ? "ático"
-        : tier === "pisucho" ? "bajo" : PLANTA[1 + Math.floor(hash(bid, 5) * Math.min(5, (b.floors || 4) - 1))];
-      const label = floor === "ático" || floor === "bajo" ? floor : `${floor} ${LETRA[Math.floor(hash(bid, 6) * 4)]}`;
-      out.push({ id: `casa-${n}`, n, tier, bid, district: b.district, price, label, homeBid: HOME_BID_BASE + n, sign });
-      left--;
-    }
-  }
-  return out;
+// La finca del centro más cercana al corazón del barrio: ahí está la casa de el boss
+function bossBid() {
+  const [cx, cy] = coreCenter();
+  let best = -1, bd = Infinity;
+  BUILDINGS.forEach((b, bid) => {
+    if (b.kind !== "finca" || !inCore(b) || !signSpot(b)) return;
+    const d = Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy);
+    if (d < bd) { bd = d; best = bid; }
+  });
+  return best;
 }
 
-export const LISTINGS = buildListings();
-export const listingById = id => LISTINGS.find(l => l.id === id) || null;
+function buildListings() {
+  const out = [], portals = [];
+  const add = (L) => { L.n = out.length; L.homeBid = HOME_BID_BASE + L.n; out.push(L); return L; };
+  const roundPrice = v => Math.round(v / 50) * 50;
+
+  // 1) La casa de el boss, la primera
+  const boss = bossBid();
+  if (boss >= 0) {
+    const b = BUILDINGS[boss], sign = signSpot(b);
+    b.floors = Math.max(b.floors || 5, 9);   // el edificio del boss sobresale
+    b.boss = true;
+    const portal = `portal-${boss}`;
+    portals.push({ id: portal, bid: boss, sign, homes: [BOSS_ID], boss: true });
+    add({ id: BOSS_ID, tier: "superatico", bid: boss, portal, district: b.district, price: BOSS_PRICE,
+      label: "ático", name: BOSS_NAME, boss: true, sign });
+  }
+
+  // 2) Todas las demás fincas: un portal con varias viviendas cada una
+  BUILDINGS.forEach((b, bid) => {
+    if (b.kind !== "finca" || bid === boss) return;
+    const sign = signSpot(b);
+    if (!sign) return;
+    // dos buzones casi encima el uno del otro confunden: el segundo se salta
+    if (portals.some(o => Math.abs(o.sign.x - sign.x) + Math.abs(o.sign.y - sign.y) < 1.6 * T)) return;
+    const cls = DISTRICT_CLASS[b.district] ?? 1;
+    const floors = Math.max(2, b.floors || 4);
+    let count = 2 + (floors >= 5 ? 1 : 0) + (hash(bid, 4711) < 0.35 ? 1 : 0);
+    count = Math.min(count, floors + 1);
+    // plantas: siempre un bajo; si hay 3 o más, la de arriba es el ático; el resto, pisos sin repetir
+    const levels = ["bajo"];
+    const pisos = [];
+    for (let f = 1; f < floors; f++) pisos.push(f);
+    pisos.sort((a, c) => hash(bid * 31 + a, 99) - hash(bid * 31 + c, 99));
+    const needPisos = count - 1 - (count >= 3 ? 1 : 0);
+    for (let k = 0; k < needPisos && k < pisos.length; k++) levels.push(pisos[k]);
+    if (count >= 3) levels.push("atico");
+    const portal = `portal-${bid}`;
+    const ids = [];
+    levels.forEach((lv, k) => {
+      const slot = lv === "bajo" ? "bajo" : lv === "atico" ? "atico" : "piso";
+      const choices = SLOT_TIERS[slot][cls];
+      const tier = choices[Math.floor(hash(bid * 7 + k, 2024) * choices.length)];
+      const t = TIERS[tier];
+      const price = roundPrice(t.price * (DISTRICT_MULT[b.district] || 1) * (0.92 + hash(bid * 5 + k, 77) * 0.16));
+      const label = lv === "bajo" ? "bajo" : lv === "atico" ? "ático" : `${PLANTA[lv]} ${LETRA[Math.floor(hash(bid * 3 + k, 6) * 4)]}`;
+      const L = add({ id: `viv-${bid}-${k}`, tier, bid, portal, district: b.district, price, label, sign });
+      ids.push(L.id);
+    });
+    portals.push({ id: portal, bid, sign, homes: ids, core: inCore(b) });
+  });
+  return { out, portals };
+}
+
+const BUILT = buildListings();
+export const LISTINGS = BUILT.out;
+export const PORTALS = BUILT.portals;
+const BY_ID = new Map(LISTINGS.map(L => [L.id, L]));
+const PORTAL_BY_ID = new Map(PORTALS.map(P => [P.id, P]));
+export const listingById = id => BY_ID.get(id) || null;
+export const portalById = id => PORTAL_BY_ID.get(id) || null;
 export const listingByHomeBid = bid => LISTINGS[bid - HOME_BID_BASE] || null;
 export const isHomeBid = bid => bid >= HOME_BID_BASE && bid < 200000;   // 200000: el calabozo (data/jail.js)
+// "2º B" / "ático" / "La casa de el boss"
+export const homeTitle = L => L.name || `${TIERS[L.tier].name}, ${L.label}`;
 
 // Escondite de cada casa (mismo formato que STASH_DEFS de data/stashes.js)
 export const HOME_STASH_DEFS = LISTINGS.map(l => {
@@ -164,7 +233,8 @@ export const HOME_STASH_DEFS = LISTINGS.map(l => {
     lockedText: "Esto no es tuyo. ¿Qué haces en casa ajena?",
   };
 });
-export const homeStashDef = id => HOME_STASH_DEFS.find(d => d.id === id) || null;
+const STASH_BY_ID = new Map(HOME_STASH_DEFS.map(d => [d.id, d]));
+export const homeStashDef = id => STASH_BY_ID.get(id) || null;
 
 /* ---------- Muebles nuevos (se suman a ITEM_LOOK de interiors.js) ---------- */
 export const HOME_LOOKS = {
@@ -185,6 +255,92 @@ export const HOME_LOOKS = {
    el centro de la pared sur. R.back marca el escondite; la cama se busca
    después (mueble "bed" o "mattress") para poner el punto de "Dormir". */
 export const HOME_TEMPLATES = {
+  habitacion(R, w, h) {         // 5×5: cama, armario y una silla con ropa encima
+    R.put("mattress", 1, 1, 2, 1);
+    R.put("wardrobe", 3, 1, 1, 1);
+    R.put("chair", 1.3, 2.4, 0.4, 0.4);
+    R.back(3, 2);
+  },
+  bajopatio(R, w, h) {          // 10×9: casa a un lado, patio con macetas al otro
+    R.put("bed", 1, 1, 2, 2);
+    R.put("wardrobe", 3, 1, 1, 1);
+    R.put("kitchen", 1, 4, 1, 2);
+    R.put("table", 2.5, 5);
+    R.put("chair", 3.3, 5.1, 0.4, 0.4);
+    R.put("sofa", 1, 7, 2, 1);
+    for (const [x, y] of [[6, 1], [8, 1], [6, 3], [8, 3], [8, 5]]) R.put("plant", x, y);
+    R.put("growtent", 7, 1, 1, 1); R.put("growtent", 7, 3, 1, 1);
+    R.put("rug", 6, 5, 2, 2, { solid: false });
+    R.back(8, 6);
+  },
+  loft(R, w, h) {               // 12×9: todo diáfano
+    R.put("bed", 1, 1, 3, 2);
+    R.put("lamp", 4.2, 1.2, 0.5, 0.5);
+    R.put("kitchen", 7, 1, 3, 1);
+    R.put("fridge", 10, 1, 1, 1);
+    R.put("counter", 7, 3, 3, 1);
+    for (const x of [7.3, 8.3, 9.3]) R.put("stool", x, 4.1, 0.4, 0.4);
+    R.put("desk", 1, 4, 2, 1);
+    R.put("computer", 1.6, 4.3, 0.4, 0.4);
+    R.put("rug", 1, 6, 3, 2);
+    R.put("sofa", 1, 7, 3, 1);
+    R.put("tv", 2, 0.6, 1, 0.4);
+    R.put("growtent", 10, 5, 1, 1);
+    R.put("safe", 10, 7, 1, 1);
+    R.put("plant", 8, 7); R.put("plant", 4, 4);
+    R.back(10, 6);
+  },
+  duplex(R, w, h) {             // 14×10: escalera, salón grande y dormitorio
+    R.put("bed", 1, 1, 3, 2);
+    R.put("wardrobe", 4, 1, 2, 1);
+    R.put("lamp", 1, 3.2, 0.5, 0.5);
+    R.put("stairs", 6, 1, 2, 2);
+    R.put("kitchen", 9, 1, 3, 1);
+    R.put("fridge", 12, 1, 1, 1);
+    R.put("counter", 9, 3, 3, 1);
+    for (const x of [9.3, 10.3, 11.3]) R.put("stool", x, 4.1, 0.4, 0.4);
+    R.put("bookshelf", 1, 5, 1, 2);
+    R.put("rug", 2, 6, 3, 2);
+    R.put("sofa", 2, 7, 3, 1);
+    R.put("tv", 3, 4.6, 1, 0.4);
+    R.put("growtent", 12, 5, 1, 1); R.put("growtent", 11, 5, 1, 1);
+    R.put("bath", 12, 7, 1, 1);
+    R.put("safe", 12, 8, 1, 1);
+    R.put("plant", 9, 8); R.put("plant", 5, 4);
+    R.back(11, 7);
+  },
+  superatico(R, w, h) {         // 19×13: la casa de el boss
+    // dormitorio
+    R.put("bed", 1, 1, 3, 2);
+    R.put("wardrobe", 4, 1, 3, 1);
+    R.put("lamp", 1, 3.2, 0.5, 0.5); R.put("lamp", 3.5, 3.2, 0.5, 0.5);
+    R.put("rug", 1, 4, 3, 2);
+    // zona de agua
+    R.put("jacuzzi", 14, 1, 4, 3);
+    R.put("bath", 17, 4, 1, 1);
+    R.put("plant", 13, 1); R.put("plant", 13, 3);
+    // cocina y barra
+    R.put("kitchen", 8, 1, 4, 1);
+    R.put("fridge", 12, 1, 1, 1);
+    R.put("counter", 8, 3, 4, 1);
+    for (const x of [8.3, 9.3, 10.3, 11.3]) R.put("stool", x, 4.1, 0.4, 0.4);
+    R.put("bottles", 8, 0.6, 2, 0.4);
+    // salón
+    R.put("billiard", 2, 7, 3, 2);
+    R.put("bookshelf", 1, 10, 3, 1);
+    R.put("rug", 12, 7, 4, 3);
+    R.put("sofa", 12, 10, 4, 1);
+    R.put("sofa", 16, 7, 1, 3);
+    R.put("tv", 13, 6.6, 2, 0.4);
+    R.put("slot", 6, 10, 1, 1);
+    R.put("desk", 6, 6, 2, 1);
+    R.put("computer", 6.6, 6.3, 0.4, 0.4);
+    // invernadero y caja
+    R.put("growtent", 1, 5, 1, 1); R.put("growtent", 5, 5, 1, 1); R.put("growtent", 17, 5, 1, 1);
+    R.put("safe", 17, 11, 1, 1);
+    R.put("plant", 11, 11); R.put("plant", 5, 11); R.put("plant", 17, 1);
+    R.back(16, 11);
+  },
   pisucho(R, w, h) {            // 6×6
     R.put("mattress", 1, 1, 2, 1);
     R.put("kitchen", 4, 1, 1, 1);
