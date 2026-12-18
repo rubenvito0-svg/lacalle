@@ -137,9 +137,10 @@ const save = sess => {
 
 /* ---------- Ficheros del juego ---------- */
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
-  ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".svg": "image/svg+xml" };
+  ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".svg": "image/svg+xml",
+  ".webmanifest": "application/manifest+json" };
 // Solo se sirve lo que necesita el navegador (nada de server/ ni ficheros ocultos)
-const PUBLIC = [/^\/index\.html$/, /^\/src\/.+\.js$/, /^\/lanzador\/.+\.(png|ico)$/, /^\/assets\/.+/];
+const PUBLIC = [/^\/index\.html$/, /^\/manifest\.webmanifest$/, /^\/sw\.js$/, /^\/src\/.+\.js$/, /^\/lanzador\/.+\.(png|ico)$/, /^\/assets\/.+/];
 
 const server = http.createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, "http://x").pathname);

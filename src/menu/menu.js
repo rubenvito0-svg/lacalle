@@ -18,6 +18,7 @@ import { LOOK_CHOICES } from "../sim/actions.js";
 import { adultOk, showAviso18, addAdultTag } from "./aviso18.js";
 import { addNovedades } from "./novedades.js";
 import { openIdeas } from "./ideas.js";
+import { calidad, setCalidad, CALIDADES, TACTIL } from "../ajustes.js";
 
 const GHOST = "menu-cam";          // "jugador" invisible que hace de cámara
 const SHOT_S = 9;                  // segundos por plano
@@ -122,12 +123,13 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
         <div class="lc-tag">València</div>
         <div class="lc-sub">el barri no dorm</div>
       </div>
-      <div class="lc-press">Pulsa cualquier tecla</div>
+      <div class="lc-press">${TACTIL ? "Toca la pantalla" : "Pulsa cualquier tecla"}</div>
       <nav class="lc-nav"></nav>
       <div class="lc-create"></div>
       <div class="lc-credits"><div class="lc-roll"></div></div>
     </div>
     <button class="lc-mute" type="button"></button>
+    <button class="lc-mute lc-gfx" type="button"></button>
     <div class="lc-credit">Creado por Rubén Ruiz<br>Música: colab entre Claude y Rubén</div>
     <div class="lc-help"></div>
     <div class="lc-fade"></div>`;
@@ -141,7 +143,8 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     root.classList.remove("step-press", "step-main", "step-create", "step-credits");
     root.classList.add("step-" + s);
     step = s;
-    help.textContent = s === "main" ? "↑ ↓ para elegir · Enter para aceptar · N música"
+    help.textContent = TACTIL ? (s === "create" ? "Escribe tu nombre y elige tu pinta" : s === "credits" ? "Toca para volver" : "")
+      : s === "main" ? "↑ ↓ para elegir · Enter para aceptar · N música"
       : s === "create" ? "Escribe tu nombre y elige tu pinta · Esc para volver"
       : s === "credits" ? "Esc, Enter o clic para volver" : "";
   };
@@ -150,6 +153,11 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
   const updateMute = () => { muteBtn.textContent = music.muted ? "♪ Música: no" : "♪ Música: sí"; };
   updateMute();
   muteBtn.addEventListener("click", e => { e.stopPropagation(); music.start(); music.toggleMute(); updateMute(); root.focus(); });
+  // Calidad gráfica (src/ajustes.js): alta, la de siempre; baja, sin sombras para móviles flojos
+  const gfxBtn = $(".lc-gfx");
+  const updateGfx = () => { gfxBtn.textContent = `▣ Gráficos: ${CALIDADES[calidad()].toLowerCase()}`; };
+  updateGfx();
+  gfxBtn.addEventListener("click", e => { e.stopPropagation(); setCalidad(calidad() === "alta" ? "baja" : "alta"); updateGfx(); root.focus(); });
 
   /* ---------- Menú principal ---------- */
   let buttons = [], sel = 0;

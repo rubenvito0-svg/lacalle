@@ -6,6 +6,7 @@
    Mientras está abierto se queda con el teclado (no llega al juego).
    Luego la Iaia Reme te recibe en la plaza (sim/missions.js).
    ===================================================================== */
+import { TACTIL } from "../ajustes.js";
 
 const CSS = `
 .lc-tut { position: absolute; inset: 0; z-index: 20; container-type: size; overflow: hidden;
@@ -110,14 +111,14 @@ const CSS = `
 // Cada tarjeta: etiqueta en "spray", título, texto y su dibujo animado
 const CARDS = [
   { tag: "Benvingut", title: "Muévete por el barri",
-    text: "Con <b>WASD</b> o las <b>flechas</b> te mueves. El barrio es grande: calles, plazas, el mercado, el Port...",
+    text: (TACTIL ? "Con el <b>joystick</b> (el dedo en la mitad izquierda) te mueves." : "Con <b>WASD</b> o las <b>flechas</b> te mueves.") + " El barrio es grande: calles, plazas, el mercado, el Port...",
     art: `<div class="lc-key press" style="left:43%;top:8%;animation-delay:0s">W</div>
           <div class="lc-key press" style="left:27%;top:32%;animation-delay:.6s">A</div>
           <div class="lc-key press" style="left:43%;top:32%;animation-delay:1.2s">S</div>
           <div class="lc-key press" style="left:59%;top:32%;animation-delay:1.8s">D</div>
           <div class="lc-dot lc-walk" style="left:30%;top:78%;background:#2ef2dc"></div>` },
   { tag: "¿Qué pasa, nano?", title: "Habla con la gente",
-    text: "Acércate y pulsa <b>E</b> (o haz clic). Elige respuesta con <b>1-6</b>. El <b>!</b> amarillo marca a quién buscas.",
+    text: (TACTIL ? "Acércate y toca <b>✋ USAR</b> (o tócale a él). Elige respuesta tocándola." : "Acércate y pulsa <b>E</b> (o haz clic). Elige respuesta con <b>1-6</b>.") + " El <b>!</b> amarillo marca a quién buscas.",
     art: `<div class="lc-bang" style="left:12%;top:8%">!</div>
           <div class="lc-dot" style="left:13.5%;top:30%;background:#e8b4d8"></div>
           <div class="lc-bubble lc-pop" style="left:27%;top:14%">¡Xe, nano! ¿Qué tal?</div>
@@ -139,12 +140,12 @@ const CARDS = [
           <div class="lc-door" style="right:8%;bottom:0"></div>
           <div class="lc-car" style="left:0;top:56%"><b>POLICÍA</b><div class="lc-siren" style="left:10cqw;top:-5cqh"></div></div>` },
   { tag: "¡Pam!", title: "Las peleas",
-    text: "Con <b>Espacio</b> pegas al que tengas delante. Ganar una pelea justa da reputación; pegar a quien no se defiende, te la quita.",
+    text: (TACTIL ? "Con <b>👊 PEGAR</b> pegas" : "Con <b>Espacio</b> pegas") + " al que tengas delante. Ganar una pelea justa da reputación; pegar a quien no se defiende, te la quita.",
     art: `<div class="lc-fist" style="left:10%;top:22%">👊</div>
           <div class="lc-pow" style="left:46%;top:16%">¡POW!</div>
           <div class="lc-key wide press" style="left:25%;top:68%">ESPACIO</div>` },
   { tag: "El barri no dorm", title: "Mapa, día y noche",
-    text: "<b>M</b> abre el mapa: la <b>★</b> es adonde tienes que ir. Un día dura 10 minutos y de noche todo cambia: más fiesta, menos ojos.",
+    text: (TACTIL ? "<b>🗺️ MAPA</b> abre el mapa:" : "<b>M</b> abre el mapa:") + " la <b>★</b> es adonde tienes que ir. Un día dura 10 minutos y de noche todo cambia: más fiesta, menos ojos.",
     art: `<div class="lc-sky"></div>
           <div class="lc-orbit"><div class="lc-sun"></div><div class="lc-moon"></div></div>
           <div class="lc-roofs"></div>

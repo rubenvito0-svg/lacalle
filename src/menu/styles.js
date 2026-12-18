@@ -195,6 +195,7 @@ export const MENU_CSS = `
   background: rgba(20, 12, 20, .6); border: 1px solid rgba(255, 255, 255, .15); padding: .7cqh 1cqw;
 }
 .lc-mute:hover { border-color: #2ef2dc; }
+.lc-gfx { bottom: calc(8cqh + 4.4cqh + 1.6cqw); }
 .lc-menu.step-create .lc-credit { display: none; }
 .lc-credit { position: absolute; left: 2cqw; bottom: 8cqh; z-index: 5; font-size: 1.05cqw; line-height: 1.5; opacity: .55; }
 .lc-help { position: absolute; left: 0; right: 0; bottom: 8cqh; z-index: 3; text-align: center; font-size: 1.1cqw; opacity: .55; }

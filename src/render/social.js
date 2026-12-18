@@ -52,7 +52,7 @@ export function createSocialUI(stage, { getPlayer, getWorld, send, isOnline, isB
   document.addEventListener("keydown", e => {
     if (isOpen()) {
       e.stopPropagation();                         // mientras escribes, el teclado no mueve al muñeco
-      if (e.code === "Enter" || e.code === "NumpadEnter") {
+      if (e.code === "Enter" || e.code === "NumpadEnter" || e.key === "Enter") {   // e.key: teclados de móvil
         e.preventDefault();
         const text = input.value.trim();
         if (smsTo) { if (text) send({ type: "sms", to: smsTo, text }); else send({ type: "choose", index: 0 }); }

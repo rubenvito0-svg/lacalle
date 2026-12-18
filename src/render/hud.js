@@ -14,6 +14,7 @@
    Es solo dibujo: los avisos salen de comparar el jugador entre fotogramas,
    así que valen igual en local que en online.
    ===================================================================== */
+import { TACTIL } from "../ajustes.js";
 import { INV_CAP, CACHEO_HEAT, RAMON_REP } from "../config.js";
 import { dist } from "../util.js";
 import { ITEMS } from "../data/economy.js";
@@ -534,7 +535,7 @@ export function createHUD(canvas) {
 
   /* ---------- Teclas (abajo a la derecha) ---------- */
   function drawKeys(alpha) {
-    if (alpha <= 0.01) return;
+    if (alpha <= 0.01 || TACTIL) return;   // en el móvil están los botones de la pantalla (input/tactil.js)
     const items = [["WASD", "moverse"], ["E", "usar"], ["Q", keysUnread ? `móvil (${keysUnread})` : "móvil"], ["B", "montar"], ["ESPACIO", "pegar"], ["C", "tomar"], ["M", "mapa"], ["V", "2D/3D"], ["F", "pantalla"], ["P", "pausa"]];
     ctx.globalAlpha = alpha * 0.85;
     let x = canvas.width - 16;
