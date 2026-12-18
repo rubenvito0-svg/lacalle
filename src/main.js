@@ -264,5 +264,5 @@ window.calle = { get world() { return world; }, get view() { return view.name; }
 
 // Instalable como app (manifest.webmanifest + sw.js en la raíz). Solo en https o en localhost.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-  navigator.serviceWorker.register("/sw.js").catch(err => console.warn("Service worker:", err));
+  navigator.serviceWorker.register("sw.js").catch(err => console.warn("Service worker:", err));
 }
