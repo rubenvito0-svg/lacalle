@@ -19,7 +19,7 @@ import { dist, clamp } from "../util.js";
 import { VIS } from "../data/map.js";
 import { NARRATOR, POLICE, NO_WITNESS } from "../data/characters.js";
 import { GREETS, GREET_REPLIES, INSULTS, INSULT_REPLIES, FIGHT_STARTS, PUNCH_SFX, WIN_LINES, QUIT_LINES,
-  CROWD_LINES, VICTIM_SCARED, VICTIM_ANGRY, TEMPER, BRAWL } from "../data/brawl.js";
+  CROWD_LINES, VICTIM_SCARED, VICTIM_ANGRY, GIVE_UP_LINES, BACKUP_LINES, TEMPER, BRAWL } from "../data/brawl.js";
 import { addFloat } from "./world.js";
 import { playerZone, nightNow } from "./player.js";
 import { policeSees, witnesses, NIGHT_POLICE_R, inCone } from "./police.js";
@@ -28,7 +28,7 @@ import { relOf } from "./deals.js";
 import { openDialog } from "./dialog.js";
 import { quizaRobado } from "./movil.js";
 import { PERCANCES } from "../data/movil.js";
-import { isInside, sameArea, STREET } from "./areas.js";
+import { isInside, sameArea, hitsArea, STREET } from "./areas.js";
 import { random, rand, randInt, pick } from "./random.js";
 import { gangPerk, onGangPunch } from "./gangs.js";
 
@@ -89,8 +89,8 @@ function candidates(world) {
   const R = BRAWL.nearPlayerR;
   const nearSome = e => players.some(p => Math.abs(p.x - e.x) < R && Math.abs(p.y - e.y) < R);
   const out = [];
-  for (const w of world.walkers) if (!(w.meetCd > 0) && !busy(world, w) && !(w.robbedCd > 0) && nearSome(w)) out.push(w);
-  for (const l of world.locals) if (!l.off && (l.area || STREET) === STREET && !(l.meetCd > 0) && !busy(world, l) && nearSome(l)) out.push(l);
+  for (const w of world.walkers) if (!(w.meetCd > 0) && !w.backTo && !busy(world, w) && !(w.robbedCd > 0) && nearSome(w)) out.push(w);
+  for (const l of world.locals) if (!l.off && !l.backTo && (l.area || STREET) === STREET && !(l.meetCd > 0) && !busy(world, l) && nearSome(l)) out.push(l);
   return out;
 }
 
@@ -143,18 +143,57 @@ function meet(world, a, b) {
 export function fightOf(world, ref) {
   return (world.fights || []).find(f => f.a === ref || f.b === ref) || null;
 }
+// Un jugador puede tener varias peleas a la vez (p. ej. media banda encima); un NPC, solo una
+export const fightsOf = (world, ref) => (world.fights || []).filter(f => f.a === ref || f.b === ref);
+const fightBetween = (world, r1, r2) => (world.fights || []).find(f => (f.a === r1 && f.b === r2) || (f.a === r2 && f.b === r1)) || null;
+export function endFightsOf(world, ref) {
+  if (world.fights) world.fights = world.fights.filter(f => f.a !== ref && f.b !== ref);
+}
 
-function startFight(world, a, aPlayer, b, bPlayer, delay = 0, byPlayer = false) {
+/* ---------- Moverse por la calle (perseguir y volver a su sitio) ----------
+   persona.backTo = { x, y, t }   sitio al que vuelve cuando se calma (se apunta al empezar a moverse) */
+const BODY = 5;
+function stepToward(e, tx, ty, speed, dt, stop = 0) {
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+  if (d <= stop + 0.5) return true;
+  const s = Math.min(d - stop, speed * dt);
+  const nx = e.x + dx / d * s, ny = e.y + dy / d * s, area = e.area || STREET;
+  const free = hitsArea(area, e.x, e.y, BODY);          // si ya está metido en algo (terraza, portal), que no se atasque
+  if (free || !hitsArea(area, nx, e.y, BODY)) e.x = nx;
+  if (free || !hitsArea(area, e.x, ny, BODY)) e.y = ny;
+  return false;
+}
+function markHome(e) { if (!e.backTo) e.backTo = { x: e.x, y: e.y, t: 0 }; }
+// Ya tranquilo, vuelve andando a donde estaba (si se atasca, aparece allí al rato)
+function walkHome(world, e, dt) {
+  const a = actOf(world, e);
+  if (a && a.type !== "flee") return;
+  if (e.fleeAt != null || fightOf(world, e.id)) return;
+  const B = e.backTo, base = e.speed || 45, sp = a ? base * 2.4 : base;
+  B.t = (B.t || 0) + dt;
+  const ox = e.x, oy = e.y;
+  if (stepToward(e, B.x, B.y, sp, dt) || B.t > 20 || (B.t > 3 && ox === e.x && oy === e.y)) {
+    e.x = B.x; e.y = B.y; delete e.backTo;
+  } else if (!a) {
+    const d = face(e, B); e.face = [d.fx, d.fy];
+  }
+}
+
+function startFight(world, a, aPlayer, b, bPlayer, delay = 0, byPlayer = false, gang = false) {
   if (!world.fights) world.fights = [];
   const ra = refOf(a, aPlayer), rb = refOf(b, bPlayer);
-  if (fightOf(world, ra) || fightOf(world, rb)) return null;
+  if (fightBetween(world, ra, rb)) return null;
+  // un jugador puede estar ya en otra pelea si es él quien pega o si le cae la banda encima
+  if ((fightOf(world, ra) && !(aPlayer && (byPlayer || gang))) || (fightOf(world, rb) && !(bPlayer && (byPlayer || gang)))) return null;
   const t = now(world);
   const f = { a: ra, b: rb, start: t + delay, end: t + delay + BRAWL.fightMax * (aPlayer || bPlayer ? 3 : 1), next: t + delay + 0.3, byPlayer };
+  if (gang) { f.gang = true; f.next += 0.6; }   // refuerzos: pegan algo menos seguido (si no, te funden en dos segundos)
   world.fights.push(f);
   for (const [e, o] of [[a, b], [b, a]]) {
     if (e.hp == null) e.hp = 100;
     if (!(aPlayer && e === a) && !(bPlayer && e === b)) setAct(world, e, delay ? "insult" : "fight", delay || 1.2, o);
   }
+  if (gang) return f;   // refuerzos: la gente ya se ha enterado
   // La gente de alrededor se entera
   let shouted = 0;
   for (const l of world.locals) {
@@ -205,8 +244,17 @@ function tickFight(world, f, dt) {
   const t = now(world);
   const A = fighterRef(world, f.a), B = fighterRef(world, f.b);
   const aP = isPlayerRef(f.a), bP = isPlayerRef(f.b);
-  if (!A || !B || !sameArea(A, B) || dist(A, B) > 140 || isDown(world, A) || isDown(world, B)
+  if (!A || !B || isDown(world, A) || isDown(world, B)
       || (aP && A.status !== "playing") || (bP && B.status !== "playing")) { endFight(world, f); return; }
+  // Si te escapas (te alejas mucho o te metes en un local), el que te perseguía se rinde
+  const vsPlayer = aP !== bP;
+  if (!sameArea(A, B) || dist(A, B) > (vsPlayer ? BRAWL.chaseR : 140)) {
+    if (vsPlayer && t >= f.start) {
+      const e = aP ? B : A;
+      if (!isDown(world, e)) { setSay(world, e, pick(world, GIVE_UP_LINES), "insult"); setAct(world, e, "insult", 1.5, aP ? A : B); }
+    }
+    endFight(world, f); return;
+  }
   if (t < f.start) return;
 
   // La patrulla lo ve: se acabó la fiesta
@@ -215,7 +263,7 @@ function tickFight(world, f, dt) {
     cop.hold = 2.5;
     addFloat(world, cop, -30, "¡Alto! ¡Policía!", "#4d8dff");
     for (const [e, isP, o] of [[A, aP, B], [B, bP, A]]) {
-      if (isP) { endFight(world, f); startChase(world, e, cop, "agresión en la vía pública"); continue; }   // ¡a correr! (sim/persecucion.js)
+      if (isP) { endFightsOf(world, refOf(e, true)); startChase(world, e, cop, "agresión en la vía pública"); continue; }   // ¡a correr! (sim/persecucion.js)
       setSay(world, e, "¡Vale, vale!", "help", 0.2);
       setAct(world, e, "flee", BRAWL.fleeT, null);
       e.fleeAt = null;
@@ -233,22 +281,30 @@ function tickFight(world, f, dt) {
   }
 
   // Mientras dura, se miran y se mantienen en guardia
-  for (const [e, isP, o] of [[A, aP, B], [B, bP, A]]) {
+  for (const [e, isP, o, oP] of [[A, aP, B, bP], [B, bP, A, aP]]) {
     if (isP) continue;
-    const a = actOf(world, e);
-    if (!a || a.type !== "fight") setAct(world, e, "fight", 1.2, o, a ? { hitAt: a.hitAt, hurtAt: a.hurtAt } : null);
+    let a = actOf(world, e);
+    if (!a || a.type !== "fight") { setAct(world, e, "fight", 1.2, o, a ? { hitAt: a.hitAt, hurtAt: a.hurtAt } : null); a = e.act; }
     else { const d = face(e, o); a.fx = d.fx; a.fy = d.fy; a.until = t + 1.2; }
-    // si están lejos, se acercan un poco (solo los que andan)
-    if (e.kind === "walker" && dist(e, o) > 26) { const d = face(e, o); e.x += d.fx * 40 * dt; e.y += d.fy * 40 * dt; }
+    // Si el jugador se aleja, va a por él corriendo (y luego vuelve a su sitio).
+    // Entre NPC solo se acercan un poco los que andan.
+    const d = dist(e, o);
+    a.run = false;
+    if ((oP || e.kind === "walker") && d > 26) {
+      markHome(e);
+      stepToward(e, o.x, o.y, oP ? BRAWL.chaseSpeed * (e.gang ? 1.08 : 1) : 40, dt, 22);
+      a.run = oP && d > 40;
+    }
   }
 
   if (t < f.next) return;
-  f.next = t + rand(world, BRAWL.punchGap[0], BRAWL.punchGap[1]);
+  f.next = t + rand(world, BRAWL.punchGap[0], BRAWL.punchGap[1]) * (f.gang ? BRAWL.backupSlow : 1);
   // Quién pega: el jugador pega con su tecla, así que aquí solo pegan los NPC
   const npcs = [[A, aP, B, bP], [B, bP, A, aP]].filter(x => !x[1]);
   if (!npcs.length) return;
-  const [atk, , def, defP] = pick(world, npcs);
-  if (dist(atk, def) > 34) return;                         // fallo: no llega
+  const near = npcs.filter(x => dist(x[0], x[2]) <= 34);
+  if (!near.length) return;                                // no llega: sigue persiguiendo
+  const [atk, , def, defP] = pick(world, near);
   if (random(world) < 0.22) { addFloat(world, def, -30, "¡Fallo!", "#ddd"); setAct(world, atk, "fight", 1.2, def, { hitAt: t }); return; }
   const dmg = randInt(world, BRAWL.dmg[0], BRAWL.dmg[1]);
   landHit(world, atk, def, defP, dmg);
@@ -298,13 +354,15 @@ export function playerPunch(world, p) {
   if (world.players[target.id] === target) return punchPlayer(world, p, target, t);
 
   const pref = refOf(p, true);
-  let f = fightOf(world, pref);
-  const fair = !!f && (f.a === target.id || f.b === target.id);   // ya os estabais pegando
+  const fair = !!fightBetween(world, pref, target.id);   // ya os estabais pegando
   const first = !fair;
-  if (f && !fair) endFight(world, f);   // cambias de rival
+  // (si cambias de rival, el de antes no se olvida: sigue a por ti)
 
   landHit(world, p, target, false, Math.round(randInt(world, BRAWL.playerDmg[0], BRAWL.playerDmg[1]) * gangPerk(p, "punch")));
-  if (target.gang) onGangPunch(world, p, target, target.hp <= 0);   // bandas (sim/gangs.js)
+  if (target.gang) {
+    onGangPunch(world, p, target, target.hp <= 0);   // bandas (sim/gangs.js)
+    gangBackup(world, target, p, BRAWL.backupMax);   // y sus colegas salen a defenderle
+  }
 
   // Consecuencias de empezar tú (o de pegar a alguien que no se defiende)
   const witnessN = witnesses(world, p, target);
@@ -316,15 +374,13 @@ export function playerPunch(world, p) {
   }
   const seenBy = policeSees(world, p);
   if (seenBy) {                                  // te han visto pegar: persecución (sim/persecucion.js)
-    const pf = fightOf(world, pref);
-    if (pf) endFight(world, pf);
+    endFightsOf(world, pref);
     startChase(world, p, seenBy, "agresión en la vía pública");
     return;
   }
 
   if (target.hp <= 0) {
-    const tf = fightOf(world, target.id);
-    if (tf) endFight(world, tf);
+    endFightsOf(world, target.id);
     knockDown(world, target, false, p);
     if (target.fought) {
       const gain = witnessN >= 2 ? 2 : 1;
@@ -357,9 +413,7 @@ export function playerPunch(world, p) {
 // Pegarle a otro jugador: él se defiende con su propia tecla. Al tumbarle, te quedas parte de su cartera.
 function punchPlayer(world, p, q, t) {
   const pref = refOf(p, true), qref = refOf(q, true);
-  let f = fightOf(world, pref);
-  const fair = !!f && (f.a === qref || f.b === qref);
-  if (f && !fair) { endFight(world, f); f = null; }
+  const fair = !!fightBetween(world, pref, qref);
   landHit(world, p, q, true, Math.round(randInt(world, BRAWL.playerDmg[0], BRAWL.playerDmg[1]) * gangPerk(p, "punch")));
   const witnessN = witnesses(world, p, q);
   if (!fair) {
@@ -370,14 +424,12 @@ function punchPlayer(world, p, q, t) {
   }
   const seenBy = policeSees(world, p);
   if (seenBy) {
-    const pf = fightOf(world, pref);
-    if (pf) endFight(world, pf);
+    endFightsOf(world, pref);
     startChase(world, p, seenBy, "agresión en la vía pública");
     return;
   }
   if (q.hp > 0) return;
-  const qf = fightOf(world, qref);
-  if (qf) endFight(world, qf);
+  endFightsOf(world, qref);
   knockDown(world, q, true, p);
   setSay(world, p, pick(world, WIN_LINES), "fight", 0.4);
   const before = q.money;
@@ -405,7 +457,36 @@ function playerBeaten(world, p, by) {
 export function gangAttack(world, e, p) {
   if (fightOf(world, refOf(p, true)) || isDown(world, p)) return null;
   e.fought = true;
-  return startFight(world, e, false, p, true, 0.8);
+  const f = startFight(world, e, false, p, true, 0.8);
+  if (f) gangBackup(world, e, p, BRAWL.backupMax - 1);   // nunca va solo
+  return f;
+}
+// Le pegas a uno de una banda (o él a ti): los de su banda que estén cerca le defienden.
+// Si eres de la misma banda, os separan en vez de pegarte.
+export function gangBackup(world, mate, p, max) {
+  const g = mate.gang;
+  if (!g || max <= 0 || isDown(world, p) || p.status !== "playing") return 0;
+  const pref = refOf(p, true), R = BRAWL.backupR;
+  const pool = [...world.locals, ...world.npcs].filter(l => l !== mate && l.gang === g && !l.off && (l.kind !== "npc" || l.present)
+    && sameArea(l, p) && Math.abs(l.x - p.x) < R && Math.abs(l.y - p.y) < R && dist(l, p) < R
+    && !isDown(world, l) && !fightOf(world, l.id) && !(l.hp != null && l.hp < 40));
+  pool.sort((a, b) => dist(a, p) - dist(b, p));
+  if (p.gang === g) {
+    const l = pool[0];
+    if (l && !l.say) setSay(world, l, pick(world, ["¡Eh, eh! ¡Que somos familia!", "¡Parad ya, que sois de los nuestros!", "¿Qué hacéis, pegándoos entre nosotros?"]), "help", 0.3);
+    return 0;
+  }
+  let n = 0;
+  for (const l of pool) {
+    if (n >= max || fightsOf(world, pref).length >= BRAWL.maxOnPlayer) break;
+    const delay = rand(world, 0.3, 1.1);
+    if (!startFight(world, l, false, p, true, delay, false, true)) continue;
+    l.fought = true;
+    setSay(world, l, pick(world, BACKUP_LINES), "fight", delay * 0.5);
+    n++;
+  }
+  if (n) addFloat(world, p, -46, n > 1 ? `¡Vienen ${n} más de la banda!` : "¡Viene otro de la banda!", "#ff6b6b");
+  return n;
 }
 // Alguien de la banda del jugador se mete: el rival de la pelea sale por patas
 export function scareOff(world, f, foe) {
@@ -421,6 +502,7 @@ export function tickBrawl(world, dt) {
   // Temporizadores de cada persona
   for (const list of [world.walkers, world.locals, world.npcs]) for (const e of list) {
     if (e.meetCd > 0) e.meetCd -= dt;
+    if (e.backTo) walkHome(world, e, dt);
     if (e.say && e.say.until < t) delete e.say;
     if (e.act && e.act.until < t) {
       delete e.act;
@@ -433,7 +515,7 @@ export function tickBrawl(world, dt) {
       e.hp = Math.min(100, e.hp + BRAWL.hpRegen * dt);
       if (e.hp >= 100) { delete e.hp; delete e.fought; }
     }
-    if (e.seat && !e.act && e.hp == null && e.fleeAt == null) sitBack(e);   // ya tranquilo: vuelve a su silla
+    if (e.seat && !e.act && !e.backTo && e.hp == null && e.fleeAt == null) sitBack(e);   // ya tranquilo: vuelve a su silla
   }
   for (const p of Object.values(world.players)) {
     if (p.say && p.say.until < t) delete p.say;

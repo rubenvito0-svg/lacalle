@@ -35,6 +35,11 @@ export const CROWD_LINES = ["¡Pelea, pelea!", "¡Separadlos!", "¡Que llamo a l
 export const VICTIM_SCARED = ["¡Socorro!", "¿Pero qué haces, loco?", "¡Ay! ¡Que alguien llame a la Policía!", "¡Déjame en paz!", "¡Mare meua!"];
 export const VICTIM_ANGRY = ["¿A mí? ¡Ahora verás!", "¡Te has equivocado de persona!", "¡Te vas a enterar!", "¿Me pegas? ¡Ven aquí!"];
 
+// El que te perseguía se rinde (te has escapado o te has metido en un local)
+export const GIVE_UP_LINES = ["¡Corre, corre, cobarde!", "¡Ya te pillaré!", "¡Eso, vete a casa con tu madre!", "¡Como te vuelva a ver...!", "¡Gallina!"];
+// Los de una banda saliendo a defender a su colega
+export const BACKUP_LINES = ["¡Eh! ¡Que es de los nuestros!", "¿A mi colega? ¡Ahora verás!", "¡A por él!", "¡Nadie toca a la banda!", "¡Te has equivocado de barrio!"];
+
 // Quién se pega si hace falta (probabilidad de devolverla) según el tipo de peatón o de gente parada.
 // Lo que no está aquí: 0.1. Con 0 no se pega nunca (huye o se queda quejándose).
 export const TEMPER = {
@@ -66,6 +71,12 @@ export const BRAWL = {
   playerReach: 40,     // alcance del puñetazo (px)
   downT: 4,            // tiempo en el suelo tras perder (s)
   fleeT: 7,            // huyendo después (s)
+  chaseSpeed: 120,     // corriendo detrás del jugador (el jugador va a 150: si corres sin pararte, te escapas)
+  chaseR: 320,         // a esta distancia se rinden y vuelven a su sitio (px)
+  backupR: 320,        // los de una banda que estén así de cerca salen a defender a su colega (px)
+  backupMax: 3,        // como mucho, cuántos se meten
+  maxOnPlayer: 4,
+  backupSlow: 2.2,     // los que vienen a ayudar pegan así de menos seguido      // peleas a la vez contra el mismo jugador
   hpRegen: 5,          // vida que se recupera por segundo cuando no hay pelea
   heatPunch: 18,       // calor por pegar a alguien (más por cada testigo)
   heatWitness: 6,
