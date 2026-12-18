@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "peleas-persecucion", fecha: "2026-12-18",
+    titulo: "👊 Peleas de verdad: te persiguen y la banda se defiende",
+    texto: "Se acabó pegar a alguien y que se quede tieso como una estatua de la Lonja. Si se la devuelve y sales corriendo, va detrás de ti; si corres sin parar (o te metes en un local) se rinde y vuelve a su sitio. Y ojo con tocar a uno de una banda: los colegas que estén cerca salen a defenderle. Si tú también eres de esa banda, os separan." },
   { id: "no-corre-solo", fecha: "2026-12-18",
     titulo: "🏃 Arreglado: el muñeco ya no corre solo",
     texto: "A veces, después de hablar con alguien, tu personaje se quedaba andando sin tocar nada, como si llegara tarde al Mercado Central. Ya no: al hablar o escribir se suelta el teclado, y el clic derecho ya no abre el menú del navegador. Para hablar con la gente, clic izquierdo o E." },

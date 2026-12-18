@@ -22,7 +22,7 @@ import { tickGigs } from "./gigs.js";
 import { tickDeals } from "./deals.js";
 import { tickHomes } from "./properties.js";
 import { openDialog } from "./dialog.js";
-import { tickBrawl, isDown } from "./brawl.js";
+import { tickBrawl, isDown, fightOf } from "./brawl.js";
 import { tickMissions } from "./missions.js";
 import { tickGangs, gangHeatMult } from "./gangs.js";
 import { tickSocial } from "./social.js";
@@ -92,6 +92,7 @@ function updatePlayer(world, cars, p, dt) {
 
 function updateWalker(world, cars, w, dt) {
   if (w.robbedCd > 0) w.robbedCd -= dt;
+  if (w.backTo) return;                              // volviendo a su sitio tras una pelea (sim/brawl.js)
   const act = w.act && w.act.until > world.time ? w.act.type : null;
   if (act && act !== "flee") return;                 // saludando, discutiendo, peleando o en el suelo
   if (w.wait > 0 && !act) { w.wait -= dt; return; }
@@ -228,7 +229,7 @@ export function tick(world, dt) {
 
   // Los que tienen local (Pepe, Amparo...) alternan entre atender dentro y salir a la puerta
   for (const n of world.npcs) {
-    if (!n.home || n.home.always) continue;
+    if (!n.home || n.home.always || n.backTo || fightOf(world, n.id)) continue;   // no desaparece en mitad de una pelea
     n.timer -= dt;
     if (n.timer > 0) continue;
     const goOut = isInside(n);

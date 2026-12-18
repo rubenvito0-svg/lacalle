@@ -2025,10 +2025,10 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
       if (act.type === "fight" && act.hitAt != null && Math.abs(now - act.hitAt) < 0.25) { kind = "punch"; tt = now - act.hitAt + 0.15; }
       if (act.type === "down" && t >= ANIM_LEN.fall) kind = "down";
       if (act.hurtAt != null && now - act.hurtAt >= 0 && now - act.hurtAt < 0.3 && act.type !== "down") { kind = "hit"; tt = now - act.hurtAt; }
-      if (act.type === "flee") {   // corre: brazos doblados y cara de susto
+      if (act.type === "flee" || (act.type === "fight" && act.run && kind !== "hit")) {   // corre: huyendo (susto) o persiguiéndote (rabia)
         arms[0].rotation.x = -sw * 1.3 - 0.3; arms[1].rotation.x = sw * 1.3 - 0.3;
         body.rotation.x += 0.15 * a.amp;
-        expr = "surprised";
+        expr = act.type === "flee" ? "surprised" : "angry";
       } else if (kind) {
         const len = ANIM_LEN[kind], once = kind === "punch" || kind === "hit" || kind === "fall";
         U.seed = a.seed;   // para que no bailen todos igual
