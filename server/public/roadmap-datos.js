@@ -175,6 +175,18 @@ window.FASES = [
   ["Dinero negro", ["Dinero negro y dinero limpio por separado","Blanquear a través de tu negocio","Pagar en billetes grandes da cante","Testaferros"]],
   ["El Estado", ["Hacienda que pregunta de dónde sale tu dinero","Inspecciones de sanidad y de trabajo","Licencias y permisos","Multas y cierre del local"]]
  ]},
+{tp:"t2", s:"u", tam:"Grande", t:"El Gran Casino", d:"Luces, moqueta y fichas: el sitio más elegante (y más turbio) de València.", nec:[10,21],
+ pq:"Va justo detrás de los negocios porque un casino es el mejor sitio para mover dinero, y necesita la noche y el blanqueo ya montados. Ya hay timbas, peleas, carreras y casas de apuestas; esto es el salto a lo grande.",
+ g:[
+  ["El edificio", ["*Un gran casino muy bien hecho, en un edificio propio junto al Port","Fachada con letrero de neón gigante, alfombra roja y aparcacoches","Vestíbulo con lámparas de araña, moqueta y fuente","Dos plantas: sala de juego abajo y salones privados arriba","Terraza con vistas al mar para fumar y hacer tratos","Abre de 20:00 a 6:00 y los findes no cierra","Código de vestimenta: en chándal no entras (o sobornas al portero)","Música propia: lounge elegante y jazz con un punto de neón"]],
+  ["Las mesas", ["Ruleta con apuestas a número, color y docena","Blackjack contra el crupier","Póker con otros jugadores online y con vecinos","Dados con la mesa gritando cada tirada","Bacarrá para los pijos del Club Quadrat","Mesas de distinto nivel: de 5 € a la mesa VIP sin límite"]],
+  ["Las máquinas", ["Tragaperras con temas valencianos: la paella, la traca, la Albufera","Bote acumulado que comparten todos los jugadores online","Animación y sonido de premio gordo que oye toda la sala","Videopóker en la barra"]],
+  ["Fichas y caja", ["Cambiar dinero por fichas en la caja","Fichas de colores según su valor, que van en la bolsa","Cobrar al salir (o perderlo todo por el camino)","Crédito del casino para los clientes fieles, y cobradores si no pagas","Límite diario de pérdidas en opciones, para jugar con cabeza"]],
+  ["Los de dentro", ["Crupieres con su carácter y su guasa","Jefe de sala que te vigila si ganas demasiado","Seguridad en la puerta y por la sala","Camareros con cócteles y canapés","Clientela: jubilados con suerte, pijos, turistas y algún jefe de banda","El dueño, un personaje turbio con despacho arriba"]],
+  ["Lo turbio", ["Blanquear dinero negro en la caja (con comisión)","Contar cartas en el blackjack, y que te echen si te pillan","Hacer trampas con fichas falsas","Préstamos de usureros en el baño","Partida ilegal de póker en el sótano, solo con invitación","Policía secreta investigando el casino"]],
+  ["Golpe al casino", ["El gran golpe en grupo: la cámara acorazada","Planear: planos, uniformes de personal, horario de la caja","Hackear las cámaras o sobornar a un vigilante","Huida por el Port en lancha o en coche","Si sale mal, toda la Local en la puerta"]],
+  ["Ser alguien en el casino", ["Tarjeta de socio con niveles: plata, oro y diamante","Salón VIP con barra libre","Trabajar en el casino: crupier, seguridad o camarero","Comprar parte del casino más adelante"]]
+ ]},
 {tp:"t2", s:"u", tam:"Grande", t:"Bandas de jugadores", d:"Que las bandas las lleve la gente.", nec:[7,14],
  pq:"Lo que más engancha online: tener a tu gente y un trozo de barrio que defender.",
  g:[
@@ -201,7 +213,7 @@ window.FASES = [
   ["Industria", ["Polígono industrial con naves","Desguace y chatarrería grande","Almacenes de transporte","Fiestas ilegales en naves"]],
   ["Vida en las afueras", ["Gasolinera de carretera","Bar de polígono con almuerzo","Mercadillo de los domingos","Campamentos y descampados","Nuevos contactos, curros y bandas"]]
  ]},
-{tp:"t2", s:"u", tam:"Mediana", t:"Puesta a punto", d:"Lo que hace falta para llamarlo 1.0.", nec:[24],
+{tp:"t2", s:"u", tam:"Mediana", t:"Puesta a punto", d:"Lo que hace falta para llamarlo 1.0.", nec:[25],
  pq:"Antes de decir 1.0, que funcione bien para todos y en cualquier sitio.",
  g:[
   ["Rendimiento", ["Más jugadores a la vez en el servidor","Varios servidores si hace falta","Ajustes gráficos para ordenadores flojos","Tiempos de carga más cortos"]],
