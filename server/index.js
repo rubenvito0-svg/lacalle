@@ -233,6 +233,9 @@ wss.on("connection", ws => {
   ws.on("pong", () => { ws.alive = true; });
 
   ws.on("message", raw => {
+    try { onMessage(raw); } catch (e) { console.error("Fallo con un mensaje", e); }
+  });
+  const onMessage = raw => {
     const now = Date.now();
     budget = Math.min(MAX_MSGS_PER_S, budget + (now - lastRefill) / 1000 * MAX_MSGS_PER_S);
     lastRefill = now;
@@ -272,7 +275,7 @@ wss.on("connection", ws => {
       if (look) p.look = look;
       save(sess);
     }
-  });
+  };
 
   ws.on("close", () => {
     if (!sess || sess.ws !== ws) return;
@@ -369,6 +372,9 @@ async function shutdown() {
   await Promise.race([Promise.all([...sessions.values()].map(s => save(s)).concat(saveHomes())), new Promise(r => setTimeout(r, 5000))]);
   process.exit(0);
 }
+// Último recurso: que un error suelto no apague el barrio. Queda en los registros de Render.
+process.on("uncaughtException", e => console.error("Error no capturado", e));
+process.on("unhandledRejection", e => console.error("Promesa rechazada sin capturar", e));
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
@@ -403,12 +409,17 @@ const DT = 1 / TICK_HZ;
 let snapAcc = 0, saveAcc = 0, homesAcc = 0;
 // El servidor gratuito va a tirones: se mide el tiempo real y se dan los pasos que tocan
 let lastTick = performance.now(), tickAcc = 0;
+let tickErrors = 0;
 setInterval(() => {
   const now = performance.now();
   tickAcc = Math.min(0.25, tickAcc + (now - lastTick) / 1000);
   lastTick = now;
   if (tickAcc < DT) return;
-  while (tickAcc >= DT) { tick(world, DT); tickAcc -= DT; }
+  // Un fallo en la simulación no debe tumbar el servidor entero (502 para todos): se apunta y se sigue
+  while (tickAcc >= DT) {
+    tickAcc -= DT;
+    try { tick(world, DT); } catch (e) { tickErrors++; if (tickErrors <= 20 || tickErrors % 1000 === 0) console.error("Fallo en tick", tickErrors, e); }
+  }
   snapAcc += DT;
   if (snapAcc >= 1 / SNAP_HZ) {
     snapAcc = 0;
