@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "mapa-arreglado", fecha: "2026-12-18",
+    titulo: "🗺️ Arreglado: el mapa ya no se queda pillado",
+    texto: "Abrías el mapa con M y el juego se quedaba congelado sin poder cerrarlo. Culpa nuestra: a la leyenda le faltaba el icono de Transporte y se liaba. Ya está: abre, cierra y vuelve a abrir el mapa las veces que quieras. Si lo tenías abierto, recarga la página." },
   { id: "viviendas", fecha: "2026-12-18",
     titulo: "🏠 ¡El mercado de viviendas! Compra, alquila y vende entre jugadores",
     texto: "Cada portal tiene ahora varias viviendas (647 en todo el barrio) de 11 tipos: de la habitación en piso compartido al loft, el dúplex o el gran apartamento. Si la compras, es tuya y de nadie más. Alquila la tuya a otros jugadores (mientras tanto vive un inquilino bot) o vive tú de alquiler. Y si la vendes, hay 24 h para que otro jugador te la compre; si no, se la queda la inmobiliaria. En los buzones pone de quién es cada piso. Y en pleno centro, LA CASA DE EL BOSS: súper ático de 1.000.000 € a nombre de Ruxen. Ve a pedir audiencia." },
