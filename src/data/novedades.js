@@ -14,6 +14,12 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "viviendas", fecha: "2026-12-18",
+    titulo: "🏠 ¡El mercado de viviendas! Compra, alquila y vende entre jugadores",
+    texto: "Cada portal tiene ahora varias viviendas (647 en todo el barrio) de 11 tipos: de la habitación en piso compartido al loft, el dúplex o el gran apartamento. Si la compras, es tuya y de nadie más. Alquila la tuya a otros jugadores (mientras tanto vive un inquilino bot) o vive tú de alquiler. Y si la vendes, hay 24 h para que otro jugador te la compre; si no, se la queda la inmobiliaria. En los buzones pone de quién es cada piso. Y en pleno centro, LA CASA DE EL BOSS: súper ático de 1.000.000 € a nombre de Ruxen. Ve a pedir audiencia." },
+  { id: "discord", fecha: "2026-12-18",
+    titulo: "El Discord del barrio, con su Pregonero",
+    texto: "Ya hay Discord con rangos (de Vecino a Jefe del Barrio) y un bot, El Pregonero: escribe /online para ver quién anda por el barrio, /novedades para lo último y /idea para mandar ideas sin entrar al juego. Enlace en el menú." },
   { id: "movil", fecha: "2026-12-17",
     titulo: "El móvil",
     texto: "Tecla Q: mensajes, llamadas, contactos, GPS, banco, cámara, noticias, Rastro de segunda mano y hasta una app para ligar. Empiezas con un ladrillo; Edu y Hassan (locutorios) venden de todo, y Hassan, bajito, un prepago para los tratos y un escáner de la Local. Ojo: si te pillan con mensajes de trato, te los leen. Y ponlo en silencio cuando te escondas." },

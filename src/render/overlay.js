@@ -22,7 +22,7 @@ import { canSellTo, sellsTo } from "../sim/trade.js";
 import { getStash, stashDef, stashContents } from "../sim/stashes.js";
 import { sameArea, interiorOf, streetPos, areaOfEntity } from "../sim/areas.js";
 import { roundRect, wrapText } from "./util.js";
-import { homeLabel, homeLabelColor } from "./homeSigns.js";
+import { homeLabel, homeLabelColor, homeLines } from "./homeSigns.js";
 import { createMapUI } from "./mapa/index.js";
 import { createHUD, DISPLAY, keycap } from "./hud.js";
 import { drawColocon } from "./colocon.js";
@@ -188,6 +188,8 @@ export function createOverlay(canvas) {
       if (pt.use !== "sign" || !sameArea(pt, p) || dist(pt, p) >= 110) continue;
       const f = view.foot(pt);
       smallLabel(f.x, f.y, homeLabel(pt, p), homeLabelColor(pt, p));
+      // muy cerca: de quién es cada vivienda del portal
+      if (dist(pt, p) < 60) homeLines(pt, p).forEach((l, i) => smallLabel(f.x, f.y + 17 * (i + 1), l.text, l.color));
     }
 
     // Bandas (sim/gangs.js): sus miembros cerca, con el color de la banda (en rojo si van a por ti),
