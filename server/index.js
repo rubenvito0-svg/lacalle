@@ -109,15 +109,24 @@ const saveHomes = () => {
   return putSys("viviendas", data).catch(e => { homesKey = ""; console.error("Viviendas: no se pudo guardar", e); });
 };
 
+// Marcas de tiempo del jugador que van con el reloj del mundo (world.time). Al reiniciar el
+// servidor (cada despliegue) el reloj vuelve a 0: si se guardaran, un "pegaste en el segundo
+// 9000" dejaba sin poder pegar (ni moverte, si era "en el suelo") hasta que el mundo llegara ahí.
+const CLOCKED = ["act", "say", "punchAt", "bumpCd", "multaCd"];
 // Campos del jugador que no se guardan (son del momento)
 const TRANSIENT = new Set(["move", "dialog", "nearId", "lastTarget", "prevStatus", "status", "id", "name", "invisible", "wanted",
-  "offer", "five", "chatAt", "waypoint", "cacheoPend", "charlaMsgs", "bus", "off"]);   // bus/off: viaje en autobús (sim/bus.js)   // ofertas, chat y charla (sim/social.js, sim/charla.js)
+  "offer", "five", "chatAt", "waypoint", "cacheoPend", "charlaMsgs", "bus", "off",   // bus/off: viaje en autobús (sim/bus.js)   // ofertas, chat y charla (sim/social.js, sim/charla.js)
+  ...CLOCKED]);
 const playerSave = p => Object.fromEntries(Object.entries(p).filter(([k]) => !TRANSIENT.has(k)));
 
 // Crea el personaje de una cuenta: el guardado si lo hay (y no pide uno nuevo) o uno nuevo
 function spawn(sess, saved) {
   const p = addPlayer(world, sess.id);
-  if (saved) { Object.assign(p, saved); migratePlayer(p, saved.mapV || 1); p.dialog = null; }   // guardados de antes de ensanchar las calles
+  if (saved) {
+    Object.assign(p, saved); migratePlayer(p, saved.mapV || 1); p.dialog = null;   // guardados de antes de ensanchar las calles
+    for (const k of CLOCKED) delete p[k];   // guardados viejos que aún traen marcas del reloj de otro servidor
+    if (p.favorAt > world.time) p.favorAt = null;
+  }
   p.name = sess.user;               // los demás te ven con tu nombre de usuario
   return p;
 }
