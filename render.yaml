@@ -9,6 +9,16 @@ services:
     buildCommand: npm install
     startCommand: node index.js
     healthCheckPath: /salud
+    # Con rootDir: server, Render solo despliega si cambia algo dentro de server/.
+    # Pero el servidor importa ../src y sirve index.html, src/ y lanzador/ desde la raíz,
+    # así que le decimos que también despliegue cuando cambien esas carpetas.
+    buildFilter:
+      paths:
+        - server/**
+        - src/**
+        - index.html
+        - lanzador/**
+        - assets/**
     envVars:
       - key: SESSION_SECRET      # firma las sesiones; Render la inventa sola
         generateValue: true
