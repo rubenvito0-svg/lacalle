@@ -7,8 +7,13 @@
 
 export function createInput(canvas, { getPlayer, send, toggleView, overlay, pickAt }) {
   const keys = {};
+  // Suelta todas las teclas. Si se pierde un "keyup" (menú del botón derecho, cambiar de
+  // pestaña, el foco en la caja de chat...), el muñeco se quedaba andando solo.
+  const release = () => { for (const k in keys) keys[k] = false; };
+  const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
 
   window.addEventListener("keydown", e => {
+    if (typing(e)) return;                         // escribiendo en el chat o en un mensaje: no es andar
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
     keys[e.code] = true;
     if (e.repeat) return;
@@ -42,9 +47,14 @@ export function createInput(canvas, { getPlayer, send, toggleView, overlay, pick
     if (e.code === "KeyC" && !overlay.mapOpen) send({ type: "consume" });   // tomarse algo (sim/consumo.js)   // tirar el género si te persiguen
   });
   window.addEventListener("keyup", e => { keys[e.code] = false; });
-  window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+  window.addEventListener("blur", release);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
+  document.addEventListener("focusin", e => { if (typing(e)) release(); });   // se abre la caja de chat
+  // El botón derecho abría el menú del navegador y se tragaba el keyup de W/A/S/D
+  canvas.addEventListener("contextmenu", e => { e.preventDefault(); release(); });
 
   canvas.addEventListener("mousedown", e => {
+    if (e.button !== 0) return;                    // solo el botón izquierdo habla o interactúa
     canvas.focus();
     const { x: sx, y: sy } = overlay.eventToCanvas(e);
     const p = getPlayer();
@@ -67,6 +77,10 @@ export function createInput(canvas, { getPlayer, send, toggleView, overlay, pick
   return {
     // Dirección que pide el jugador ahora mismo (-1, 0 o 1 en cada eje)
     moveVector() {
+      // Hablando (diálogo, menú o chat) no se anda, y lo que estuviera pulsado se suelta:
+      // al cerrar, solo cuenta lo que sigas pulsando de verdad (la repetición del teclado lo vuelve a marcar)
+      const p = getPlayer();
+      if ((p && p.dialog) || typing({ target: document.activeElement || document.body })) { release(); return { dx: 0, dy: 0 }; }
       let dx = 0, dy = 0;
       if (keys.KeyA || keys.ArrowLeft) dx -= 1;
       if (keys.KeyD || keys.ArrowRight) dx += 1;

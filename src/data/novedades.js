@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "no-corre-solo", fecha: "2026-12-18",
+    titulo: "🏃 Arreglado: el muñeco ya no corre solo",
+    texto: "A veces, después de hablar con alguien, tu personaje se quedaba andando sin tocar nada, como si llegara tarde al Mercado Central. Ya no: al hablar o escribir se suelta el teclado, y el clic derecho ya no abre el menú del navegador. Para hablar con la gente, clic izquierdo o E." },
   { id: "mapa-arreglado", fecha: "2026-12-18",
     titulo: "🗺️ Arreglado: el mapa ya no se queda pillado",
     texto: "Abrías el mapa con M y el juego se quedaba congelado sin poder cerrarlo. Culpa nuestra: a la leyenda le faltaba el icono de Transporte y se liaba. Ya está: abre, cierra y vuelve a abrir el mapa las veces que quieras. Si lo tenías abierto, recarga la página." },
