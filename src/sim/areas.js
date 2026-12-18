@@ -85,10 +85,9 @@ export function leaveBuilding(world, p) {
   let bid = bidOf(areaOfEntity(p));
   if (bid < 0) return;
   if (bid === JAIL_BID) bid = COMISARIA_BID;   // calabozo (data/jail.js): se sale por la comisaría
-  if (isHomeBid(bid)) {               // casa comprada (ver sim/properties.js): sales junto a su cartel
+  if (isHomeBid(bid)) {               // vivienda (ver sim/properties.js): sales por la puerta de su portal
     const L = listingByHomeBid(bid);
-    p.area = STREET; p.x = L.sign.x; p.y = L.sign.y + 4; p.fx = 0; p.fy = 1;
-    return;
+    bid = L.bid;
   }
   const b = BUILDINGS[bid];
   const [i, j] = doorFront(b);

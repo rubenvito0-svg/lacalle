@@ -23,7 +23,7 @@
    El escondite de cada vivienda es un alijo normal (sim/stashes.js) con acceso
    "owner": lo usa quien vive en ella (el dueño o su inquilino).
    ===================================================================== */
-import { CACHEO_HEAT } from "../config.js";
+import { CACHEO_HEAT, T, PH } from "../config.js";
 import { DAY_LENGTH } from "../data/economy.js";
 import { NARRATOR } from "../data/characters.js";
 import {
@@ -33,7 +33,7 @@ import {
 import { getInterior, areaOf, STREET } from "../data/interiorgen.js";
 import { addFloat } from "./world.js";
 import { hourOf } from "./player.js";
-import { enterBuilding, leaveBuilding } from "./areas.js";
+import { enterBuilding, leaveBuilding, hitsArea } from "./areas.js";
 import { openDialog, say, opt } from "./dialog.js";
 import { policeSees, startCacheo } from "./police.js";
 import { guestHomeOptions } from "./social.js";
@@ -634,6 +634,20 @@ function bossLocal(world) {
   if (p) { h.owner = p.id; h.ownerName = p.name; }
 }
 
+// La 0.15.0 sacaba de algunas viviendas dentro de la pared del portal: quien se quedó
+// encajado (también en partidas guardadas así) aparece en el hueco libre más cercano
+function unstick(world) {
+  for (const p of Object.values(world.players)) {
+    if ((p.area || STREET) !== STREET || p.status === "offline" || !hitsArea(STREET, p.x, p.y, PH)) continue;
+    let best = null, bd = Infinity;
+    for (let dy = -3 * T; dy <= 3 * T; dy += T / 4) for (let dx = -3 * T; dx <= 3 * T; dx += T / 4) {
+      const d = dx * dx + dy * dy;
+      if (d < bd && !hitsArea(STREET, p.x + dx, p.y + dy, PH)) { bd = d; best = [p.x + dx, p.y + dy]; }
+    }
+    if (best) { p.x = best[0]; p.y = best[1]; }
+  }
+}
+
 let slowT = 0;
 export function tickHomes(world, dt) {
   ensureHomes(world);
@@ -642,6 +656,7 @@ export function tickHomes(world, dt) {
   if (slowT > 0) return;
   slowT = 1;
   bossLocal(world);
+  unstick(world);
   tickSales(world);
   payBank(world);
   syncPlayers(world);
