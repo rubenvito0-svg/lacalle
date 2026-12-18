@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "mochilas", fecha: "2026-12-18",
+    titulo: "🎒 Mochilas más grandes en el bazar (¡idea del buzón!)",
+    texto: "Nos lo pedisteis en el buzón de ideas y aquí está: la Mari, la del bazar, vende mochilas más grandes. La del Decathlon (8 huecos), la de montaña (10) y la de repartidor (12, solo si ya te conoce el barrio). Te descuenta algo por la vieja. Y seguimos trabajando en ello: hay más mochilas en camino." },
   { id: "no-corre-solo", fecha: "2026-12-18",
     titulo: "🏃 Arreglado: el muñeco ya no corre solo",
     texto: "A veces, después de hablar con alguien, tu personaje se quedaba andando sin tocar nada, como si llegara tarde al Mercado Central. Ya no: al hablar o escribir se suelta el teclado, y el clic derecho ya no abre el menú del navegador. Para hablar con la gente, clic izquierdo o E." },
@@ -83,4 +86,7 @@ export const NOVEDADES = [
   { id: "bandas", fecha: "2026-12-14",
     titulo: "Bandas del barrio",
     texto: "Cada zona tiene dueños. Pisa con cuidado en territorio ajeno." },
+  { id: "mochila-doble-fondo", pronto: true,
+    titulo: "🎒 En camino: mochila con doble fondo",
+    texto: "Seguimos con las mochilas que pedisteis en el buzón: Hassan anda preparando una con doble fondo, para que en un cacheo no te lo encuentren todo. Paciencia, que la costura es fina." },
 ];

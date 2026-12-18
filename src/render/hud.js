@@ -18,7 +18,7 @@ import { INV_CAP, CACHEO_HEAT, RAMON_REP } from "../config.js";
 import { dist } from "../util.js";
 import { ITEMS } from "../data/economy.js";
 import { npcById } from "../sim/world.js";
-import { repTitle, invTotal, playerZone, nightNow, hourOf } from "../sim/player.js";
+import { repTitle, invTotal, invCap, playerZone, nightNow, hourOf } from "../sim/player.js";
 import { districtIdOf, hostileTo, repWith } from "../sim/gangs.js";
 import { GANGS } from "../data/gangs.js";
 import { dayOf, clockText } from "../sim/clock.js";
@@ -174,7 +174,7 @@ export function createHUD(canvas) {
       wanted: p.wanted ? p.wanted.kind : null, fichado: p.fichado > 0, jail: !!p.jail,
       orders: new Set((p.orders || []).map(o => o.id ?? `${o.npc}${o.item}`)),
       debts: new Set(Object.keys(p.debts || {})), job: p.job ? p.job.steps[p.job.step].text : null,
-      full: invTotal(p) >= INV_CAP, day: dayOf(world), night: nightNow(world), title: repTitle(p),
+      full: invTotal(p) >= invCap(p), day: dayOf(world), night: nightNow(world), title: repTitle(p),
       gang: p.gang || null, turf: p.area === "street" || !p.area ? districtIdOf(p) : null,   // bandas (sim/gangs.js)
       msg: p.movil ? p.movil.seq || 0 : 0,   // mensajes del móvil (sim/movil.js)
     };
@@ -483,22 +483,23 @@ export function createHUD(canvas) {
 
   /* ---------- Mochila (abajo a la izquierda) ---------- */
   function drawBag(p, dt, dialogUp) {
-    const cell = 44, gap = 5, pad = 12;
-    const w = pad * 2 + INV_CAP * cell + (INV_CAP - 1) * gap, h = 96;
+    const CAP = invCap(p);   // depende de la mochila que lleve (data/mochilas.js)
+    const cell = CAP > 8 ? 36 : 44, gap = CAP > 8 ? 4 : 5, pad = 12;
+    const w = pad * 2 + CAP * cell + (CAP - 1) * gap, h = 96;
     invLift += ((dialogUp ? 1 : 0) - invLift) * Math.min(1, dt * 8);
     const x = 16, y = canvas.height - h - 16 - invLift * (dlgH + 34);   // por encima de la etiqueta del nombre
-    const used = invTotal(p), full = used >= INV_CAP;
+    const used = invTotal(p), full = used >= CAP;
     panel(ctx, x, y, w, h, { k: 10, edge: full ? NEON.orange : "rgba(46,242,220,.35)", glow: full ? 6 + 6 * Math.sin(time * 5) : 4 });
     ctx.font = `12px ${DISPLAY}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
     ctx.fillStyle = NEON.ink; ctx.fillText("MOCHILA", x + pad + 4, y + 15);
     ctx.font = `12px ${DISPLAY}`; ctx.textAlign = "right"; ctx.fillStyle = full ? NEON.orange : NEON.cyan;
-    ctx.fillText(full ? `LLENA ${used}/${INV_CAP}` : `${used}/${INV_CAP}`, x + w - pad - 4, y + 15);
+    ctx.fillText(full ? `LLENA ${used}/${CAP}` : `${used}/${CAP}`, x + w - pad - 4, y + 15);
     // huecos: cada unidad ocupa lo que mida (el tabaco y los portátiles, dos)
     const units = [];
     for (const k of Object.keys(ITEMS)) for (let i = 0; i < (p.inv[k] || 0); i++) units.push(k);
     let slot = 0;
     const sy = y + 30;
-    for (let i = 0; i < INV_CAP; i++) {
+    for (let i = 0; i < CAP; i++) {
       const sx = x + pad + i * (cell + gap);
       ctx.fillStyle = "rgba(244,234,216,.06)"; ctx.beginPath(); ctx.roundRect(sx, sy, cell, cell, 6); ctx.fill();
       ctx.strokeStyle = "rgba(244,234,216,.14)"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
@@ -506,11 +507,11 @@ export function createHUD(canvas) {
     const names = {};
     for (const k of units) {
       const size = ITEMS[k].size;
-      if (slot + size > INV_CAP + 1) break;
+      if (slot + size > CAP + 1) break;
       const id = `${slot}:${k}`;
       if (slotBorn[slot] == null || slotBorn[slot].id !== id) slotBorn[slot] = { id, t: time };
       const pop = back((time - slotBorn[slot].t) / 0.35);
-      const sx = x + pad + slot * (cell + gap), cw = Math.min(size, INV_CAP - slot) * cell + (Math.min(size, INV_CAP - slot) - 1) * gap;
+      const sx = x + pad + slot * (cell + gap), cw = Math.min(size, CAP - slot) * cell + (Math.min(size, CAP - slot) - 1) * gap;
       ctx.save();
       ctx.translate(sx + cw / 2, sy + cell / 2); ctx.scale(pop, pop);
       const col = ITEMS[k].color;
@@ -524,7 +525,7 @@ export function createHUD(canvas) {
       names[k] = (names[k] || 0) + 1;
       slot += size;
     }
-    for (let i = slot; i < INV_CAP; i++) slotBorn[i] = null;
+    for (let i = slot; i < CAP; i++) slotBorn[i] = null;
     // leyenda: qué llevas
     const legend = Object.keys(names).map(k => `${ITEMS[k].name} ×${names[k]}${k === "coca" && p.cut > 0 ? ` (${p.cut} cortada)` : ""}`).join("  ·  ");
     ctx.font = `11px ${UI}`; ctx.textAlign = "left"; ctx.fillStyle = legend ? NEON.ink : NEON.dim;

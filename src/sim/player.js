@@ -1,7 +1,8 @@
 /* =====================================================================
    AYUDAS SOBRE EL ESTADO DE UN JUGADOR (solo lectura o cambios simples)
    ===================================================================== */
-import { RAMON_REP } from "../config.js";
+import { RAMON_REP, INV_CAP } from "../config.js";
+import { MOCHILAS } from "../data/mochilas.js";
 import { VIS } from "../data/map.js";
 import { ITEMS, DAY_LENGTH, START_HOUR, isNight, TIME_DEMAND } from "../data/economy.js";
 import { areaZone } from "./areas.js";
@@ -13,6 +14,8 @@ export const playerZone = p => areaZone(p.area, p.x, p.y);
 // Espacio que ocupa un inventario (mochila o escondite): cada mercancía tiene su tamaño
 export const invSpace = inv => Object.keys(ITEMS).reduce((s, k) => s + (inv[k] || 0) * ITEMS[k].size, 0);
 export const invTotal = p => invSpace(p.inv);
+// Huecos de la mochila que lleva (data/mochilas.js); sin mochila comprada, la del cole
+export const invCap = p => (MOCHILAS[p && p.mochila] || {}).cap || INV_CAP;
 export const invCount = inv => Object.keys(ITEMS).reduce((s, k) => s + (inv[k] || 0), 0);
 
 // Gravedad de lo que llevas encima (para multas)

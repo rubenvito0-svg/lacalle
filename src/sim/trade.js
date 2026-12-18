@@ -5,17 +5,17 @@
    compra móviles). Tras cada trato se vuelve a abrir su menú, para poder
    comprar o vender varias unidades seguidas.
    ===================================================================== */
-import { INV_CAP } from "../config.js";
 import { gangPerk } from "./gangs.js";
 import { VIS } from "../data/map.js";
 import { LINES } from "../data/characters.js";
 import { ITEMS, SELLERS, BUYERS, TIPS, DEALS, BULK } from "../data/economy.js";
 import { npcById, addFloat } from "./world.js";
-import { invTotal, addHeat, checkGoal, buyPrice, sellPrice, playerZone } from "./player.js";
+import { invTotal, addHeat, checkGoal, buyPrice, sellPrice, playerZone, invCap } from "./player.js";
 import { crimeCheck, caught } from "./police.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
 import { missionSafeSale } from "./missions.js";
 import { JOYAS } from "../data/ocio.js";
+import { MOCHILA_SHOP } from "../data/mochilas.js";
 import { random } from "./random.js";
 import { dealMult, riskCut, addSale, loyalty, loyaltyLabel, isAngry, canHaggle, tryHaggle,
          debtOf, canCredit, ordersFor, deliverOrder, relOf, cutSold } from "./deals.js";
@@ -145,8 +145,9 @@ export function talkTrader(world, p, n, note = "") {
   const text = [note || LINES[n.id][0], ...parts, tip].map(s => s.trim()).filter(Boolean).join(" ");
   const all = [...extra.filter(o => o.act === "deliverOrder" || o.act === "payDebt"), ...opts,
                ...extra.filter(o => o.act !== "deliverOrder" && o.act !== "payDebt")];
+  all.splice(MAX_TRADE_OPTS - (MOCHILA_SHOP.has(n.id) ? 1 : 0));
+  if (MOCHILA_SHOP.has(n.id)) all.push(opt("Mochilas más grandes…", "mochilaTienda", { npc: n.id }));   // el bazar (sim/mochilas.js)
   if (!all.length) { say(p, n, text); return; }
-  all.splice(MAX_TRADE_OPTS);
   all.push(opt("Nada"));
   openDialog(p, speakerOf(n), text, all, { npcId: n.id });
 }
@@ -158,7 +159,7 @@ export const TRADE_OPTIONS = {
     if (!s || !(item in s.sells) || p.rep < (s.rep || 0) || debtOf(p, n.id) || isAngry(p, n.id)) return;
     if (unit !== buyUnit(world, p, n, item)) { talkTrader(world, p, n, "Espera, que el precio ha cambiado. "); return; }
     if (p.money < unit) { say(p, n, "Sin pasta no hay nada. Aquí no se fía."); return; }
-    if (invTotal(p) + ITEMS[item].size > INV_CAP) { say(p, n, "No te cabe ni un chicle en esa mochila."); return; }
+    if (invTotal(p) + ITEMS[item].size > invCap(p)) { say(p, n, "No te cabe ni un chicle en esa mochila."); return; }
     if (!crimeCheck(world, p, "comprar droga")) return;
     p.money -= unit;
     addHeat(p, 0.3 + ITEMS[item].heat * 0.3);
@@ -209,7 +210,7 @@ export const TRADE_OPTIONS = {
     const n = npcById(world, npcId), b = n && BULK[n.id];
     if (!b || p.rep < b.rep || debtOf(p, n.id) || isAngry(p, n.id) || total !== bulkPrice(world, p, n)) return;
     if (p.money < total) { say(p, n, "Un lote se paga entero y por adelantado. Vuelve con la pasta."); return; }
-    if (invTotal(p) + ITEMS[b.item].size * b.qty > INV_CAP) { say(p, n, "Eso no te cabe. Vacía la mochila o vete a por un escondite."); return; }
+    if (invTotal(p) + ITEMS[b.item].size * b.qty > invCap(p)) { say(p, n, "Eso no te cabe. Vacía la mochila o vete a por un escondite."); return; }
     if (!crimeCheck(world, p, "compra de un alijo")) return;
     p.money -= total; p.inv[b.item] += b.qty;
     addHeat(p, 0.6 + ITEMS[b.item].heat * 0.6);
@@ -236,7 +237,7 @@ export const TRADE_OPTIONS = {
     if (!s || !canCredit(p, n.id) || isAngry(p, n.id)) return;
     const C = DEALS.credit;
     const item = Object.keys(s.sells)[0];
-    const room = Math.floor((INV_CAP - invTotal(p)) / ITEMS[item].size);
+    const room = Math.floor((invCap(p) - invTotal(p)) / ITEMS[item].size);
     const q = Math.min(C.maxUnits, room);
     if (q <= 0) { say(p, n, "¿Y dónde te lo meto? Vacía esa mochila primero."); return; }
     if (!crimeCheck(world, p, "trapicheo")) return;

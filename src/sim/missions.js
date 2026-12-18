@@ -12,14 +12,14 @@
    Los mensajes de los mentores van por p.notices: salen como diálogo cuando
    el jugador está libre, sin pisar la conversación que tenga abierta.
    ===================================================================== */
-import { T, INV_CAP } from "../config.js";
+import { T } from "../config.js";
 import { MISSIONS, MENTOR, MENTOR_LINES, MENTOR_DONE, MENTOR_SKIPPED } from "../data/missions.js";
 import { NARRATOR } from "../data/characters.js";
 import { ITEMS } from "../data/economy.js";
 import { npcById, addFloat } from "./world.js";
 import { openDialog, speakerOf, opt } from "./dialog.js";
 import { isInside, streetPos } from "./areas.js";
-import { hourOf, invTotal } from "./player.js";
+import { hourOf, invTotal, invCap } from "./player.js";
 import { interact } from "./interact.js";
 
 const speakerFor = (world, id) => {
@@ -124,7 +124,7 @@ export function missionInteract(world, p, n) {
       openDialog(p, speakerOf(n), S.say, [opt("¡Venga, enséñame!", "missionGo"), opt("Paso, ya me conozco el barri", "missionSkip")]);
       return true;
     }
-    if (S.gift && invTotal(p) + ITEMS[S.gift].size <= INV_CAP) {
+    if (S.gift && invTotal(p) + ITEMS[S.gift].size <= invCap(p)) {
       p.inv[S.gift] = (p.inv[S.gift] || 0) + 1;
       addFloat(world, p, -26, `+1 ${ITEMS[S.gift].name.toLowerCase()}`, ITEMS[S.gift].color);
     }

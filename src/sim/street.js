@@ -3,11 +3,10 @@
    Las funciones talkX() abren diálogos; lo que pasa al elegir una opción
    está en STREET_OPTIONS (validado en el lado de la simulación).
    ===================================================================== */
-import { INV_CAP } from "../config.js";
 import { WALKER_LINES, NARRATOR } from "../data/characters.js";
 import { ITEMS } from "../data/economy.js";
 import { npcById, entityById, addFloat } from "./world.js";
-import { invTotal, addHeat, checkGoal } from "./player.js";
+import { invTotal, addHeat, checkGoal, invCap } from "./player.js";
 import { crimeCheck, theftChance, riskLabel } from "./police.js";
 import { alertPolice } from "./persecucion.js";
 import { openDialog, say, speakerOf, opt } from "./dialog.js";
@@ -20,14 +19,14 @@ import { TIMO } from "../data/gigs.js";
 
 // Añade botín respetando el espacio; devuelve texto con lo conseguido
 export function addLoot(p, kind, qty) {
-  const q = Math.max(0, Math.min(qty, Math.floor((INV_CAP - invTotal(p)) / ITEMS[kind].size)));
+  const q = Math.max(0, Math.min(qty, Math.floor((invCap(p) - invTotal(p)) / ITEMS[kind].size)));
   p.inv[kind] += q;
   return q ? `+${q} ${ITEMS[kind].name.toLowerCase()}` : "No te cabe en la mochila";
 }
 
 // Hurto genérico: comprueba patrulla, tira el dado y aplica consecuencias
 export function attemptTheft(world, p, { base, victim = null, mod = 0, loot, failText, onDone, crime = "hurto" }) {
-  if (invTotal(p) >= INV_CAP) { addFloat(world, p, -24, "Mochila llena", "#ddd"); return; }
+  if (invTotal(p) >= invCap(p)) { addFloat(world, p, -24, "Mochila llena", "#ddd"); return; }
   if (!crimeCheck(world, p, crime)) return;
   const ch = theftChance(world, p, base, victim, mod);
   if (onDone) onDone();

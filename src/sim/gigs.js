@@ -11,7 +11,7 @@
    ===================================================================== */
 import { canRace } from "./transporte.js";
 import { CARRERA } from "../data/transporte.js";
-import { T, INV_CAP } from "../config.js";
+import { T } from "../config.js";
 import { dist } from "../util.js";
 import { ITEMS } from "../data/economy.js";
 import { GIG_TYPES, GIG_SPOTS } from "../data/gigs.js";
@@ -19,7 +19,7 @@ import { BUILDINGS } from "../data/map.js";
 import { DOORS, doorFront } from "../data/interiorgen.js";
 import { NARRATOR } from "../data/characters.js";
 import { entityById, addFloat } from "./world.js";
-import { addHeat, playerZone, nightNow, invTotal } from "./player.js";
+import { addHeat, playerZone, nightNow, invTotal, invCap } from "./player.js";
 import { crimeCheck, caught, policeSees, theftChance, riskLabel } from "./police.js";
 import { zoneAt } from "./map.js";
 import { openDialog, say, opt } from "./dialog.js";
@@ -227,7 +227,7 @@ export const GIG_OPTIONS = {
   gigScrap(world, p, { spotId }) {
     const s = spotFor(world, p, spotId, "scrap"), G = s && typeOf(s);
     if (!s || (s.cd || 0) > 0) return;
-    if (invTotal(p) + ITEMS.chatarra.size > INV_CAP) { addFloat(world, p, -24, "Mochila llena", "#ddd"); return; }
+    if (invTotal(p) + ITEMS.chatarra.size > invCap(p)) { addFloat(world, p, -24, "Mochila llena", "#ddd"); return; }
     const got = addLoot(p, "chatarra", randInt(world, G.qty[0], G.qty[1]));
     s.cd = rand(world, G.cd[0], G.cd[1]);
     addFloat(world, p, -26, got, "#b0a090");
@@ -236,7 +236,7 @@ export const GIG_OPTIONS = {
   gigCopper(world, p, { spotId }) {
     const s = spotFor(world, p, spotId, "scrap"), G = s && typeOf(s);
     if (!s || !nightNow(world) || (s.copperCd || 0) > 0) return;
-    if (invTotal(p) + ITEMS.cobre.size > INV_CAP) { addFloat(world, p, -24, "Mochila llena", "#ddd"); return; }
+    if (invTotal(p) + ITEMS.cobre.size > invCap(p)) { addFloat(world, p, -24, "Mochila llena", "#ddd"); return; }
     if (!crimeCheck(world, p)) return;
     s.copperCd = rand(world, 200, 300);
     if (random(world) < theftChance(world, p, G.copper.base, null)) {
