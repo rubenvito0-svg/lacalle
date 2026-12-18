@@ -14,9 +14,11 @@
          /rangos     qué significa cada rango del Discord
      · Al publicar una versión con una novedad nueva, la anuncia en #anuncios
        (mira los últimos mensajes del canal para no repetirla).
-     · A quien entra al Discord le da el rango "Vecino" y le saluda en #general.
+     · A quien entra al Discord le da el rango "Vecino" y le da la bienvenida
+       en #bienvenidas (o en #general si no existe).
      · Al conectarse prepara el servidor si le falta algo (no toca lo que ya
-       esté): crea los rangos, da "Jefe del Barrio" al dueño del servidor y
+       esté): crea la sección BIENVENIDA con #bienvenidas (solo lectura, con
+       un mensaje fijado de normas y enlaces), crea los rangos, da "Jefe del Barrio" al dueño del servidor y
        "Vecino" a todos, y pone el logo de La Calle como foto del servidor y
        del propio bot si aún no tienen.
 
@@ -95,6 +97,7 @@ export function startDiscordBot(ctx) {
   // Deja el servidor preparado sin pisar nada que ya exista (se puede ejecutar mil veces)
   async function setup(me) {
     const guild = await rest("GET", `/guilds/${guildId}`);
+    if (!channel("bienvenidas")) await welcomeSection(guild);
     for (const [name, , color, perms] of RANGOS) {
       if (roles.some(r => r.name === name)) continue;
       roles.push(await rest("POST", `/guilds/${guildId}/roles`, { name, color, permissions: String(perms), hoist: perms > 0n || name.includes("Colega"), mentionable: false }));
@@ -112,6 +115,53 @@ export function startDiscordBot(ctx) {
       if (!guild.icon) { await rest("PATCH", `/guilds/${guildId}`, { icon: img }); console.log("Discord: puesta la foto del servidor"); }
       if (!me.avatar) await rest("PATCH", "/users/@me", { avatar: img });
     }
+  }
+
+  // Sección BIENVENIDA arriba del todo: #bienvenidas, donde solo escribe el bot,
+  // con un mensaje fijado que explica el servidor. Discord deja de mandar sus
+  // avisos de "X se ha unido" porque ya saluda el Pregonero.
+  async function welcomeSection(guild) {
+    const SEND = 1n << 11n, THREADS = (1n << 35n) | (1n << 36n);
+    const cat = await rest("POST", `/guilds/${guildId}/channels`, { name: "👋 Bienvenida", type: 4, position: 0 });
+    const ch = await rest("POST", `/guilds/${guildId}/channels`, {
+      name: "bienvenidas", type: 0, parent_id: cat.id, position: 0,
+      topic: "Aquí saluda el Pregonero a cada vecino nuevo. Lee el mensaje fijado y pásate por #general.",
+      permission_overwrites: [{ id: guildId, type: 0, allow: "0", deny: String(SEND | THREADS) }],
+    });
+    channels.push(cat, ch);
+    // Que los demás canales queden debajo de la sección nueva
+    await safe(rest("PATCH", `/guilds/${guildId}/channels`, [{ id: cat.id, position: 0 }]));
+    const ref = n => { const c = channel(n); return c ? `<#${c.id}>` : "#" + n; };
+    const intro = await rest("POST", `/channels/${ch.id}/messages`, {
+      allowed_mentions: NO_PINGS,
+      embeds: [{
+        title: "🏙️ Bienvenido a La Calle",
+        color: COLOR, url: ctx.site,
+        description: "El Discord del juego online de un barrio de València: búscate la vida, haz recados, compra y vende y esquiva a la Policía Local con tus colegas. Gratis y en el navegador.",
+        thumbnail: { url: ctx.site + "/lanzador/la-calle.png" },
+        fields: [
+          { name: "📜 Normas del barrio", value: [
+            "1. Respeto, que aquí somos todos vecinos. Nada de insultos, racismo ni acoso.",
+            "2. Nada de spam ni de anunciar otros servidores.",
+            "3. Lo que pasa en el juego se queda en el juego: sin datos personales de nadie.",
+            "4. Si un Segurata te avisa, hazle caso. El Jefe del Barrio tiene la última palabra.",
+          ].join("\n") },
+          { name: "🧭 Dónde va cada cosa", value: [
+            `${ref("general")} para charlar y buscar gente para jugar`,
+            `${ref("anuncios")} con las novedades del juego`,
+            `${ref("fallos")} si algo se rompe`,
+            `${ref("buzón-de-ideas")} o \`/idea\` para proponer cosas`,
+          ].join("\n") },
+          { name: "🎖️ Rangos", value: RANGOS.map(([n, d]) => `**${n}** — ${d}`).join("\n") },
+          { name: "🤖 El Pregonero", value: "`/online` quién juega ahora · `/jugar` el enlace · `/novedades` lo último · `/idea` manda una idea" },
+        ],
+        footer: { text: "La Calle · el barri no dorm" },
+      }],
+      components: [playButton()],
+    });
+    await safe(rest("PUT", `/channels/${ch.id}/messages/pins/${intro.id}`));
+    await safe(rest("PATCH", `/guilds/${guildId}`, { system_channel_flags: (guild.system_channel_flags || 0) | 1 }));
+    console.log("Discord: creada la sección de bienvenidas");
   }
 
   // Anuncia en #anuncios la novedad más reciente si aún no está anunciada
@@ -174,10 +224,21 @@ export function startDiscordBot(ctx) {
     if (m.guild_id !== guildId || m.user?.bot) return;
     const vecino = role("vecino");
     if (vecino) await safe(rest("PUT", `/guilds/${guildId}/members/${m.user.id}/roles/${vecino.id}`));
-    const ch = channel("general");
-    if (ch) await safe(rest("POST", `/channels/${ch.id}/messages`, {
-      content: `¡Ey, <@${m.user.id}>! Bienvenido a La Calle 🏙️ Aquí se habla del juego, se buscan colegas para jugar y se cuentan las movidas del barrio. Pasa por #anuncios para ver lo último y usa \`/jugar\` cuando quieras entrar.`,
-      allowed_mentions: { users: [m.user.id] },
+    const ch = channel("bienvenidas") || channel("general");
+    if (!ch) return;
+    const g = await rest("GET", `/guilds/${guildId}?with_counts=true`).catch(() => null);
+    const u = m.user, av = u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : null;
+    const gen = channel("general");
+    await safe(rest("POST", `/channels/${ch.id}/messages`, {
+      content: `<@${u.id}>`,
+      allowed_mentions: { users: [u.id] },
+      embeds: [{
+        title: pick(SALUDOS).replace("{n}", u.global_name || u.username),
+        description: `Ya eres 🏠 **Vecino** del barrio. Lee el mensaje fijado de este canal, preséntate en ${gen ? `<#${gen.id}>` : "#general"} y usa \`/jugar\` cuando quieras entrar.`,
+        color: COLOR, ...(av ? { thumbnail: { url: av } } : {}),
+        footer: { text: g?.approximate_member_count ? `Vecino nº ${g.approximate_member_count} de La Calle` : "La Calle" },
+        timestamp: new Date().toISOString(),
+      }],
     }));
   }
 
@@ -239,6 +300,15 @@ export function startDiscordBot(ctx) {
   connect();
 }
 
+const SALUDOS = [
+  "¡{n} acaba de llegar al barrio! 🏙️",
+  "¡Ojo, que ha entrado {n}! Que alguien le enseñe la Plaça de la Llum",
+  "¡Bienvenido, {n}! Aquí la horchata es gratis… es broma, son 2 €",
+  "{n} ha bajado del bus en la parada del barrio 🚌",
+  "¡Ey, {n}! Deja la bici bien atada, que aquí vuelan 🚲",
+  "{n} se ha mudado al barrio. Los vecinos ya están cotilleando desde el balcón 👀",
+];
+const pick = a => a[Math.floor(Math.random() * a.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const esc = s => String(s).replace(/([*_`~|>\\])/g, "\\$1");
