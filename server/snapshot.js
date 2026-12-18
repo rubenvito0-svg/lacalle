@@ -12,7 +12,7 @@ export const COLLECTIONS = ["npcs", "walkers", "cars", "locals", "spots", "stash
 // Campos que el cliente no necesita: rutas fijas (ya las tiene por el mapa) y
 // temporizadores internos de la simulación que ningún render lee.
 // Si un render empieza a usar alguno de estos, quítalo de aquí.
-const SERVER_ONLY = new Set(["path", "street", "idx", "step", "speed", "wait", "blockedT", "saidSorry",
+const SERVER_ONLY = new Set(["listKey", "path", "street", "idx", "step", "speed", "wait", "blockedT", "saidSorry",
   "robbedCd", "saleCd", "honkCd", "stopT", "v", "hold", "timer", "restock",
   "meetCd", "fleeAt", "fought", "seat", "pathT", "offLane", "shoutT", "crew", "dead",
   "dwell", "target", "lastStop", "ride", "temp", "busBack"]);   // autobuses (sim/bus.js)

@@ -116,6 +116,11 @@ export async function me(token) {
 
 export async function getAccount(key) { return (await storeP).get(key); }
 
+// Datos del barrio que no son de nadie en concreto (p. ej. el mercado de viviendas).
+// Se guardan en el mismo almacén con claves "sys:..." (los usuarios no pueden llevar ":").
+export async function getSys(name) { return (await storeP).get("sys:" + name); }
+export async function putSys(name, data) { return (await storeP).put("sys:" + name, data); }
+
 // Guarda el personaje (dinero, mochila, reputación...) en la cuenta
 export async function savePlayer(key, player) {
   const store = await storeP, acc = await store.get(key);

@@ -174,7 +174,7 @@ function acceptHome(world, q, p, o) {
   const L = listingById(o.home), h = world.homes && world.homes[o.home];
   if (!L || !h || h.owner !== p.id || h.rented) return;
   h.guests = { ...(h.guests || {}), [q.id]: true };
-  const sign = (world.homePoints || []).find(s => s.use === "sign" && s.id === L.id);
+  const sign = (world.homePoints || []).find(s => s.use === "sign" && s.id === L.portal);   // el buzón de su portal
   if (sign) setWaypoint(q, sign, `Casa de ${p.name}`);
   tell(world, q, "Invitación aceptada: mira el mapa", ME_COLOR);
   tell(world, p, `${q.name} va para tu casa`, ME_COLOR);

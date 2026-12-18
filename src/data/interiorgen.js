@@ -106,7 +106,7 @@ function homeInterior(bid) {
   const interior = {
     id: area, bid, kind: "hogar", tier: L.tier, home: L.id, w, h, ...room,
     floor: t.floor, wall: t.wall, vis: "baja", light: t.light,
-    name: `${t.name}, ${streetName(BUILDINGS[L.bid])}`,
+    name: L.name || `${t.name}, ${streetName(BUILDINGS[L.bid])}`,
     district: L.district,
     exit: { id: `exit-${bid}`, kind: "exit", area, bid, x: (room.door[0] + 0.5) * T, y: (h - 1) * T - 2, name: "Salir a la calle" },
   };

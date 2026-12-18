@@ -45,6 +45,7 @@ import { dayOf } from "./clock.js";
 import { STREET, isInside, areaOfEntity, streetPos } from "./areas.js";
 import { bidOf } from "../data/interiorgen.js";
 import { homeOfArea, ownsHome } from "./properties.js";
+import { listingById } from "../data/properties.js";
 import { isVenueBid } from "./ocio.js";
 import { loyalty, orderFrom } from "./deals.js";
 import { missionObjective } from "./missions.js";
@@ -710,7 +711,8 @@ function ajuste(world, p, { k }) {
 function gpsApp(world, p) {
   gastar(p);
   const o = [];
-  const casa = (world.homePoints || []).find(s => s.use === "sign" && ownsHome(p, s.id));
+  const mine = (p.homes || [])[0] || p.rentHome, L = mine && listingById(mine);
+  const casa = L && (world.homePoints || []).find(s => s.use === "sign" && s.id === L.portal);
   if (casa) o.push(opt("Tu casa", "movilGpsSet", { id: casa.id, name: "Tu casa" }));
   o.push(opt("Iaia Reme", "movilGpsSet", { id: "reme" }));
   const near = Object.keys(p.known || {}).map(id => npcById(world, id)).filter(n => n && n.id !== "reme").sort((a, b) => dist(streetPos(a), p) - dist(streetPos(b), p)).slice(0, 4);
@@ -873,7 +875,7 @@ export function tickMovil(world, dt) {
 function enchufe(p) {
   if (!isInside(p)) return 0;
   const H = homeOfArea(p.area);
-  if (H && ownsHome(p, H.id)) return BATERIA.cargaCasa;
+  if (H && (ownsHome(p, H.id) || p.rentHome === H.id)) return BATERIA.cargaCasa;
   const bid = bidOf(p.area);
   if (isVenueBid(bid)) return BATERIA.cargaBar;
   return 0;
