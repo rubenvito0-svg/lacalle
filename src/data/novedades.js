@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "no-corre-solo", fecha: "2026-12-18",
+    titulo: "Arreglado: el muñeco ya no corre solo",
+    texto: "A veces, después de hablar con alguien, tu personaje se quedaba andando sin tocar nada, como si llegara tarde al Mercado Central. Ya no: al hablar o escribir se suelta el teclado, y el clic derecho ya no abre el menú del navegador. Para hablar con la gente, clic izquierdo o E." },
   { id: "movil", fecha: "2026-12-17",
     titulo: "El móvil",
     texto: "Tecla Q: mensajes, llamadas, contactos, GPS, banco, cámara, noticias, Rastro de segunda mano y hasta una app para ligar. Empiezas con un ladrillo; Edu y Hassan (locutorios) venden de todo, y Hassan, bajito, un prepago para los tratos y un escáner de la Local. Ojo: si te pillan con mensajes de trato, te los leen. Y ponlo en silencio cuando te escondas." },
