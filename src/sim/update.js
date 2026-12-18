@@ -16,13 +16,18 @@ import { rand, random, randInt, pick } from "./random.js";
 // Solo se comparan entidades cercanas (el mapa es grande): margen en píxeles
 const NEAR = 90;
 const near = (a, b, r = NEAR) => Math.abs(a.x - b.x) < r && Math.abs(a.y - b.y) < r;
+// Un coche "parado" (velocidad en px/s) y el medio cuerpo de un peatón
+const CAR_STOPPED = 8, WALKER_HALF = 6;
+// Paciencia: si un coche lleva este rato parado por un peatón o en un cruce, pasa con cuidado
+// durante PUSH_T segundos (nunca se salta al coche de delante de su carril)
+const PATIENCE = 6, PUSH_T = 2;
 import { tickStashes } from "./stashes.js";
 import { tickHustle } from "./hustle.js";
 import { tickGigs } from "./gigs.js";
 import { tickDeals } from "./deals.js";
 import { tickHomes } from "./properties.js";
 import { openDialog } from "./dialog.js";
-import { tickBrawl, isDown } from "./brawl.js";
+import { tickBrawl, isDown, fightOf } from "./brawl.js";
 import { tickMissions } from "./missions.js";
 import { tickGangs, gangHeatMult } from "./gangs.js";
 import { tickSocial } from "./social.js";
@@ -92,6 +97,7 @@ function updatePlayer(world, cars, p, dt) {
 
 function updateWalker(world, cars, w, dt) {
   if (w.robbedCd > 0) w.robbedCd -= dt;
+  if (w.backTo) return;                              // volviendo a su sitio tras una pelea (sim/brawl.js)
   const act = w.act && w.act.until > world.time ? w.act.type : null;
   if (act && act !== "flee") return;                 // saludando, discutiendo, peleando o en el suelo
   if (w.wait > 0 && !act) { w.wait -= dt; return; }
@@ -118,11 +124,18 @@ function updateWalker(world, cars, w, dt) {
     if (w.blockedT > 1.5 && !w.saidSorry) { addFloat(world, w, -20, "Con permiso...", "#eee"); w.saidSorry = true; }
     return;
   }
-  for (const c of cars) if (near(c, w) && overlap(ahead, carRect(c))) return;
-  w.blockedT = 0; w.saidSorry = false;
-
   const speed = act === "flee" ? w.speed * 2.4 : w.robbedCd > 50 ? w.speed * 2 : w.speed; // tras un intento de robo, se aleja rápido
   const step = Math.min(d, speed * dt);
+  // Se espera a los coches que vienen; si el coche está parado (esperándole a él), cruza,
+  // salvo que el paso le meta dentro del coche. Si no, peatón y coche se esperan para siempre
+  // y detrás se queda atascada toda la calle (patrullas incluidas).
+  const body = box(w.x + vx * step, w.y + vy * step, WALKER_HALF);
+  for (const c of cars) {
+    if (!near(c, w) || !overlap(ahead, carRect(c))) continue;
+    if (c.v > CAR_STOPPED || overlap(body, carRect(c))) return;
+  }
+  w.blockedT = 0; w.saidSorry = false;
+
   w.x += vx * step; w.y += vy * step;
 }
 
@@ -154,19 +167,21 @@ function updateCar(world, cars, c, dt) {
 
   if (anyPlayerIn(world, ahead)) reason = "player";
   if (!reason && isInaki(c) && inakiStops(world, c, dt)) reason = "greet";   // Iñaki se para a tu lado
-  if (!reason) for (const w of world.walkers) if (near(w, c) && overlap(ahead, box(w.x, w.y, 8))) { reason = "ped"; break; }
+  const pushing = c.pushT > 0;   // se le ha acabado la paciencia: no espera a peatones ni en el cruce
+  if (pushing) c.pushT -= dt;
+  if (!reason && !pushing) for (const w of world.walkers) if (near(w, c) && overlap(ahead, box(w.x, w.y, 8))) { reason = "ped"; break; }
   if (!reason) for (const o of cars) {
     if (o !== c && o.lane === c.lane && near(o, c) && overlap(ahead, carRect(o))) { reason = "car"; break; }
   }
   // Cruces: no entrar si hay un coche del otro eje dentro (los verticales además ceden el paso)
-  if (!reason) {
+  if (!reason && !pushing) {
     const mine = carRect(c);
     for (const X of LANES[c.lane].inters) {
       if (overlap(mine, X) || !overlap(ahead, X)) continue;
       for (const o of cars) {
         if (o.axis === c.axis || !near(o, c, 160)) continue;
-        if (overlap(carRect(o), X)) { reason = "car"; break; }
-        if (c.axis === "v" && o.v > 5 && overlap(lookRect(o), X)) { reason = "car"; break; }
+        if (overlap(carRect(o), X)) { reason = "cross"; break; }
+        if (c.axis === "v" && o.v > 5 && overlap(lookRect(o), X)) { reason = "cross"; break; }
       }
       if (reason) break;
     }
@@ -186,6 +201,10 @@ function updateCar(world, cars, c, dt) {
 
   if (reason) c.v = Math.max(0, c.v - 320 * dt);
   else c.v = Math.min(c.speed, maxV, c.v + 120 * dt);
+
+  // Esperando a un peatón o en un cruce demasiado rato: algo está trabado, así que pasa
+  c.waitT = (reason === "ped" || reason === "cross") && c.v < CAR_STOPPED ? (c.waitT || 0) + dt : 0;
+  if (c.waitT > PATIENCE) { c.waitT = 0; c.pushT = PUSH_T; }
 
   c.honkCd -= dt;
   c.stopT = reason === "player" ? c.stopT + dt : 0;
@@ -228,7 +247,7 @@ export function tick(world, dt) {
 
   // Los que tienen local (Pepe, Amparo...) alternan entre atender dentro y salir a la puerta
   for (const n of world.npcs) {
-    if (!n.home || n.home.always) continue;
+    if (!n.home || n.home.always || n.backTo || fightOf(world, n.id)) continue;   // no desaparece en mitad de una pelea
     n.timer -= dt;
     if (n.timer > 0) continue;
     const goOut = isInside(n);
