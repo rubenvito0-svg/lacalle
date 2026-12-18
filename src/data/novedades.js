@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "inactivos-fuera", fecha: "2026-12-18",
+    titulo: "💤 Si te duermes en el banco, te vas a casa: 10 minutos sin hacer nada y fuera",
+    texto: "A partir de ahora, si estás conectado pero llevas 10 minutos sin moverte ni hacer nada, el juego te saca solo del barrio para dejar sitio a quien quiere jugar (somos como mucho 24 y no cabe ni un alma más en la Plaça de la Llum). Al minuto 9 te sale un aviso de «¿Sigues ahí?»: muévete o pulsa algo y no pasa nada. Si te sacan, tranqui: tu personaje y tu dinero quedan guardados, solo tienes que recargar la página y volver a entrar." },
   { id: "mochilas", fecha: "2026-12-18",
     titulo: "🎒 Mochilas más grandes en el bazar (¡idea de pepe en el buzón!)",
     texto: "Lo pidió pepe en el buzón de ideas (¡gracias, pepe!) y aquí está: la Mari, la del bazar, vende mochilas más grandes. La del Decathlon (8 huecos), la de montaña (10) y la de repartidor (12, solo si ya te conoce el barrio). Te descuenta algo por la vieja. Y seguimos trabajando en ello: hay más mochilas en camino." },
