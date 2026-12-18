@@ -12,6 +12,9 @@
          /novedades  lo último que ha llegado al juego (src/data/novedades.js)
          /idea       manda una idea al buzón (igual que desde el juego)
          /rangos     qué significa cada rango del Discord
+         /roadmap    la hoja de ruta: qué está hecho, qué viene y el enlace
+     · Mantiene en #roadmap (solo lectura) un mensaje fijado con la hoja de
+       ruta, sacada de server/public/roadmap-datos.js; si cambia, lo actualiza.
      · Al publicar una versión con una novedad nueva, la anuncia en #anuncios
        (mira los últimos mensajes del canal para no repetirla).
      · A quien entra al Discord le da el rango "Vecino" y le da la bienvenida
@@ -32,6 +35,7 @@ import WebSocket from "ws";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import { NOVEDADES } from "../src/data/novedades.js";
 import { CATS, sendIdea } from "./ideas.js";
 
@@ -49,6 +53,7 @@ const RANGOS = [
   ["😎 Colega del Barrio", "Gente de confianza que ayuda, prueba cosas nuevas y da buenas ideas.", 0x2ecc71, 0n],
   ["🏠 Vecino", "Todo el que entra al Discord. Bienvenido al barrio.", COLOR, 0n],
 ];
+const ROADMAP_DATA = resolve(dirname(fileURLToPath(import.meta.url)), "public", "roadmap-datos.js");
 const LOGO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "logo", "la-calle-1024.png");
 
 const COMMANDS = [
@@ -56,6 +61,7 @@ const COMMANDS = [
   { name: "jugar", description: "El enlace para entrar a jugar a La Calle" },
   { name: "novedades", description: "Lo último que ha llegado al juego" },
   { name: "rangos", description: "Qué significa cada rango del Discord" },
+  { name: "roadmap", description: "La hoja de ruta de La Calle: qué está hecho y qué viene" },
   { name: "idea", description: "Manda una idea al buzón del juego", options: [
     { type: 3, name: "texto", description: "Tu idea (máximo 500 letras)", required: true, min_length: 5, max_length: 500 },
     { type: 3, name: "tema", description: "De qué va", required: false,
@@ -86,7 +92,7 @@ export function startDiscordBot(ctx) {
   };
   const safe = p => p.catch(e => console.error("Discord", e.message));
 
-  let appId = null, channels = [], roles = [];
+  let appId = null, meId = null, channels = [], roles = [];
   const channel = name => channels.find(c => c.type === 0 && c.name === name);
   const role = name => roles.find(r => r.name.replace(/^[^\p{L}]+/u, "").toLowerCase() === name);
 
@@ -164,6 +170,53 @@ export function startDiscordBot(ctx) {
     console.log("Discord: creada la sección de bienvenidas");
   }
 
+  // Hoja de ruta: la misma que /roadmap en la web (server/public/roadmap-datos.js)
+  async function roadmapEmbeds() {
+    const w = {};
+    vm.runInNewContext(await readFile(ROADMAP_DATA, "utf8"), { window: w });
+    const ICON = { h: "✅", a: "🚧", u: "⬜" };
+    const fases = w.FASES.map((f, i) => ({ ...f, n: i + 1 }));
+    const cur = fases.find(f => f.s === "a");
+    const embeds = w.TEMPORADAS.map(t => {
+      const fs = fases.filter(f => f.tp === t.id);
+      return { title: t.t, color: fs.every(f => f.s === "h") ? 0x2ecc71 : COLOR, description: cut(t.d, 200) + "\n\n" +
+        fs.map(f => `${ICON[f.s] || "⬜"} **${f.n}. ${f.t}**${f.s === "a" ? " ← ahora" : ""}`).join("\n") };
+    });
+    if (cur) embeds.push({
+      title: `🚧 Siguiente parada: fase ${cur.n}, ${cur.t}`, color: COLOR, description: cur.d + (cur.pq ? "\n" + cur.pq : ""),
+      fields: (cur.g || []).slice(0, 6).map(([n, items]) => ({ name: n, value: cut(items.map(x => "• " + x.replace(/^[*~]+/, "")).join("\n"), 1000), inline: false })),
+    });
+    const hechas = fases.filter(f => f.s === "h").length;
+    embeds[0].footer = { text: `${hechas} de ${fases.length} fases hechas · la hoja de ruta completa, en la web` };
+    return { embeds: embeds.slice(0, 10), components: [{ type: 1, components: [
+      { type: 2, style: 5, label: "Ver la hoja de ruta", url: ctx.site + "/roadmap", emoji: { name: "🗺️" } }, playButton().components[0]] }] };
+  }
+
+  // #roadmap: canal de solo lectura en la sección BIENVENIDA, con la hoja de ruta fijada y al día
+  async function roadmapChannel() {
+    let ch = channel("roadmap");
+    if (!ch) {
+      const cat = channels.find(c => c.type === 4 && c.name.includes("Bienvenida"));
+      ch = await rest("POST", `/guilds/${guildId}/channels`, {
+        name: "roadmap", type: 0, ...(cat ? { parent_id: cat.id } : {}), position: 1,
+        topic: "La hoja de ruta de La Calle: lo hecho, lo que se está haciendo y lo que viene. Entera en " + ctx.site + "/roadmap",
+        permission_overwrites: [{ id: guildId, type: 0, allow: "0", deny: String((1n << 11n) | (1n << 35n) | (1n << 36n)) }],
+      });
+      channels.push(ch);
+      console.log("Discord: creado #roadmap");
+    }
+    const msg = await roadmapEmbeds();
+    const mine = (await rest("GET", `/channels/${ch.id}/messages?limit=20`)).find(m => m.author?.id === meId && m.embeds?.length);
+    if (mine) {
+      const same = JSON.stringify(mine.embeds.map(e => [e.title, e.description])) === JSON.stringify(msg.embeds.map(e => [e.title, e.description]));
+      if (!same) { await rest("PATCH", `/channels/${ch.id}/messages/${mine.id}`, msg); console.log("Discord: hoja de ruta actualizada"); }
+    } else {
+      const m = await rest("POST", `/channels/${ch.id}/messages`, { allowed_mentions: NO_PINGS, ...msg });
+      await safe(rest("PUT", `/channels/${ch.id}/messages/pins/${m.id}`));
+      console.log("Discord: hoja de ruta publicada en #roadmap");
+    }
+  }
+
   // Anuncia en #anuncios la novedad más reciente si aún no está anunciada
   async function announce() {
     const n = NOVEDADES.find(x => !x.pronto);
@@ -209,6 +262,8 @@ export function startDiscordBot(ctx) {
             ...(pronto.length ? [{ name: "🔜 En camino", value: pronto.map(x => "• " + x.titulo).join("\n") }] : [])],
         }] });
       }
+      case "roadmap":
+        return reply({ allowed_mentions: NO_PINGS, ...(await roadmapEmbeds()) });
       case "rangos":
         return reply({ embeds: [{ title: "Los rangos del barrio", color: COLOR, description: RANGOS.map(([n, d]) => `**${n}** — ${d}`).join("\n") }] }, true);
       case "idea": {
@@ -285,7 +340,9 @@ export function startDiscordBot(ctx) {
       console.log(`Discord: el Pregonero está en la calle como ${d.user.username}`);
       safe((async () => {
         await loadGuild();
+        meId = d.user.id;
         await safe(setup(d.user));
+        await safe(roadmapChannel());
         await rest("PUT", `/applications/${appId}/guilds/${guildId}/commands`, COMMANDS);
         await announce();
       })());

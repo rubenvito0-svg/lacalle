@@ -80,6 +80,7 @@ const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${SITE}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>${SITE}/sobre</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>${SITE}/roadmap</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
 </urlset>
 `;
 
@@ -154,6 +155,13 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "content-type": f.endsWith(".png") ? "image/png" : "text/html; charset=utf-8", "cache-control": "public, max-age=3600" });
       res.end(body);
     } catch { res.writeHead(404); res.end("No existe"); }
+    return;
+  }
+  // Hoja de ruta pública (server/public/roadmap.html + roadmap-datos.js, que también lee el bot de Discord)
+  if (path === "/roadmap" || path === "/roadmap-datos.js") {
+    const js = path.endsWith(".js");
+    res.writeHead(200, { "content-type": js ? "text/javascript; charset=utf-8" : "text/html; charset=utf-8", "cache-control": "no-cache" });
+    res.end(await readFile(join(PUBLIC_DIR, js ? "roadmap-datos.js" : "roadmap.html")));
     return;
   }
   if (path === "/salud") { res.writeHead(200, { "content-type": "text/plain" }); res.end("ok " + onlineCount()); return; }
