@@ -48,6 +48,12 @@ const CSS = `
   background: linear-gradient(#3a2a3a, #241824); box-shadow: 0 1.6cqw 0 #120a12, 0 0 0 2px rgba(255,255,255,.12) inset; }
 .lc-key.wide { width: 50cqw; font-size: 4.6cqw; }
 .lc-key.press { animation: lcPress 2.4s infinite; }
+.lc-stick { position: absolute; width: 26cqw; height: 26cqw; border-radius: 50%; border: .5cqw solid rgba(46,242,220,.6);
+  background: rgba(20,18,15,.4); }
+.lc-stick-pomo { position: absolute; left: 50%; top: 50%; width: 11cqw; height: 11cqw; margin: -5.5cqw; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffb347, #e8336b); animation: lcStick 2.4s ease-in-out infinite; }
+@keyframes lcStick { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(0, -7cqw); } 45% { transform: translate(7cqw, 0); }
+  70% { transform: translate(0, 7cqw); } 85% { transform: translate(-7cqw, 0); } }
 @keyframes lcPress { 0%, 18%, 100% { transform: translateY(0); box-shadow: 0 1.6cqw 0 #120a12, 0 0 0 2px rgba(255,255,255,.12) inset; color: #f4ead8 }
   6%, 12% { transform: translateY(1.4cqw); box-shadow: 0 .2cqw 0 #120a12, 0 0 4cqw #2ef2dc, 0 0 0 2px #2ef2dc inset; color: #2ef2dc } }
 .lc-dot { width: 8cqw; height: 8cqw; border-radius: 50%; border: 1.1cqw solid #fff; box-sizing: border-box; }
@@ -112,10 +118,12 @@ const CSS = `
 const CARDS = [
   { tag: "Benvingut", title: "Muévete por el barri",
     text: (TACTIL ? "Con el <b>joystick</b> (el dedo en la mitad izquierda) te mueves." : "Con <b>WASD</b> o las <b>flechas</b> te mueves.") + " El barrio es grande: calles, plazas, el mercado, el Port...",
-    art: `<div class="lc-key press" style="left:43%;top:8%;animation-delay:0s">W</div>
+    art: (TACTIL ? `<div class="lc-stick" style="left:22%;top:12%"><div class="lc-stick-pomo"></div></div>
+          <div class="lc-key wide" style="left:52%;top:20%;width:34cqw;font-size:3.4cqw">PULGAR IZQ.</div>`
+    : `<div class="lc-key press" style="left:43%;top:8%;animation-delay:0s">W</div>
           <div class="lc-key press" style="left:27%;top:32%;animation-delay:.6s">A</div>
           <div class="lc-key press" style="left:43%;top:32%;animation-delay:1.2s">S</div>
-          <div class="lc-key press" style="left:59%;top:32%;animation-delay:1.8s">D</div>
+          <div class="lc-key press" style="left:59%;top:32%;animation-delay:1.8s">D</div>`) + `
           <div class="lc-dot lc-walk" style="left:30%;top:78%;background:#2ef2dc"></div>` },
   { tag: "¿Qué pasa, nano?", title: "Habla con la gente",
     text: (TACTIL ? "Acércate y toca <b>✋ USAR</b> (o tócale a él). Elige respuesta tocándola." : "Acércate y pulsa <b>E</b> (o haz clic). Elige respuesta con <b>1-6</b>.") + " El <b>!</b> amarillo marca a quién buscas.",
@@ -123,7 +131,7 @@ const CARDS = [
           <div class="lc-dot" style="left:13.5%;top:30%;background:#e8b4d8"></div>
           <div class="lc-bubble lc-pop" style="left:27%;top:14%">¡Xe, nano! ¿Qué tal?</div>
           <div class="lc-dot" style="left:13.5%;top:68%;background:#2ef2dc"></div>
-          <div class="lc-key press" style="left:30%;top:62%">E</div>` },
+          <div class="lc-key press" style="left:30%;top:62%">${TACTIL ? "✋" : "E"}</div>` },
   { tag: "Compra barato", title: "...y vende caro",
     text: "Los contactos con <b>€</b> encima te compran o te venden. <b>Regatea</b> para sacar más, pero sin pasarte, que se mosquean.",
     art: `<div class="lc-dot" style="left:10%;top:28%;background:#6c7a3a"></div>
@@ -143,14 +151,14 @@ const CARDS = [
     text: (TACTIL ? "Con <b>👊 PEGAR</b> pegas" : "Con <b>Espacio</b> pegas") + " al que tengas delante. Ganar una pelea justa da reputación; pegar a quien no se defiende, te la quita.",
     art: `<div class="lc-fist" style="left:10%;top:22%">👊</div>
           <div class="lc-pow" style="left:46%;top:16%">¡POW!</div>
-          <div class="lc-key wide press" style="left:25%;top:68%">ESPACIO</div>` },
+          <div class="lc-key wide press" style="left:25%;top:68%">${TACTIL ? "👊 PEGAR" : "ESPACIO"}</div>` },
   { tag: "El barri no dorm", title: "Mapa, día y noche",
     text: (TACTIL ? "<b>🗺️ MAPA</b> abre el mapa:" : "<b>M</b> abre el mapa:") + " la <b>★</b> es adonde tienes que ir. Un día dura 10 minutos y de noche todo cambia: más fiesta, menos ojos.",
     art: `<div class="lc-sky"></div>
           <div class="lc-orbit"><div class="lc-sun"></div><div class="lc-moon"></div></div>
           <div class="lc-roofs"></div>
           <div class="lc-win" style="left:40%;bottom:12%"></div><div class="lc-win" style="left:75%;bottom:8%"></div><div class="lc-win" style="left:15%;bottom:6%"></div>
-          <div class="lc-key press" style="right:5%;top:6%">M</div>` },
+          <div class="lc-key press" style="right:5%;top:6%">${TACTIL ? "🗺️" : "M"}</div>` },
   { tag: "Te están esperando", title: "La Iaia Reme",
     text: "En la plaza te espera la <b>Iaia Reme</b>: te enseñará el barrio con unas misiones cortas, con premio. Si ya te lo sabes, dile que pasas.",
     art: `<div class="lc-reme" style="left:calc(50% - 20cqh);top:8%"></div>
@@ -185,9 +193,9 @@ export function showTutorial(stage) {
           <div class="lc-tut-art">${c.art}</div>
           <div class="lc-tut-foot">
             <div class="lc-tut-dots">${CARDS.map((_, k) => `<i class="${k === i ? "on" : k < i ? "done" : ""}"></i>`).join("")}</div>
-            ${last ? "" : `<button class="lc-tut-btn" data-a="skip">Saltar<small>Esc</small></button>`}
+            ${last ? "" : `<button class="lc-tut-btn" data-a="skip">Saltar${TACTIL ? "" : "<small>Esc</small>"}</button>`}
             ${i > 0 ? `<button class="lc-tut-btn" data-a="prev">Atrás</button>` : ""}
-            <button class="lc-tut-btn go" data-a="next">${last ? "¡A la calle!" : "Siguiente"}<small>E</small></button>
+            <button class="lc-tut-btn go" data-a="next">${last ? "¡A la calle!" : "Siguiente"}${TACTIL ? "" : "<small>E</small>"}</button>
           </div>
         </div>`;
     }

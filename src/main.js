@@ -73,11 +73,18 @@ function fitCanvas() {
   return true;
 }
 fitCanvas();
-window.addEventListener("resize", () => {
+function refit() {
   if (!fitCanvas()) return;
   view2D.resize();
   if (view3D) view3D.resize();
-});
+}
+// En iPhone, al girar el móvil "resize" llega antes de que cambie el tamaño (o no llega), y el juego
+// se quedaba estirado: se vuelve a mirar un poco después y, por si acaso, cada medio segundo.
+const refitLuego = () => { refit(); for (const ms of [100, 300, 700, 1500]) setTimeout(refit, ms); };
+window.addEventListener("resize", refitLuego);
+window.addEventListener("orientationchange", refitLuego);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", refitLuego);
+setInterval(refit, 500);
 // F: pantalla completa (no cuenta si estás escribiendo, p. ej. el nombre en el menú)
 window.addEventListener("keydown", e => {
   if (e.code !== "KeyF" || e.repeat || /INPUT|TEXTAREA/.test(e.target.tagName)) return;

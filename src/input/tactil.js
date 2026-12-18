@@ -123,34 +123,37 @@ export function createTactil(stage, canvas, { input }) {
     Object.assign(base.style, { left: x - r.left + "px", top: y - r.top + "px" });
   };
   reposo();
-  zona.addEventListener("pointerdown", e => {
-    if (dedo) return;
-    e.preventDefault();
-    dedo = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    zona.setPointerCapture(e.pointerId);
-    zona.classList.add("activa");
-    colocar(e.clientX, e.clientY);
-  });
-  zona.addEventListener("pointermove", e => {
-    if (!dedo || e.pointerId !== dedo.id) return;
-    let ox = e.clientX - dedo.x, oy = e.clientY - dedo.y;
+  // Con eventos táctiles (y no de puntero): en iPhone, arrastrar en vertical movía la página
+  // o sacaba las barras de Safari en vez de mover el joystick.
+  const mover = (x, y) => {
+    let ox = x - dedo.x, oy = y - dedo.y;
     const len = Math.hypot(ox, oy);
     if (len > R) { ox *= R / len; oy *= R / len; }
     pomo.style.transform = `translate(${ox}px, ${oy}px)`;
     // 8 direcciones, como con WASD: cada eje cuenta si el dedo se aparta más de 22,5° de él
-    if (len < 12) return input.setStick(0, 0);
+    if (len < 10) return input.setStick(0, 0);
     const c = Math.cos(Math.PI * 3 / 8);
     input.setStick(Math.abs(ox) / len > c ? Math.sign(ox) : 0, Math.abs(oy) / len > c ? Math.sign(oy) : 0);
-  });
-  const soltar = e => {
-    if (!dedo || e.pointerId !== dedo.id) return;
-    dedo = null;
-    zona.classList.remove("activa");
-    input.setStick(0, 0);
-    reposo();
   };
-  zona.addEventListener("pointerup", soltar);
-  zona.addEventListener("pointercancel", soltar);
+  const suelta = () => { dedo = null; zona.classList.remove("activa"); input.setStick(0, 0); reposo(); };
+  zona.addEventListener("touchstart", e => {
+    e.preventDefault();
+    if (dedo) return;
+    const t = e.changedTouches[0];
+    dedo = { id: t.identifier, x: t.clientX, y: t.clientY };
+    zona.classList.add("activa");
+    colocar(t.clientX, t.clientY);
+  }, { passive: false });
+  zona.addEventListener("touchmove", e => {
+    e.preventDefault();
+    const t = dedo && [...e.changedTouches].find(t => t.identifier === dedo.id);
+    if (t) mover(t.clientX, t.clientY);
+  }, { passive: false });
+  const fuera = e => { if (dedo && [...e.changedTouches].some(t => t.identifier === dedo.id)) suelta(); };
+  zona.addEventListener("touchend", fuera);
+  zona.addEventListener("touchcancel", fuera);
+  // Que arrastrar sobre los botones tampoco mueva la página
+  root.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
 
   /* ---------- Tocar el canvas = clic (diálogos, gente, mapa) ---------- */
   const raton = (type, x, y, target = canvas) => target.dispatchEvent(new MouseEvent(type,
@@ -215,7 +218,7 @@ export function createTactil(stage, canvas, { input }) {
       juego.style.display = libre ? "" : "none";
       $(".lt-mapa").style.display = mapOpen && !(p && p.dialog) ? "" : "none";
       acc["lt-soltar"].hidden = !(p && p.wanted);
-      if (!libre && dedo) { dedo = null; zona.classList.remove("activa"); input.setStick(0, 0); reposo(); }
+      if (!libre && dedo) suelta();
     },
   };
 }
