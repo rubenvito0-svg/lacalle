@@ -60,7 +60,7 @@ function notify(p, speaker, text) { if (p) p.notices.push({ speaker, text }); }
 function canUse(def, s, p) {
   if (def.access.type === "rep") return p.rep >= def.access.rep;
   if (def.access.type === "rent") return !!s && s.rentLeft > 0;
-  if (def.access.type === "owner") return !!(p.homes && p.homes.includes(def.access.home));
+  if (def.access.type === "owner") return !!(p.homes && p.homes.includes(def.access.home)) || p.rentHome === def.access.home;   // dueño o inquilino (sim/properties.js)
   return true;
 }
 

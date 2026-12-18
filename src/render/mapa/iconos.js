@@ -108,8 +108,10 @@ export function collectMarkers(world, p, target, fog, { mini = false } = {}) {
   // Casas: las tuyas siempre; las que se venden, si has pasado por delante
   for (const pt of world.homePoints || []) {
     if (pt.use !== "sign") continue;
-    if (pt.owner === p.id) out.push({ cat: "casas", type: "home", name: pt.name, sub: "Tu casa", x: pt.x, y: pt.y, color: "#4fc3f7", rented: / alquilado/.test(pt.name) });
-    else if (pt.forSale && fog.seenAt(pt.x, pt.y)) out.push({ cat: "casas", type: "sale", name: pt.name.replace(/^SE VENDE · /, ""), sub: "Se vende · Inmobiliaria Turia", x: pt.x, y: pt.y, color: "#ff9f43" });
+    const mine = (pt.list || []).filter(u => u.owner === p.id || u.tenant === p.id);
+    if (mine.length) out.push({ cat: "casas", type: "home", name: pt.boss ? pt.name : mine.map(u => u.text.split(":")[0]).join(" · "), sub: mine.some(u => u.owner === p.id) ? "Tu casa" : "Vives aquí de alquiler", x: pt.x, y: pt.y, color: "#4fc3f7", rented: mine.some(u => u.owner === p.id && (u.st === "alquiler" || u.st === "alquilada")) });
+    else if (pt.boss) out.push({ cat: "casas", type: pt.forSale ? "sale" : "home", name: pt.name, sub: "Súper ático del centro", x: pt.x, y: pt.y, color: "#ffd34d" });
+    else if (pt.forSale && fog.seenAt(pt.x, pt.y)) out.push({ cat: "casas", type: "sale", name: pt.name, sub: (pt.list || []).filter(u => u.st !== "privada" && u.st !== "alquilada").map(u => u.text).slice(0, 3).join(" · ") || "Se vende o se alquila", x: pt.x, y: pt.y, color: "#ff9f43" });
   }
 
   // Escondites: los tuyos siempre; los demás si sabes dónde están

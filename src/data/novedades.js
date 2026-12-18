@@ -15,8 +15,17 @@
    ===================================================================== */
 export const NOVEDADES = [
   { id: "no-corre-solo", fecha: "2026-12-18",
-    titulo: "Arreglado: el muñeco ya no corre solo",
+    titulo: "🏃 Arreglado: el muñeco ya no corre solo",
     texto: "A veces, después de hablar con alguien, tu personaje se quedaba andando sin tocar nada, como si llegara tarde al Mercado Central. Ya no: al hablar o escribir se suelta el teclado, y el clic derecho ya no abre el menú del navegador. Para hablar con la gente, clic izquierdo o E." },
+  { id: "mapa-arreglado", fecha: "2026-12-18",
+    titulo: "🗺️ Arreglado: el mapa ya no se queda pillado",
+    texto: "Abrías el mapa con M y el juego se quedaba congelado sin poder cerrarlo. Culpa nuestra: a la leyenda le faltaba el icono de Transporte y se liaba. Ya está: abre, cierra y vuelve a abrir el mapa las veces que quieras. Si lo tenías abierto, recarga la página." },
+  { id: "viviendas", fecha: "2026-12-18",
+    titulo: "🏠 ¡El mercado de viviendas! Compra, alquila y vende entre jugadores",
+    texto: "Cada portal tiene ahora varias viviendas (647 en todo el barrio) de 11 tipos: de la habitación en piso compartido al loft, el dúplex o el gran apartamento. Si la compras, es tuya y de nadie más. Alquila la tuya a otros jugadores (mientras tanto vive un inquilino bot) o vive tú de alquiler. Y si la vendes, hay 24 h para que otro jugador te la compre; si no, se la queda la inmobiliaria. En los buzones pone de quién es cada piso. Y en pleno centro, LA CASA DE EL BOSS: súper ático de 1.000.000 € a nombre de Ruxen. Ve a pedir audiencia." },
+  { id: "discord", fecha: "2026-12-18",
+    titulo: "El Discord del barrio, con su Pregonero",
+    texto: "Ya hay Discord con rangos (de Vecino a Jefe del Barrio) y un bot, El Pregonero: escribe /online para ver quién anda por el barrio, /novedades para lo último y /idea para mandar ideas sin entrar al juego. Enlace en el menú." },
   { id: "movil", fecha: "2026-12-17",
     titulo: "El móvil",
     texto: "Tecla Q: mensajes, llamadas, contactos, GPS, banco, cámara, noticias, Rastro de segunda mano y hasta una app para ligar. Empiezas con un ladrillo; Edu y Hassan (locutorios) venden de todo, y Hassan, bajito, un prepago para los tratos y un escáner de la Local. Ojo: si te pillan con mensajes de trato, te los leen. Y ponlo en silencio cuando te escondas." },

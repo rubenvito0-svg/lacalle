@@ -263,29 +263,47 @@ Más formas de producir y vender:
 - **Reventar pisos**: en los portales hay puertas de pisos; de día hay menos gente en casa.
 - **Hora del día** (`DAY_LENGTH`, `TIME_DEMAND`): de noche la droga se paga más; de día, lo demás.
 
-## Propiedades
+## Propiedades: el mercado de viviendas
 
-Ya no hay meta de dinero, así que el gran objetivo es tener casa (o casas). Datos en
-`src/data/properties.js`, lógica en `src/sim/properties.js`, carteles en `src/render/homeSigns.js`.
+El gran objetivo es tener casa (o casas, o el barrio entero). Datos en `src/data/properties.js`,
+lógica en `src/sim/properties.js`, buzones y carteles en `src/render/homeSigns.js`.
 
-- **18 casas en venta** repartidas por los portales del mapa, en seis categorías: Pisucho (~500 €),
-  Estudio (~1.300 €), Piso (~4.000 €), Piso reformado (~10.000 €), Ático (~22.000 €) y Gran apartamento
-  (~50.000 €). El precio cambia según el barrio (L'Eixample, más caro; La Sèquia, más barato) y las buenas
-  piden reputación. Se eligen siempre igual a partir del mapa (sin azar): si cambia el mapa, cambia la lista.
-- **Cartel en la acera** junto al portal: verde "SE VENDE", azul "TU CASA". En el mapa (M) salen como casitas.
-- **Interior propio** amueblado según la categoría (del colchón en el suelo al jacuzzi y el billar). Son
-  interiores "virtuales": zona `b<100000 + n>` (`HOME_BID_BASE`), generados en `data/interiorgen.js`.
-- **Escondite de la casa** (acceso `owner` en `sim/stashes.js`): más sitio y menos sospecha cuanto mejor es
-  la casa. Desde el estudio se puede cultivar (las grandes rinden más por cosecha) y desde el piso hay caja
-  fuerte: si encuentran el alijo, el dinero no se lo llevan.
-- **Cama**: "Echar una cabezadita" pone el calor a cero y guarda la partida (evento `{ type: "save" }` que
-  recoge `main.js`). En local, además, "Dormir hasta las 8:00" adelanta el reloj (las plantas crecen mientras).
-- **Alquilarla** a inquilinos: cobras un 3 % del precio por día de juego, pero no puedes entrar.
-- **Vender**: te dan el 80 % de lo que pagaste (hay que vaciarla antes).
-- Comprar da reputación; pagar las caras en billetes sube el calor.
-- Estado: `world.homes` (dueños), `world.homePoints` (carteles y camas) y `player.homes`. En online viajan
-  `homePoints` (colección) y `homes` (global) en `server/snapshot.js`. Si el dueño desaparece del servidor,
-  la casa vuelve a estar en venta. Las partidas guardadas de antes se actualizan solas al cargarlas.
+- **Varias viviendas en cada portal**: cada finca del mapa es un portal con 2 a 4 viviendas (un bajo,
+  unos pisos y, si el edificio da, un ático). Unas **647 viviendas en 203 portales**. Se eligen siempre
+  igual a partir del mapa (sin azar): si cambia el mapa, cambia la lista.
+- **11 tipos**: Habitación (~350 €), Pisucho, Estudio, Bajo con patio, Piso, Loft, Piso reformado,
+  Dúplex, Ático, Gran apartamento (~50.000 €) y el Súper ático. Qué toca en cada planta depende del
+  barrio (La Sèquia y El Port, humildes; L'Eixample y Ciutat Vella, pijos), y el precio también.
+- **La casa de el boss**: súper ático en la finca más céntrica del núcleo (edificio de 9 plantas), vale
+  1.000.000 € y nace a nombre de **Ruxen** (online, la cuenta `ruxen`; en local, si tu personaje se
+  llama Ruxen). Cartel negro y dorado, interior de 19×13 con jacuzzi, billar, barra y tragaperras.
+- **Buzones del portal** en la acera: al usarlos sale una línea por vivienda con de quién es y si se
+  vende o se alquila. De cerca, debajo del cartel se lee lo mismo. Colores: verde (hay algo libre),
+  azul (tuya o vives ahí), marrón (todo ocupado), negro y oro (la del boss).
+- **Una vivienda, un dueño**: si es de un jugador, nadie más la puede comprar.
+- **Alquilar**: cualquier jugador puede alquilar una vivienda libre a la inmobiliaria o una que su
+  dueño haya puesto en alquiler. El primer pago va por adelantado y luego se cobra cada cuarto de día
+  (3 % del precio por día de juego) mientras el inquilino está en el barrio; si no llega, le echan.
+  Solo una vivienda alquilada por jugador. Quien vive de alquiler entra, duerme y usa el escondite.
+- **Poner en alquiler** (dueño): vive un **inquilino bot** (paga mientras el dueño está por el barrio)
+  hasta que la alquila un jugador, que entonces vive ahí y le paga a él (aunque el dueño no esté).
+  El dueño puede echar al inquilino o quitarla del alquiler.
+- **Vender** (online): el dueño elige precio (su valor, +25 %, +50 % o el doble) y durante **24 h** está
+  en venta para cualquier jugador. Si nadie la compra, la inmobiliaria se la queda pagando el 90 % de su
+  valor. En local (no hay más jugadores) la compra la inmobiliaria al momento.
+- **Cobros sin estar conectado**: ventas y alquileres de jugadores llegan a `world.homeBank` y se
+  ingresan (con un aviso) en cuanto vuelves al barrio.
+- **Interior propio** amueblado según el tipo; interiores "virtuales": zona `b<100000 + n>`
+  (`HOME_BID_BASE`), generados en `data/interiorgen.js`.
+- **Escondite** (acceso `owner` en `sim/stashes.js`): lo usa quien vive en ella. Desde el estudio se
+  puede cultivar y desde el piso hay caja fuerte. Al dejar un alquiler o vender, lo que haya vuelve a su dueño.
+- **Cama**: "Echar una cabezadita" pone el calor a cero y guarda la partida. En local, además, "Dormir
+  hasta las 8:00" adelanta el reloj.
+- Estado: `world.homes` (dueños, alquileres y ventas), `world.homeBank`, `world.homePoints` (buzones y
+  camas), `player.homes` y `player.rentHome` (salen de `world.homes`). Online, el servidor guarda el
+  mercado en la clave `sys:viviendas` del almacén de cuentas (cada 10 s y al apagarse), así que dueños
+  y ventas sobreviven a los reinicios. Las partidas locales de antes (18 casas sueltas) se migran solas:
+  se devuelve lo pagado y lo del escondite.
 
 ## Mapa y minimapa
 
@@ -559,7 +577,7 @@ src/
     map.js           punto de acceso único a los datos del mapa
     barrios.js       ambiente de cada barrio (árboles, farolas, tinte, lema) y su decorado
     scenes.js        ambientación de los sitios de trapicheo (decoración y gente)
-    properties.js    casas en venta: categorías, precios, interiores y escondites
+    properties.js    viviendas: tipos, portales, la casa de el boss, interiores y escondites
     ocio.js          pubs, coctelerías y discotecas: locales, carta, interiores y efectos
   sim/               la lógica del juego (sin dibujo, sin teclado)
     world.js         crea el estado "world" (todo serializable a JSON)
@@ -576,7 +594,7 @@ src/
     persecucion.js   agentes a pie, registros, persecuciones, escondites y detenciones
     jail.js          el calabozo: condenas, presos, guardias, abogado y salida por la comisaría
     stashes.js       escondites: acceso, alijo, sospecha, alquiler
-    properties.js    casas: comprar, entrar, dormir, alquilar a inquilinos y vender
+    properties.js    mercado de viviendas: comprar, alquilar, vender en 24 h, cobros y guardado
     gangs.js         bandas de barrio: reputación, encargos, pertenencia y territorio
     nocturnas.js     trabajadoras de la noche: charla, el rato (fuera de cámara), recados y el chulo
     ocio.js          bares, pubs y discotecas: horario, portero, barra, pista, billar y gramola

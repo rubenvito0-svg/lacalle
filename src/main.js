@@ -152,6 +152,12 @@ const pause = createPause(stage, {
 
 let last = performance.now();
 function loop(now) {
+  // Pase lo que pase en este fotograma, se pide el siguiente: un fallo de dibujo no puede dejar el juego congelado
+  requestAnimationFrame(loop);
+  try { frame(now); }
+  catch (err) { console.error("Error en el fotograma:", err); if (world) world.events.length = 0; }
+}
+function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
@@ -167,8 +173,6 @@ function loop(now) {
   overlay.update(dt);
   view.draw(world, LOCAL_ID, dt);
   if (foto) hacerFoto(foto.fotoId);
-
-  requestAnimationFrame(loop);
 }
 
 // La foto es lo que se ve en pantalla justo ahora (en 3D, sin la interfaz). Se guarda en este navegador.
