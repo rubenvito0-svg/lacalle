@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "discord", fecha: "2026-12-18",
+    titulo: "El Discord del barrio, con su Pregonero",
+    texto: "Ya hay Discord con rangos (de Vecino a Jefe del Barrio) y un bot, El Pregonero: escribe /online para ver quién anda por el barrio, /novedades para lo último y /idea para mandar ideas sin entrar al juego. Enlace en el menú." },
   { id: "movil", fecha: "2026-12-17",
     titulo: "El móvil",
     texto: "Tecla Q: mensajes, llamadas, contactos, GPS, banco, cámara, noticias, Rastro de segunda mano y hasta una app para ligar. Empiezas con un ladrillo; Edu y Hassan (locutorios) venden de todo, y Hassan, bajito, un prepago para los tratos y un escáner de la Local. Ojo: si te pillan con mensajes de trato, te los leen. Y ponlo en silencio cuando te escondas." },

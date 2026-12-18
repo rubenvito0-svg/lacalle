@@ -20,3 +20,7 @@ services:
         sync: false
       - key: DISCORD_WEBHOOK_URL       # enlace del webhook del canal de Discord donde llegan las ideas del buzón: se pone a mano en Render
         sync: false
+      - key: DISCORD_BOT_TOKEN         # token del bot El Pregonero (server/discord.js): se pega a mano en Render
+        sync: false
+      - key: DISCORD_GUILD_ID          # id del servidor de Discord "La Calle"
+        value: "1583173562167205991"
