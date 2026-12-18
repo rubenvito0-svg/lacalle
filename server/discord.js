@@ -16,7 +16,7 @@
      · Mantiene en #roadmap (solo lectura) un mensaje fijado con la hoja de
        ruta, sacada de server/public/roadmap-datos.js; si cambia, lo actualiza.
      · Al publicar una versión con una novedad nueva, la anuncia en #anuncios
-       (mira los últimos mensajes del canal para no repetirla).
+       con @everyone (mira los últimos mensajes del canal para no repetirla).
      · A quien entra al Discord le da el rango "Vecino" y le da la bienvenida
        en #bienvenidas (o en #general si no existe).
      · Al conectarse prepara el servidor si le falta algo (no toca lo que ya
@@ -226,7 +226,8 @@ export function startDiscordBot(ctx) {
     if (last.some(m => m.embeds?.some(e => e.footer?.text?.includes(`#${n.id}`)))) return;
     const otras = NOVEDADES.filter(x => !x.pronto && x.fecha === n.fecha && x !== n).slice(0, 5);
     await rest("POST", `/channels/${ch.id}/messages`, {
-      allowed_mentions: NO_PINGS,
+      content: "@everyone",                       // Rubén: los anuncios, siempre mencionando a todos
+      allowed_mentions: { parse: ["everyone"] },
       embeds: [{
         title: "📢 ¡Novedad en el barrio! " + n.titulo, description: n.texto, color: COLOR, url: ctx.site,
         fields: otras.length ? [{ name: "Y también", value: otras.map(x => "• " + x.titulo).join("\n") }] : [],
