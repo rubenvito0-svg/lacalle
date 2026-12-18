@@ -32,6 +32,7 @@ import { buildSnapshot } from "./snapshot.js";
 import { register, login, me, checkToken, getAccount, savePlayer } from "./accounts.js";
 import { isAdmin, bannedFor, adminCommand } from "./admin.js";
 import { sendIdea, ideasAdmin } from "./ideas.js";
+import { startDiscordBot } from "./discord.js";
 import { playerZone } from "../src/sim/player.js";
 import { moveMods } from "../src/sim/consumo.js";
 import { GANGS } from "../src/data/gangs.js";
@@ -380,3 +381,10 @@ setInterval(() => {
 }, 1000 / TICK_HZ / 2);   // se mira el doble de a menudo para no perder pasos
 
 server.listen(PORT, () => console.log(`La Calle online en http://localhost:${PORT}/ (semilla ${seed})`));
+
+// El Pregonero: el bot de Discord (server/discord.js). Solo arranca si hay DISCORD_BOT_TOKEN.
+startDiscordBot({
+  site: SITE,
+  count: onlineCount,
+  who: () => whoList(null).map(p => ({ name: p.name, where: p.where, admin: p.admin, gang: p.gang && p.gang.name })),
+});

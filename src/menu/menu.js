@@ -170,7 +170,10 @@ export function createMenu({ stage, hideCanvas, getView, online = null, onStart 
     // Buzón de ideas (menu/ideas.js): las ideas llegan al panel ADMIN y a Discord
     const bIdeas = el("button", "lc-btn lc-small", "💡 Ideas");
     bIdeas.onclick = () => openIdeas(root, { donde: "inicio", onClose: () => root.focus() });
-    buttons = canContinue ? [bCont, bNew, bCred, bIdeas] : [bNew, bCont, bCred, bIdeas];
+    // Discord del juego (rangos y el bot El Pregonero: server/discord.js)
+    const bDisc = el("button", "lc-btn lc-small", "💬 Discord");
+    bDisc.onclick = () => window.open("https://discord.gg/bUbsRGCbkB", "_blank", "noopener");
+    buttons = canContinue ? [bCont, bNew, bCred, bIdeas, bDisc] : [bNew, bCont, bCred, bIdeas, bDisc];
     nav.append(...buttons);
     buttons.forEach((b, i) => b.addEventListener("mouseenter", () => { if (!b.disabled) select(i); }));
     select(0);

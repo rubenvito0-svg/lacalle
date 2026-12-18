@@ -76,7 +76,7 @@ function toDiscord(idea) {
         title: `${CATS[idea.cat] || idea.cat} · idea #${idea.id}`,
         description: idea.texto,
         color: 0xff8a3d,
-        footer: { text: `${idea.user}${idea.cuenta ? "" : " (sin cuenta)"} · desde ${idea.donde}` },
+        footer: { text: `${idea.user}${idea.cuenta || idea.donde === "Discord" ? "" : " (sin cuenta)"} · desde ${idea.donde}` },
         timestamp: new Date(idea.fecha).toISOString(),
       }],
     }),
@@ -85,16 +85,17 @@ function toDiscord(idea) {
 
 /* ---------- API ---------- */
 // POST /api/ideas { token?, cat, texto, donde }
-export async function sendIdea(b, ip) {
+// discordUser: solo lo pasa el bot (server/discord.js) con el nombre de quien usó /idea; nunca viene de la web
+export async function sendIdea(b, ip, discordUser = null) {
   const texto = clean(b.texto, MAX_LEN);
   if (texto.length < 5) return { error: "Cuéntanos un poco más (mínimo 5 letras)." };
   const cat = CATS[b.cat] ? b.cat : "otros";
-  const donde = b.donde === "pausa" ? "pausa" : "inicio";
-  const key = checkToken(b.token);
+  const donde = discordUser ? "Discord" : b.donde === "pausa" ? "pausa" : "inicio";
+  const key = discordUser ? null : checkToken(b.token);
   const acc = key ? await getAccount(key) : null;
-  const err = limited(acc ? "u:" + key : "ip:" + ip);
+  const err = limited(discordUser ? "d:" + ip : acc ? "u:" + key : "ip:" + ip);
   if (err) return { error: err };
-  const idea = { user: acc ? acc.user : "Anónimo", cuenta: !!acc, cat, texto, donde, fecha: Date.now(), estado: "nueva" };
+  const idea = { user: acc ? acc.user : discordUser ? discordUser.slice(0, 32) + " (Discord)" : "Anónimo", cuenta: !!acc, cat, texto, donde, fecha: Date.now(), estado: "nueva" };
   idea.id = await (await store()).add(idea);
   console.log(`Idea #${idea.id} de ${idea.user} (${cat})`);
   toDiscord(idea);
