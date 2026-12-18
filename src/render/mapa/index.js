@@ -600,12 +600,12 @@ export function createMapUI(canvas, { top = 0 } = {}) {
     ctx.fillText("Llegenda", lx + 10, ly0 + 13);
     ctx.font = "8px system-ui, sans-serif"; ctx.globalAlpha = 0.7; ctx.textAlign = "right"; ctx.fillText("toca para ocultar", lx + 182, ly0 + 13); ctx.globalAlpha = 1;
     const sample = { encargos: { type: "job", color: "#ffd34d" }, contactos: { type: "proveedor", color: "#3fb6a8" }, bandas: { type: "gang", glyph: "B", color: "#ff4a55", dark: "#141414" }, tiendas: { type: "shop", glyph: "cup", color: "#b5532e" },
-      casas: { type: "sale", color: "#ff9f43" }, escondites: { type: "stash", color: "#8fbf6a" }, gente: { type: "vecino", color: "#e86f9a" } };
+      transporte: { type: "shop", glyph: "V", color: "#d8262f" }, casas: { type: "sale", color: "#ff9f43" }, escondites: { type: "stash", color: "#8fbf6a" }, gente: { type: "vecino", color: "#e86f9a" } };
     CATS.forEach((c, k) => {
       const y = ly0 + 31 + k * 19, off = hiddenCats.has(c.id);
       ctx.globalAlpha = off ? 0.35 : 1;
       if (c.id === "tranquilas") { ctx.fillStyle = tranqPattern(ctx); ctx.fillRect(lx + 10, y - 6, 16, 12); ctx.strokeStyle = "#3a5ad8"; ctx.lineWidth = 1; ctx.strokeRect(lx + 10, y - 6, 16, 12); }
-      else drawIcon(ctx, sample[c.id], lx + 18, y, 5.5, time);
+      else if (sample[c.id]) drawIcon(ctx, sample[c.id], lx + 18, y, 5.5, time);   // categoría sin muestra: sin icono, pero sin romper el mapa
       ctx.fillStyle = ink; ctx.font = `12px system-ui, sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.fillText(c.label, lx + 34, y + 1);
       if (off) { ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lx + 32, y + 1); ctx.lineTo(lx + 34 + ctx.measureText(c.label).width, y + 1); ctx.stroke(); }
