@@ -345,7 +345,8 @@ function punchTarget(world, p) {
 
 export function playerPunch(world, p) {
   const t = now(world);
-  if (p.dialog || isDown(world, p) || (p.punchAt && t - p.punchAt < BRAWL.playerCd)) return;
+  if (p.punchAt > t) p.punchAt = null;   // marca de otro reloj (servidor reiniciado): no cuenta
+  if (p.dialog || isDown(world, p) || (p.punchAt != null && t - p.punchAt < BRAWL.playerCd)) return;
   p.punchAt = t;
   const target = punchTarget(world, p);
   setAct(world, p, "punch", 0.35, target, { hitAt: t });
