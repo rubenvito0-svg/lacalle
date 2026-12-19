@@ -14,6 +14,7 @@
 import { repTitle, playerZone } from "../sim/player.js";
 import { dayOf, clockText } from "../sim/clock.js";
 import { openIdeas } from "./ideas.js";
+import { TACTIL, calidad, setCalidad } from "../ajustes.js";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Bungee&family=Permanent+Marker&display=swap";
 
@@ -147,6 +148,12 @@ const CONTROLS = [
   ["T", "tratar con otro jugador"], ["Enter", "chat (online)"], ["G", "tirar el género si te persiguen"], ["M", "mapa del barrio"],
   ["V", "vista 3D / 2D"], ["F", "pantalla completa"], ["N", "silenciar"], ["− / +", "volumen"], ["P", "pausa"],
 ];
+// En el móvil (input/tactil.js)
+const CONTROLS_TACTIL = [
+  ["Joystick", "moverse (pon el dedo en la mitad izquierda)"], ["Tocar", "hablar, usar, elegir en un diálogo"], ["👊", "pegar"],
+  ["✋", "usar lo que tienes al lado"], ["🛴", "montar o bajar"], ["🍺", "tomarte algo"], ["🤝", "tratar con otro jugador"],
+  ["🗑️", "tirar el género (si te persiguen)"], ["🗺️", "mapa: arrastra y pellizca"], ["📱", "el móvil"], ["💬", "chat (online)"], ["☰", "pausa"],
+];
 const CREDITS = [
   ["Idea y dirección", "Rubén y Claude"], ["Programación", "Rubén y Claude"], ["Barrio y gráficos 3D", "Rubén y Claude"],
   ["Personajes y bandas", "Rubén y Claude"], ["Economía y trapicheos", "Rubén y Claude"], ["Modo online", "Rubén y Claude"],
@@ -228,11 +235,12 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
       <div class="lc-p-row"><label>Volumen</label><input type="range" min="0" max="100" step="10" value="${v}" data-o="vol"><output>${v}%</output></div>
       <div class="lc-p-row"><label>Sonido</label><button class="lc-p-tog${muted ? "" : " on"}" data-o="snd">${muted ? "Silenciado" : "Activado"}</button><span style="opacity:.55">N</span></div>
       <div class="lc-p-row"><label>Vista</label><button class="lc-p-tog${view === "3D" ? " on" : ""}" data-o="v3">3D</button><button class="lc-p-tog${view !== "3D" ? " on" : ""}" data-o="v2">2D</button><span style="opacity:.55">V</span></div>
+      <div class="lc-p-row"><label>Gráficos</label><button class="lc-p-tog${calidad() === "alta" ? " on" : ""}" data-o="qa">Alta</button><button class="lc-p-tog${calidad() === "baja" ? " on" : ""}" data-o="qb">Baja</button><span style="opacity:.55">${calidad() === "baja" ? "sin sombras, para móviles flojos" : "la de siempre"}</span></div>
       <div class="lc-p-row"><label>Pantalla</label><button class="lc-p-tog${document.fullscreenElement ? " on" : ""}" data-o="fs">${document.fullscreenElement ? "Completa" : "Ventana"}</button><span style="opacity:.55">F</span></div>
     </div>`;
   }
   const controlsCard = () => `<div class="lc-p-card"><h2 class="lc-p-h">CONTROLES</h2><div class="lc-p-keys">${
-    CONTROLS.map(([k, t]) => `<div>${k.split(" / ").map(x => `<kbd>${esc(x)}</kbd>`).join(" ")}<span>${esc(t)}</span></div>`).join("")}</div></div>`;
+    (TACTIL ? CONTROLS_TACTIL : CONTROLS).map(([k, t]) => `<div>${k.split(" / ").map(x => `<kbd>${esc(x)}</kbd>`).join(" ")}<span>${esc(t)}</span></div>`).join("")}</div></div>`;
   const creditsCard = () => `<div class="lc-p-card"><h2 class="lc-p-h">CRÉDITOS <span>LA CALLE · València 2026</span></h2><dl class="lc-p-cred">${
     CREDITS.map(([r, w]) => `<dt>${esc(r)}</dt><dd>${esc(w)}</dd>`).join("")}</dl><p class="lc-p-by">un juego de Rubén Ruiz</p></div>`;
   const quitCard = () => `<div class="lc-p-card"><h2 class="lc-p-h">¿TE PIRAS?</h2><div class="lc-p-ask">${
@@ -282,6 +290,7 @@ export function createPause(stage, { getWorld, getPlayer, getNet, sonido, toggle
     if (o === "snd" && sonido.toggleMute) sonido.toggleMute();
     if ((o === "v3" && getViewName() !== "3D") || (o === "v2" && getViewName() === "3D")) toggleView();
     if (o === "fs") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); setTimeout(render, 200); }
+    if (o === "qa" || o === "qb") setCalidad(o === "qa" ? "alta" : "baja");   // render/three3d.js la aplica al momento
     if (o === "quit") { close(); onQuit(); return; }
     if (o === "stay") { section = "home"; }
     render();

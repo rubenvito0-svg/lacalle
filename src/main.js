@@ -27,6 +27,8 @@ import { saveGame, loadGame, deleteSave } from "./menu/save.js";
 import { createSonido } from "./audio/index.js";
 import { createSocialUI } from "./render/social.js";
 import { guardarFoto } from "./render/movil.js";
+import { TACTIL } from "./ajustes.js";
+import { createTactil } from "./input/tactil.js";
 
 // Modo online: abre la página con ?online (o ?online=ws://servidor/ws para otro servidor).
 // Con &nombre=Pepe eliges cómo te ven los demás (también se puede poner en "Crear personaje").
@@ -59,21 +61,31 @@ const glCanvas = document.getElementById("gl");
 
 // El juego ocupa toda la ventana: la interfaz se dibuja siempre a 720 px de alto (mínimo
 // 960 de ancho) y el ancho sigue la proporción de la ventana. Los canvas se estiran con CSS.
+// En un móvil (pantalla táctil y poco alto) la interfaz se dibuja a 380 px: así sale casi el doble de grande y se lee.
 function fitCanvas() {
   const r = stage.getBoundingClientRect();
   const a = r.width / Math.max(1, r.height);
-  let w = Math.round(720 * a), h = 720;
-  if (w < 960) { w = 960; h = Math.round(960 / a); }
+  const movil = TACTIL && r.height < 600;
+  const base = movil ? 380 : 720, minW = movil ? 760 : 960;
+  let w = Math.round(base * a), h = base;
+  if (w < minW) { w = minW; h = Math.round(minW / a); }
   if (canvas.width === w && canvas.height === h) return false;
   canvas.width = w; canvas.height = h;
   return true;
 }
 fitCanvas();
-window.addEventListener("resize", () => {
+function refit() {
   if (!fitCanvas()) return;
   view2D.resize();
   if (view3D) view3D.resize();
-});
+}
+// En iPhone, al girar el móvil "resize" llega antes de que cambie el tamaño (o no llega), y el juego
+// se quedaba estirado: se vuelve a mirar un poco después y, por si acaso, cada medio segundo.
+const refitLuego = () => { refit(); for (const ms of [100, 300, 700, 1500]) setTimeout(refit, ms); };
+window.addEventListener("resize", refitLuego);
+window.addEventListener("orientationchange", refitLuego);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", refitLuego);
+setInterval(refit, 500);
 // F: pantalla completa (no cuenta si estás escribiendo, p. ej. el nombre en el menú)
 window.addEventListener("keydown", e => {
   if (e.code !== "KeyF" || e.repeat || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -150,6 +162,10 @@ const pause = createPause(stage, {
   onQuit: () => { autosave(); location.reload(); },   // vuelve al menú de inicio (online: la cuenta ya está recordada)
 });
 
+// Móvil: joystick y botones en pantalla (input/tactil.js)
+const tactil = TACTIL ? createTactil(stage, canvas, { input }) : null;
+const tapado = () => !!document.querySelector(".lc-tut, .lc-login, .lc-menu, .lc-ideas, .lc-18");
+
 let last = performance.now();
 function loop(now) {
   // Pase lo que pase en este fotograma, se pide el siguiente: un fallo de dibujo no puede dejar el juego congelado
@@ -172,6 +188,7 @@ function frame(now) {
   world.events.length = 0;
   overlay.update(dt);
   view.draw(world, LOCAL_ID, dt);
+  if (tactil) tactil.update({ jugando: !pause.isOpen && !tapado(), p: world.players[LOCAL_ID], mapOpen: overlay.mapOpen });
   if (foto) hacerFoto(foto.fotoId);
 }
 
@@ -252,3 +269,8 @@ window.addEventListener("pagehide", autosave);
 
 // Acceso para depurar desde la consola del navegador: calle.world, calle.send({...})
 window.calle = { get world() { return world; }, get view() { return view.name; }, get renderer() { return view; }, pick: (sx, sy) => view.pickAt(sx, sy, world), send, get LOCAL_ID() { return LOCAL_ID; }, net, sonido, save: autosave };
+
+// Instalable como app (manifest.webmanifest + sw.js en la raíz). Solo en https o en localhost.
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  navigator.serviceWorker.register("sw.js").catch(err => console.warn("Service worker:", err));
+}

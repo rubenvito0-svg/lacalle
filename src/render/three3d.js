@@ -33,6 +33,7 @@ import { portalById } from "../data/properties.js";
 import { hitsMap, tileAt } from "../sim/map.js";
 import { STREET, interiorOf, areaOfEntity } from "../sim/areas.js";
 import { drawBuilding } from "./mapLayer.js";
+import { calidad } from "../ajustes.js";
 import { createChunkCache, CHUNK } from "./groundChunks.js";
 import { buildInterior3D } from "./interior3d.js";
 import { shade } from "./util.js";
@@ -432,10 +433,15 @@ function looksFor(key, e) {
 
 export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   let CW = overlayCanvas.width, CH = overlayCanvas.height;   // cambian con resize()
-  const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // más de 1.5 apenas se nota y cuesta mucha GPU
+  // Calidad gráfica (src/ajustes.js): "alta" es la de siempre; "baja" quita sombras y bordes suaves
+  // y dibuja a menos resolución. El suavizado de bordes solo se puede elegir al crear el renderer.
+  let quality = calidad();
+  const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: quality === "alta", powerPreference: "high-performance" });
+  // Alta: más de 1.5 apenas se nota y cuesta mucha GPU. Baja: unas 500 líneas de alto como mucho.
+  const pixelRatio = () => quality === "alta" ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(1, 500 / CH);
+  renderer.setPixelRatio(pixelRatio());
   renderer.setSize(CW, CH, false);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = quality === "alta";
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0x14120f);
   // Respuesta de color "de cine": las luces fuertes no se queman y los tonos quedan más ricos
@@ -519,7 +525,20 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
+  sun.castShadow = quality === "alta";
   scene.add(sun, sun.target);
+
+  // Cambio de calidad desde las opciones: sombras y resolución al momento (los materiales se recompilan)
+  window.addEventListener("lacalle:calidad", e => {
+    if (e.detail === quality) return;
+    quality = e.detail;
+    const alta = quality === "alta";
+    renderer.shadowMap.enabled = alta;
+    sun.castShadow = alta;
+    scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    renderer.setPixelRatio(pixelRatio());
+    renderer.setSize(CW, CH, false);
+  });
   // Luz de los interiores: siempre en la escena (apagada en la calle) para no recompilar materiales
   const roomLight = new THREE.PointLight(0xffffff, 0, 20, 1.6);
   scene.add(roomLight);
@@ -2580,6 +2599,7 @@ export function createRenderer3D(glCanvas, overlayCanvas, overlay) {
   // La ventana cambió de tamaño (main.js ya ajustó el canvas de la interfaz)
   function resize() {
     CW = overlayCanvas.width; CH = overlayCanvas.height;
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(CW, CH, false);
     aspect = CW / CH;
     hudShift = (VIEW_H * HUD_H / CH) / 2;

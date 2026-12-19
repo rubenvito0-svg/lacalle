@@ -14,6 +14,9 @@
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
+  { id: "version-movil", fecha: "2026-12-18",
+    titulo: "📱 ¡La Calle ya se juega en el móvil!",
+    texto: "Abre la web en el móvil, gíralo en horizontal y a la calle: joystick con el pulgar izquierdo y botones para pegar, usar, montar, tomar y tratar. Si tu móvil es más bien una patata, pon los gráficos en Baja (en Pausa → Opciones o en el menú de inicio) y va como un tiro. Y la puedes instalar como app: en Android, «Instalar app» en Chrome; en iPhone, Compartir → «Añadir a pantalla de inicio»." },
   { id: "inactivos-fuera", fecha: "2026-12-18",
     titulo: "💤 Si te duermes en el banco, te vas a casa: 10 minutos sin hacer nada y fuera",
     texto: "A partir de ahora, si estás conectado pero llevas 10 minutos sin moverte ni hacer nada, el juego te saca solo del barrio para dejar sitio a quien quiere jugar (somos como mucho 24 y no cabe ni un alma más en la Plaça de la Llum). Al minuto 9 te sale un aviso de «¿Sigues ahí?»: muévete o pulsa algo y no pasa nada. Si te sacan, tranqui: tu personaje y tu dinero quedan guardados, solo tienes que recargar la página y volver a entrar." },

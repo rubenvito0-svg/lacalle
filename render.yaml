@@ -17,6 +17,8 @@ services:
         - server/**
         - src/**
         - index.html
+        - manifest.webmanifest
+        - sw.js
         - lanzador/**
         - assets/**
     envVars:

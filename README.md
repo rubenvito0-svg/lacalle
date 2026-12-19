@@ -34,6 +34,27 @@ con el trazado de antes se pasa a la de ahora con `ox()`/`oy()` (o `coreAt()` pa
 partidas guardadas con el mapa viejo se recolocan solas al cargar (`migrateWorld`/`migratePlayer` en
 `src/sim/world.js`, también en el servidor) y el plano explorado del mapa también.
 
+## Versión móvil
+
+El mismo juego se juega en el móvil o la tableta desde el navegador, en horizontal.
+
+- **Controles táctiles** (`src/input/tactil.js`): joystick en la mitad izquierda (sale donde pones el dedo;
+  8 direcciones, como WASD), botones de pegar, usar, montar, tomar, tratar y soltar el género (este solo si te
+  persiguen) y una barra abajo con pausa, mapa, móvil y chat. Los botones "pulsan" las mismas teclas que en el
+  ordenador, así que la lógica no cambia. Tocar el barrio, un diálogo o el móvil es como hacer clic; en el mapa se
+  arrastra con un dedo y se acerca pellizcando (o con sus botones). Hablando o con el mapa abierto se esconde lo que
+  sobra. En vertical sale un cartel de "gira el móvil", y al primer toque se pone a pantalla completa.
+- **Interfaz más grande**: en pantallas táctiles de poco alto el HUD se dibuja a 380 px en vez de 720 (casi el doble de grande) (`fitCanvas`
+  en `main.js`), y se esconde la chuleta de teclas.
+- **Calidad gráfica** (`src/ajustes.js`): **Alta** (la de siempre) o **Baja** (sin sombras ni suavizado de bordes y a
+  menos resolución, para móviles flojos). Se cambia en Pausa → Opciones o con el botón "Gráficos" del menú de inicio,
+  se aplica al momento (salvo el suavizado, al recargar) y se guarda en el navegador. Por defecto, alta, salvo en
+  móviles con 2 GB de memoria o menos.
+- **Instalable como app**: `manifest.webmanifest`, `sw.js` (sin caché: siempre baja la última versión; sin conexión
+  enseña un aviso) e iconos en `lanzador/`. En Android, Chrome ofrece "Instalar app"; en iPhone, Compartir →
+  "Añadir a pantalla de inicio". Se abre a pantalla completa y en horizontal.
+- Para probarlo en el ordenador: `?tactil` en la dirección fuerza los controles táctiles (y `?teclado` los quita).
+
 ## Cada barrio con su ambiente
 
 Los seis barrios ya no se ven ni suenan igual. La ficha de cada uno está en `src/data/barrios.js`

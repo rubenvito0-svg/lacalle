@@ -7,9 +7,10 @@
 
 export function createInput(canvas, { getPlayer, send, toggleView, overlay, pickAt }) {
   const keys = {};
+  let stick = { dx: 0, dy: 0 };   // joystick de la pantalla táctil (input/tactil.js)
   // Suelta todas las teclas. Si se pierde un "keyup" (menú del botón derecho, cambiar de
   // pestaña, el foco en la caja de chat...), el muñeco se quedaba andando solo.
-  const release = () => { for (const k in keys) keys[k] = false; };
+  const release = () => { for (const k in keys) keys[k] = false; stick = { dx: 0, dy: 0 }; };
   const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
 
   window.addEventListener("keydown", e => {
@@ -81,12 +82,14 @@ export function createInput(canvas, { getPlayer, send, toggleView, overlay, pick
       // al cerrar, solo cuenta lo que sigas pulsando de verdad (la repetición del teclado lo vuelve a marcar)
       const p = getPlayer();
       if ((p && p.dialog) || typing({ target: document.activeElement || document.body })) { release(); return { dx: 0, dy: 0 }; }
-      let dx = 0, dy = 0;
+      let dx = stick.dx, dy = stick.dy;
       if (keys.KeyA || keys.ArrowLeft) dx -= 1;
       if (keys.KeyD || keys.ArrowRight) dx += 1;
       if (keys.KeyW || keys.ArrowUp) dy -= 1;
       if (keys.KeyS || keys.ArrowDown) dy += 1;
-      return { dx, dy };
+      return { dx: Math.sign(dx), dy: Math.sign(dy) };
     },
+    // El joystick táctil pide una dirección (-1, 0 o 1 en cada eje)
+    setStick(dx, dy) { stick = { dx, dy }; },
   };
 }
