@@ -61,13 +61,14 @@ const glCanvas = document.getElementById("gl");
 
 // El juego ocupa toda la ventana: la interfaz se dibuja siempre a 720 px de alto (mínimo
 // 960 de ancho) y el ancho sigue la proporción de la ventana. Los canvas se estiran con CSS.
-// En un móvil (pantalla táctil y poco alto) la interfaz se dibuja a 480 px: así sale más grande y se lee.
+// En un móvil (pantalla táctil y poco alto) la interfaz se dibuja a 380 px: así sale casi el doble de grande y se lee.
 function fitCanvas() {
   const r = stage.getBoundingClientRect();
   const a = r.width / Math.max(1, r.height);
-  const base = TACTIL && r.height < 600 ? 480 : 720;
+  const movil = TACTIL && r.height < 600;
+  const base = movil ? 380 : 720, minW = movil ? 760 : 960;
   let w = Math.round(base * a), h = base;
-  if (w < 960) { w = 960; h = Math.round(960 / a); }
+  if (w < minW) { w = minW; h = Math.round(minW / a); }
   if (canvas.width === w && canvas.height === h) return false;
   canvas.width = w; canvas.height = h;
   return true;

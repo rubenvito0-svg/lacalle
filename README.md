@@ -44,7 +44,7 @@ El mismo juego se juega en el móvil o la tableta desde el navegador, en horizon
   ordenador, así que la lógica no cambia. Tocar el barrio, un diálogo o el móvil es como hacer clic; en el mapa se
   arrastra con un dedo y se acerca pellizcando (o con sus botones). Hablando o con el mapa abierto se esconde lo que
   sobra. En vertical sale un cartel de "gira el móvil", y al primer toque se pone a pantalla completa.
-- **Interfaz más grande**: en pantallas táctiles de poco alto el HUD se dibuja a 480 px en vez de 720 (`fitCanvas`
+- **Interfaz más grande**: en pantallas táctiles de poco alto el HUD se dibuja a 380 px en vez de 720 (casi el doble de grande) (`fitCanvas`
   en `main.js`), y se esconde la chuleta de teclas.
 - **Calidad gráfica** (`src/ajustes.js`): **Alta** (la de siempre) o **Baja** (sin sombras ni suavizado de bordes y a
   menos resolución, para móviles flojos). Se cambia en Pausa → Opciones o con el botón "Gráficos" del menú de inicio,

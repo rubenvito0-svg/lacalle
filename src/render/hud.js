@@ -326,7 +326,7 @@ export function createHUD(canvas) {
 
   /* ---------- Reloj (arriba en el centro) ---------- */
   function drawClock(world, p) {
-    const cx = canvas.width / 2, y = 12, w = 210, h = 58;
+    const cx = canvas.width / 2 + (TACTIL ? 34 : 0), y = 12, w = 210, h = 58;
     const night = nightNow(world), hr = hourOf(world);
     panel(ctx, cx - w / 2, y, w, h, { k: 12, edge: night ? "rgba(46,242,220,.5)" : "rgba(255,179,71,.55)", glow: 8 });
     // arco del sol: de 6:00 (izquierda) a 22:00 (derecha); de noche, la luna por el mismo arco
