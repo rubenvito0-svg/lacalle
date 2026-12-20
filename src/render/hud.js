@@ -14,6 +14,7 @@
    Es solo dibujo: los avisos salen de comparar el jugador entre fotogramas,
    así que valen igual en local que en online.
    ===================================================================== */
+import { TACTIL, aTactil } from "../ajustes.js";
 import { INV_CAP, CACHEO_HEAT, RAMON_REP } from "../config.js";
 import { dist } from "../util.js";
 import { ITEMS } from "../data/economy.js";
@@ -325,7 +326,7 @@ export function createHUD(canvas) {
 
   /* ---------- Reloj (arriba en el centro) ---------- */
   function drawClock(world, p) {
-    const cx = canvas.width / 2, y = 12, w = 210, h = 58;
+    const cx = canvas.width / 2 + (TACTIL ? 34 : 0), y = 12, w = 210, h = 58;
     const night = nightNow(world), hr = hourOf(world);
     panel(ctx, cx - w / 2, y, w, h, { k: 12, edge: night ? "rgba(46,242,220,.5)" : "rgba(255,179,71,.55)", glow: 8 });
     // arco del sol: de 6:00 (izquierda) a 22:00 (derecha); de noche, la luna por el mismo arco
@@ -389,7 +390,7 @@ export function createHUD(canvas) {
     const out = [];
     const m = missionObjective(world, p);   // misión de la historia (sim/missions.js)
     if (m) out.push({ key: `m:${m.n}:${m.step}`, icon: "★", color: NEON.amber, title: `MISIÓN ${m.n}/${m.total} · ${m.title.toUpperCase()}`,
-      text: m.text, sub: m.hint || "", dots: m.steps > 1 ? [m.step, m.steps] : null, wrap: true });
+      text: aTactil(m.text), sub: aTactil(m.hint || ""), dots: m.steps > 1 ? [m.step, m.steps] : null, wrap: true });
     const sm = secretObjective(world, p);   // misión secreta (sim/secretas.js)
     if (sm) out.push({ key: `s:${sm.text}`, icon: "✦", color: "#ff9ad5", title: `SECRETA · ${sm.title.toUpperCase()}`, text: sm.text, sub: sm.hint, wrap: true });
     if (p.job) {
@@ -534,7 +535,7 @@ export function createHUD(canvas) {
 
   /* ---------- Teclas (abajo a la derecha) ---------- */
   function drawKeys(alpha) {
-    if (alpha <= 0.01) return;
+    if (alpha <= 0.01 || TACTIL) return;   // en el móvil están los botones de la pantalla (input/tactil.js)
     const items = [["WASD", "moverse"], ["E", "usar"], ["Q", keysUnread ? `móvil (${keysUnread})` : "móvil"], ["B", "montar"], ["ESPACIO", "pegar"], ["C", "tomar"], ["M", "mapa"], ["V", "2D/3D"], ["F", "pantalla"], ["P", "pausa"]];
     ctx.globalAlpha = alpha * 0.85;
     let x = canvas.width - 16;
@@ -751,7 +752,7 @@ export function createHUD(canvas) {
     const cols = opts.length <= 1 ? 1 : opts.length <= 4 ? 2 : 3;
     const rows = Math.ceil(opts.length / cols);
     ctx.font = `16px ${UI}`;
-    const lines = wrapText(ctx, cur.text, bw - 56).slice(0, 6);
+    const lines = wrapText(ctx, aTactil(cur.text), bw - 56).slice(0, 6);
     const optH = 34, optGap = 8;
     const bh = 54 + lines.length * 22 + (opts.length ? 14 + rows * (optH + optGap) : 34) + 8;
     dlgH = bh;
@@ -834,9 +835,10 @@ export function createHUD(canvas) {
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       const kw = keycap(ctx, -999, -999, "E");   // medir
       ctx.font = `bold 12px ${UI}`; ctx.fillStyle = NEON.ink;
-      ctx.fillText("seguir", bx + bw - 50, by + bh - 22);
-      const tw = ctx.measureText("seguir").width;
-      keycap(ctx, bx + bw - 56 - tw - kw, by + bh - 32, "E");
+      const seguir = TACTIL ? "toca para seguir" : "seguir";
+      ctx.fillText(seguir, bx + bw - 50, by + bh - 22);
+      const tw = ctx.measureText(seguir).width;
+      if (!TACTIL) keycap(ctx, bx + bw - 56 - tw - kw, by + bh - 32, "E");
     }
     ctx.restore();
     ctx.globalAlpha = 1;

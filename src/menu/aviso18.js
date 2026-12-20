@@ -27,6 +27,17 @@ const CSS = `
 .lc-18 small { display: block; margin-top: 12px; opacity: .5; font-size: 12px; }
 .lc-18-tag { position: absolute; right: 2cqw; top: 2.4cqh; z-index: 6; font-family: "Bungee", "Impact", sans-serif; font-size: 1.3cqw;
   padding: .25em .5em; border: 2px solid #ffe08a; color: #ffe08a; border-radius: 6px; opacity: .8; }
+/* Móvil en horizontal: poco alto, así que más compacto y con scroll si aun así no cabe */
+@media (max-height: 520px) {
+  .lc-18 { align-items: flex-start; overflow-y: auto; padding: 10px 0; }
+  .lc-18-card { margin: auto; padding: 14px 22px 12px; }
+  .lc-18-badge { font-size: 24px; padding: 4px 10px; margin-bottom: 6px; }
+  .lc-18 h2 { font-size: 18px; margin-bottom: 6px; }
+  .lc-18 p { font-size: 13px; margin-bottom: 6px; line-height: 1.4; }
+  .lc-18 ul { font-size: 12px; line-height: 1.4; margin-bottom: 6px; }
+  .lc-18-row { margin-top: 8px; }
+  .lc-18 small { margin-top: 6px; }
+}
 `;
 
 export const adultOk = () => { try { return localStorage.getItem(KEY) === "si"; } catch { return false; } };

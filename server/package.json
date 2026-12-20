@@ -1,7 +1,7 @@
 {
   "name": "lacalle-server",
   "private": true,
-  "version": "0.17.1",
+  "version": "0.18.0",
   "type": "module",
   "description": "Servidor online de La Calle: ejecuta src/sim y reparte el estado por WebSocket",
   "scripts": { "start": "node index.js" },
