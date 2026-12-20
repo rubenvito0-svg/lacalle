@@ -231,6 +231,7 @@ export function startDiscordBot(ctx) {
       embeds: [{
         title: "📢 ¡Novedad en el barrio! " + n.titulo, description: n.texto, color: COLOR, url: ctx.site,
         fields: otras.length ? [{ name: "Y también", value: otras.map(x => "• " + x.titulo).join("\n") }] : [],
+        ...(n.imagen ? { image: { url: ctx.site + n.imagen } } : {}),   // imagen opcional (src/data/novedades.js)
         footer: { text: `La Calle · #${n.id}` }, timestamp: new Date(n.fecha + "T12:00:00Z").toISOString(),
       }],
       components: [playButton()],

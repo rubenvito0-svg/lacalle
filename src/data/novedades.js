@@ -9,12 +9,13 @@
      texto:  una o dos frases, con guasa si se puede
      pronto: true si aún no está en el juego (sale al final, como "EN CAMINO").
              Cuando se instale, quita esa línea y ponle la fecha del día.
+     imagen: (opcional) imagen para el anuncio de Discord, p. ej. "/lanzador/promo.png"
 
    Es un .js (y no un .json) para que lo sirvan igual Vite, el lanzador y
    el servidor online, que solo publica .js de src/.
    ===================================================================== */
 export const NOVEDADES = [
-  { id: "version-movil", fecha: "2026-12-18",
+  { id: "version-movil", fecha: "2026-12-20", imagen: "/lanzador/promo-version-movil.png",
     titulo: "📱 ¡La Calle ya se juega en el móvil!",
     texto: "Abre la web en el móvil, gíralo en horizontal y a la calle: joystick con el pulgar izquierdo y botones para pegar, usar, montar, tomar y tratar. Si tu móvil es más bien una patata, pon los gráficos en Baja (en Pausa → Opciones o en el menú de inicio) y va como un tiro. Y la puedes instalar como app: en Android, «Instalar app» en Chrome; en iPhone, Compartir → «Añadir a pantalla de inicio»." },
   { id: "inactivos-fuera", fecha: "2026-12-18",
